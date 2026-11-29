@@ -1,5 +1,6 @@
 import { MacbetterScript } from "macbetter"
 import { Toaster } from "macbetter/toast"
+import { Analytics } from "@vercel/analytics/next"
 import type { Metadata, Viewport } from "next"
 import { Geist_Mono } from "next/font/google"
 import { AppPreferences } from "@/components/app-preferences"
@@ -47,6 +48,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Toaster />
           <EffectsNotice />
         </AppPreferences>
+        <Analytics />
       </body>
     </html>
   )
