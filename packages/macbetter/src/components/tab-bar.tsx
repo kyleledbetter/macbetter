@@ -59,6 +59,11 @@ type TabBarListProps = Omit<React.ComponentProps<typeof TabsList>, "children"> &
    * right on the server), `root` for `<html>`, a selector, an element or a ref, or `none`.
    */
   insetTarget?: TabBarInsetTarget
+  /**
+   * Standalone only: content in a glass capsule above the bar, like a mini player. The content inset
+   * grows to clear it.
+   */
+  bottomAccessory?: React.ReactNode
 }
 
 function resolveTarget(target: TabBarInsetTarget): HTMLElement | null {
@@ -76,10 +81,12 @@ function StandaloneTabBarList({
   onValueChange,
   position = "absolute",
   insetTarget = "parent",
+  bottomAccessory,
   className,
   children,
   ...props
 }: TabBarListProps) {
+  const accessory = bottomAccessory != null && bottomAccessory !== false
   const [uncontrolled, setUncontrolled] = React.useState(defaultValue)
   const value = valueProp !== undefined ? valueProp : uncontrolled
   const listRef = React.useRef<HTMLElement | null>(null)
@@ -144,7 +151,7 @@ function StandaloneTabBarList({
       observer?.disconnect()
       target.style.removeProperty("--mb-content-inset-bottom")
     }
-  }, [insetTarget, variant])
+  }, [insetTarget, variant, accessory])
 
   const { ref: forwardedRef, ...rest } = props as React.ComponentProps<"nav">
   const attach = React.useCallback(
@@ -158,10 +165,22 @@ function StandaloneTabBarList({
 
   return (
     <StandaloneContext.Provider value={context}>
+      {accessory ? (
+        <div
+          className="mb-tab-bar-accessory mb-glass"
+          data-shape="capsule"
+          data-bar-variant={variant}
+          data-position={position}
+          data-edge={(rest as { "data-edge"?: string })["data-edge"]}
+        >
+          {bottomAccessory}
+        </div>
+      ) : null}
       <nav
         {...rest}
         ref={attach}
         data-standalone=""
+        data-accessory={accessory ? "" : undefined}
         data-variant={variant}
         data-position={position}
         data-inset-target={typeof insetTarget === "string" && ["parent", "root", "none"].includes(insetTarget) ? insetTarget : "element"}
@@ -184,6 +203,7 @@ function TabBarList(props: TabBarListProps) {
     onValueChange: _onValueChange,
     position: _position,
     insetTarget: _insetTarget,
+    bottomAccessory: _bottomAccessory,
     className,
     children,
     ...rest

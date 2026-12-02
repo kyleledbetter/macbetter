@@ -42,3 +42,24 @@ test("chips carry their layout and overflow, and a caller's onClick can stop the
   await user.click(chip)
   expect(onSelect).not.toHaveBeenCalled()
 })
+
+test("list suggestions wrap in compact width by default, and wrap says so for every width", () => {
+  const { container } = render(
+    <>
+      <Suggestions aria-label="Auto">
+        <Suggestion>Plan a long weekend</Suggestion>
+      </Suggestions>
+      <Suggestions aria-label="Always" wrap>
+        <Suggestion>Plan a long weekend</Suggestion>
+      </Suggestions>
+      <Suggestions aria-label="Never" wrap={false}>
+        <Suggestion>Plan a long weekend</Suggestion>
+      </Suggestions>
+      <Suggestions aria-label="Chips" layout="chips">
+        <Suggestion>Shorter</Suggestion>
+      </Suggestions>
+    </>
+  )
+  const wraps = [...container.querySelectorAll<HTMLElement>(".mb-suggestions")].map((group) => group.dataset.wrap)
+  expect(wraps).toEqual(["auto", "always", "never", undefined])
+})

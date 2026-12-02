@@ -641,45 +641,12 @@ button.ex-album:active .ex-art {
   scale: 0.97;
 }
 
-/*
- * The mini player rides in the tab view's content, above the tab bar on iPhone and at the
- * bottom of the content on iPad, and every tab's stack scrolls its last row clear of it.
- */
-.ex-music-tabs > .mb-tab-view-content {
-  --ex-tab-inset: var(--mb-content-inset-bottom, var(--mb-safe-bottom, 0px));
-}
-
-.ex-music-tabs .mb-tab-view-panel {
-  --mb-content-inset-bottom: calc(var(--ex-tab-inset) + 64px);
-}
-
-.ex-music-tabs .mb-tab-view-outlet {
-  pointer-events: none;
-}
-
-.ex-mini-dock {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-  padding: 0 20px calc(var(--ex-tab-inset) - 4px);
-}
-
-.ex-music-tabs[data-layout="sidebar"] .ex-mini-dock {
-  padding-bottom: calc(var(--ex-tab-inset) + 14px);
-}
-
-.ex-mini-dock > .ex-mini {
-  pointer-events: auto;
-}
-
+/* The mini player: the tab view's bottom accessory draws the glass capsule around it. */
 .ex-mini {
   display: flex;
-  width: 100%;
-  max-width: 460px;
   align-items: center;
   gap: 2px;
-  height: 52px;
+  height: 100%;
   padding: 0 8px 0 8px;
 }
 
@@ -1020,12 +987,4 @@ button.ex-album:active .ex-art {
   margin: 12px 16px;
   color: rgb(255 255 255 / 0.6);
   font: var(--mb-text-subheadline);
-}
-
-/*
- * A stack's top screen sets visibility: visible, which beats the hidden it inherits from a tab
- * view panel that isn't selected, so a later tab's screen would paint over the selected one.
- */
-.ex-music-tabs .mb-tab-view-panel:not([data-selected]) .mb-navigation-screen {
-  visibility: hidden;
 }

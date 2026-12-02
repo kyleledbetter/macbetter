@@ -1,11 +1,14 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import * as React from "react"
 import { expect, test, vi } from "vitest"
 import {
   List,
   ListRow,
   ListRowAccessory,
   ListRowContent,
+  ListRowContextMenu,
+  ListRowContextMenuActions,
   ListRowIcon,
   ListRowSubtitle,
   ListRowSwipeAction,
@@ -14,6 +17,7 @@ import {
   ListRowValue,
   ListSection,
 } from "../src/components/list"
+import { MenuItem, MenuSeparator } from "../src/components/menu"
 import { Switch } from "../src/components/switch"
 
 test("lays out a Settings section with macbetter's classes", () => {
@@ -260,4 +264,141 @@ test("swipe actions rendered by a component of your own register with their row"
   expect(screen.getAllByRole("menuitem").map((entry) => entry.textContent)).toEqual(["Todo", "Delete"])
   await user.keyboard("{Enter}")
   expect(onTodo).toHaveBeenCalledTimes(1)
+})
+
+const menuEntries = () =>
+  [...document.querySelectorAll("[role='menu'] [role='menuitem'], [role='menu'] [role='separator']")].map((el) =>
+    el.getAttribute("role") === "separator" ? "---" : el.textContent
+  )
+
+test("the generated menu lists trailing actions as they read, with destructive ones last after a separator", () => {
+  render(
+    <List variant="plain">
+      <ListSection>
+        <ListRow href="#reminder">
+          <ListRowTitle>Water the plants</ListRowTitle>
+          <ListRowSwipeActions side="leading">
+            <ListRowSwipeAction tint="blue">Pin</ListRowSwipeAction>
+          </ListRowSwipeActions>
+          <ListRowSwipeActions>
+            <ListRowSwipeAction role="destructive">Delete</ListRowSwipeAction>
+            <ListRowSwipeAction tint="orange">Flag</ListRowSwipeAction>
+            <ListRowSwipeAction tint="gray">Details</ListRowSwipeAction>
+          </ListRowSwipeActions>
+        </ListRow>
+      </ListSection>
+    </List>
+  )
+  const row = screen.getByRole("link", { name: /Water the plants/ })
+  // On screen, the trailing actions read Details, Flag, Delete: Delete sits at the outer edge.
+  const onScreen = [...document.querySelectorAll("[data-side='end'] .mb-list-swipe-action")].map((el) => el.textContent)
+  expect(onScreen).toEqual(["Details", "Flag", "Delete"])
+  fireEvent.contextMenu(row)
+  expect(menuEntries()).toEqual(["Pin", "---", "Details", "Flag", "---", "Delete"])
+})
+
+/** A Mail-style menu from a component of the app's own: its own items, then the swipe actions. */
+function MessageMenu({ onReply }: { onReply: () => void }) {
+  return (
+    <ListRowContextMenu className="message-menu">
+      <MenuItem onSelect={onReply}>Reply</MenuItem>
+      <MenuItem>Forward</MenuItem>
+      <MenuSeparator />
+      <ListRowContextMenuActions />
+    </ListRowContextMenu>
+  )
+}
+
+test("a row's own context menu replaces the generated one and can include the swipe actions", async () => {
+  const user = userEvent.setup()
+  const onReply = vi.fn()
+  const onTodo = vi.fn()
+  render(
+    <List variant="plain">
+      <ListSection>
+        <ListRow href="#invoice">
+          <ListRowTitle>Invoice 1042 is overdue</ListRowTitle>
+          <RowActions onTodo={onTodo} />
+          <MessageMenu onReply={onReply} />
+        </ListRow>
+      </ListSection>
+    </List>
+  )
+  const row = screen.getByRole("link", { name: /Invoice 1042/ })
+  row.focus()
+  fireEvent.contextMenu(row)
+  expect(screen.getByRole("menu").className).toContain("message-menu")
+  expect(menuEntries()).toEqual(["Reply", "Forward", "---", "Todo", "---", "Delete"])
+  await user.keyboard("{Enter}")
+  expect(onReply).toHaveBeenCalledTimes(1)
+  expect(screen.queryByRole("menu")).toBeNull()
+
+  fireEvent.contextMenu(row)
+  await user.click(screen.getByRole("menuitem", { name: "Todo" }))
+  expect(onTodo).toHaveBeenCalledTimes(1)
+})
+
+test("a static row with only a context menu gets a tab stop and opens it from the keyboard", async () => {
+  const user = userEvent.setup()
+  const onShare = vi.fn()
+  const { container } = render(
+    <List>
+      <ListSection>
+        <ListRow>
+          <ListRowTitle>Groceries</ListRowTitle>
+          <ListRowContextMenu>
+            <MenuItem onSelect={onShare}>Share List</MenuItem>
+          </ListRowContextMenu>
+        </ListRow>
+      </ListSection>
+    </List>
+  )
+  const row = container.querySelector(".mb-list-row") as HTMLElement
+  expect(row.tabIndex).toBe(0)
+  expect(row.getAttribute("aria-description")).toBe("Actions available")
+  expect(container.querySelector(".mb-list-item")?.hasAttribute("data-swipeable")).toBe(false)
+  await user.tab()
+  expect(document.activeElement).toBe(row)
+  fireEvent.contextMenu(row)
+  expect(menuEntries()).toEqual(["Share List"])
+  await user.keyboard("{Enter}")
+  expect(onShare).toHaveBeenCalledTimes(1)
+})
+
+test("a row whose actions come from a component of your own doesn't remount its content when they register", async () => {
+  const user = userEvent.setup()
+  const mounted = vi.fn()
+  const onClick = vi.fn()
+  function Title() {
+    React.useEffect(() => mounted(), [])
+    return <ListRowTitle>Invoice 1042 is overdue</ListRowTitle>
+  }
+  function Glyph() {
+    return <span>!</span>
+  }
+  const { container } = render(
+    <List variant="plain">
+      <ListSection>
+        <ListRow href="#invoice">
+          <Title />
+          <RowActions onTodo={() => {}} />
+        </ListRow>
+        <ListRow onClick={onClick}>
+          <ListRowTitle>Sign Out</ListRowTitle>
+          <Glyph />
+        </ListRow>
+      </ListSection>
+    </List>
+  )
+  expect(mounted).toHaveBeenCalledTimes(1)
+  expect(container.querySelector(".mb-list-item")?.hasAttribute("data-swipeable")).toBe(true)
+  // A row whose own component registers nothing stays a plain row: no actions, no tab stop of its own, no menu.
+  const plain = screen.getByRole("button", { name: /Sign Out/ })
+  expect(plain.hasAttribute("data-actions")).toBe(false)
+  expect(plain.hasAttribute("aria-description")).toBe(false)
+  expect(plain.parentElement?.hasAttribute("data-swipeable")).toBe(false)
+  await user.click(plain)
+  expect(onClick).toHaveBeenCalledTimes(1)
+  fireEvent.contextMenu(plain)
+  expect(screen.queryByRole("menu")).toBeNull()
 })

@@ -43,6 +43,17 @@ A checkbox with `parent` checks or unchecks the whole group, and shows the mixed
 
 <Demo name="checkbox/parent" />
 
+### Selection circle
+
+`shape="circle"` draws the round selection circle on every platform, as Mail and Notes use for selecting items and Reminders for completing them. `color` fills it with a system color in place of the accent, and `variant="ring"` is Reminders' completion circle: checked, a tinted ring around a dot. The mixed state still shows its dash.
+
+```tsx
+<Checkbox shape="circle" color="orange" aria-label="Pick up dry cleaning" />
+<Checkbox variant="ring" color="green">Buy oat milk</Checkbox>
+```
+
+<Demo name="checkbox/circle" platforms={["macos", "ios"]} />
+
 ### Disabled
 
 <Demo name="checkbox/disabled" />
@@ -78,6 +89,9 @@ A checkbox keeps its size at every width and its label wraps under itself, so it
   rows={[
     { name: "children", type: "ReactNode", description: "The title. With it, the box and the text form one label." },
     { name: "description", type: "ReactNode", description: "Secondary text under the title." },
+    { name: "shape", type: '"square" | "circle"', default: '"square"', description: "circle is the selection circle on every platform. square is the Mac's box; iOS and iPadOS draw it as a circle anyway." },
+    { name: "color", type: 'SystemColor | "accent"', default: '"accent"', description: "The fill (or, for ring, the ring and dot), from the system palette." },
+    { name: "variant", type: '"fill" | "ring"', default: '"fill"', description: "ring: checked shows a tinted ring around a dot, as in Reminders. Implies a circle." },
     { name: "checked", type: 'boolean | "indeterminate"', description: "The state. Pass it to control the checkbox." },
     { name: "defaultChecked", type: 'boolean | "indeterminate"', default: "false", description: "The state at first, when uncontrolled." },
     { name: "onCheckedChange", type: "(checked, details) => void", description: "Runs when it wants to change." },
@@ -111,6 +125,9 @@ A checkbox keeps its size at every width and its label wraps under itself, so it
 | --- | --- | --- |
 | `data-checked` / `data-unchecked` | Checkbox, indicator | The state |
 | `data-indeterminate` | Checkbox, indicator | Present while mixed |
+| `data-shape` | Checkbox | `circle` with `shape="circle"` or `variant="ring"` |
+| `data-color` | Checkbox | The `color` you passed |
+| `data-variant` | Checkbox | `ring` |
 | `data-disabled`, `data-readonly`, `data-required` | Checkbox | Present in those states |
 | `data-starting-style`, `data-ending-style` | Indicator | Present while the mark animates in or out |
 
@@ -123,3 +140,6 @@ A checkbox keeps its size at every width and its label wraps under itself, so it
 | `--mb-checkbox-stroke` | `2.1` | `1.7` | Checkmark weight, in a 16-unit box |
 | `--mb-checkbox-label-gap` | `6px` | `12px` | Between the box and its title |
 | `--mb-checkbox-group-gap` | `6px` | `16px` | Between checkboxes in a group |
+| `--mb-checkbox-circle-size` | `18px` | `22px` | The circle, with `shape="circle"` |
+| `--mb-checkbox-ring-width` | `1.5px` | `1.5px` | The circle's outline |
+| `--mb-checkbox-tint` | Accent | Accent | The fill; `color` sets it, or set it yourself |

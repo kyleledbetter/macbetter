@@ -126,6 +126,52 @@ Pass an `<Inspector>` as the detail's `inspector` and put an `InspectorToggle` i
 </NavigationSplitViewDetail>
 ```
 
+### Opening the inspector from code
+
+Give the detail `inspectorOpen` and `onInspectorOpenChange` (or `defaultInspectorOpen`) to keep the inspector's state yourself. The one value drives both the pane beside the detail in regular width and the sheet in compact width, and `InspectorToggle` still works. Anything inside the view can also call `setInspectorOpen(true)` or `toggleInspector()` from `useNavigationSplitView()`, so a row's Info button, a swipe action or a menu item can show the details. Here each reminder's Info button opens it.
+
+<Demo name="navigation-split-view/inspector" platforms={["macos", "ipados", "ios"]} fill height={460} />
+
+```tsx
+const [detailsOpen, setDetailsOpen] = useState(false)
+
+<NavigationSplitViewDetail
+  title="Personal"
+  toolbar={<InspectorToggle />}
+  inspectorOpen={detailsOpen}
+  onInspectorOpenChange={setDetailsOpen}
+  inspector={<Inspector aria-label="Details">…</Inspector>}
+>
+  …
+</NavigationSplitViewDetail>
+```
+
+When the view narrows from regular to compact width with the pane open, as when a Mac window is made narrower than 744px, the inspector closes instead of turning into a sheet; open it again to see the sheet. With these props the detail sets the Inspector's `collapsed` state, so the Inspector's own `collapsed` and saved collapsed state don't apply; its saved width still does. Without them the Inspector keeps its own state, and `inspectorOpen` from the hook reports it.
+
+### Screens pushed over the detail
+
+Put `NavigationScreen`s after the detail's own content and give the detail a `path`, as a SwiftUI `NavigationStack` inside the detail column continues the split view's navigation. In regular width a screen pushes inside the detail column, with a back button in the column's bar and the sidebar still beside it. In compact width the same screens continue the one stack after the detail: sidebar, then detail, then each screen. The back button, the edge swipe on iOS and iPadOS, and Command-[ go back throughout, and `onPathChange` gets the shorter path. Choosing another item in the sidebar (or the content column) starts the path over, as in SwiftUI; set a new path in the same update to go somewhere else instead.
+
+<Demo name="navigation-split-view/detail-path" platforms={["macos", "ipados", "ios"]} fill height={520} />
+
+```tsx
+const [pane, setPane] = useState<string | null>("general")
+const [path, setPath] = useState<string[]>([])
+
+<NavigationSplitView sidebarSelection={pane} onSidebarSelectionChange={setPane}>
+  <NavigationSplitViewSidebar title="Settings">…</NavigationSplitViewSidebar>
+  <NavigationSplitViewDetail title="General" path={path} onPathChange={setPath}>
+    <List aria-label="General">
+      <ListRow onClick={() => setPath(["about"])}>…</ListRow>
+    </List>
+    <NavigationScreen value="about" title="About">…</NavigationScreen>
+    <NavigationScreen value="legal" title="Legal and Regulatory">…</NavigationScreen>
+  </NavigationSplitViewDetail>
+</NavigationSplitView>
+```
+
+Each screen gets a bar with its title and a back button labeled with the previous screen's title. To give a screen its own buttons, put a `NavigationBar` in it and the view uses yours. `useNavigationSplitView()` returns `detailPath` and `setDetailPath`, so a row deep inside the content can push without the path being passed down.
+
 A `Toolbar` in a column's `toolbar` takes the room the title leaves, so its `labelVisibility="auto"` and overflow work there as in a window's title bar.
 
 ### Column widths
@@ -137,6 +183,8 @@ The sidebar and content columns take `minWidth`, `idealWidth` and `maxWidth` in 
 | Sidebar | 180 | 220 | 320 | 320 |
 | Content | 240 | 300 | 320 | 480 |
 | Detail | 320 | the rest | the rest | — |
+
+The saved widths come back to the pixel after a reload, and hiding and showing the sidebar doesn't change either column's width.
 
 When the window is too narrow for every column at its ideal width, the content column gives way first, then the sidebar, down to their minimums.
 
@@ -158,7 +206,7 @@ When the sidebar is hidden or overlaid, its `toolbarLeading` items move to the l
 
 ## Compact width
 
-Below 744px the view is a push stack, the way an iPhone shows Mail. The width is measured on the view's own box, not the screen, so it collapses inside a narrow Mac window or pane as well as on a phone. Each column becomes a [Navigation Stack](/docs/components/navigation-bar#a-stack-of-screens-with-swipe-back) screen with its own navigation bar: the sidebar is the root, choosing a mailbox pushes the content column, and choosing a message pushes the detail. Each pushed screen has a back button labeled with the previous column's title, and you go back with it, an edge swipe on iOS and iPadOS, Escape or Command-[.
+Below 744px the view is a push stack, the way an iPhone shows Mail. The width is measured on the view's own box, not the screen, so it collapses inside a narrow Mac window or pane as well as on a phone. Each column becomes a [Navigation Stack](/docs/components/navigation-bar#a-stack-of-screens-with-swipe-back) screen with its own navigation bar: the sidebar is the root, choosing a mailbox pushes the content column, and choosing a message pushes the detail. Each pushed screen has a back button labeled with the previous column's title, and you go back with it, an edge swipe on iOS and iPadOS, or Command-[. Escape doesn't go back, as in UIKit: it belongs to whatever is showing, like a menu or a search field.
 
 The stack comes from the same selection as the columns:
 
@@ -175,7 +223,13 @@ A view that *starts* compact, like an app opening on an iPhone, opens on `prefer
 
 <Demo name="navigation-split-view/resizable" platforms={["macos", "ipados", "ios"]} fill height={560} />
 
-On the server, and in the frame before the view measures itself, it renders the columns; a container query hides every column but the one compact width will show, so a phone never paints three columns. The column titles, subtitles and `toolbar` items move into each screen's navigation bar. `largeTitle` on a column (on by default for the sidebar and content) shows its title large in compact width. `toolbarLeading` shows only on the root screen, since a pushed screen's leading end holds its back button.
+On the server, and in the frame before the view measures itself, it renders the columns; a container query hides every column but the one compact width will show, so a phone never paints three columns. The column titles, subtitles and `toolbar` items move into each screen's navigation bar. `largeTitle` on a column (on by default for the sidebar and content) shows its title large in compact width. `toolbarLeading` shows only on the root screen, since a pushed screen's leading end holds its back button. In a Mac window, though, the sidebar's `toolbarLeading` (the traffic lights) stays at the leading end of every screen's bar, before the back button.
+
+Rows in the sidebar and content columns draw a chevron in compact width, since choosing one pushes. Set `disclosureIndicators={false}` on a column whose rows carry their own trailing content, like the time on a message, or put `data-chevron="none"` on a single row.
+
+### Safe areas
+
+On a device, each column's bar pads for the status bar and each column's body pads its foot for the home indicator, in regular and compact width, so the last row scrolls clear of it. Both insets are then used up: inside a column or a stack screen, `--mb-safe-top` and `--mb-safe-bottom` read 0, so a `SafeArea` there doesn't pad a second time. A bar pinned to the foot of a column that should run under the home indicator can read the inset it gave up from `--mb-navigation-inset-bottom`, for example `margin-bottom: calc(-1 * var(--mb-navigation-inset-bottom)); padding-bottom: calc(6px + var(--mb-navigation-inset-bottom))`.
 
 The same `MailApp` component from the first demo, on an iPad in landscape and on an iPhone:
 
@@ -224,13 +278,14 @@ Now the selection is the only state. The view measures itself, pushes and pops w
 
 - A controlled `preferredCompactColumn` can pop back to a column but can't push deeper on its own: a deeper column needs a selection to show.
 - Columns remount when the view crosses 744px, because the stack and the columns are different elements. Keep state that must survive in the app, not in the column's components.
-- On a pushed screen the column's `toolbarLeading` items are hidden behind the back button.
-- A narrow Mac window that turns compact loses its traffic lights once a column is pushed, for the same reason. Keep a Mac window at least 744px wide, or put the lights elsewhere.
+- On a pushed screen the column's `toolbarLeading` items are hidden behind the back button, except a Mac window's sidebar items, which stay.
+- With screens pushed over the detail and an `inspector`, the inspector pane runs the full height of the detail column, beside the screens' bars rather than under them.
+- A screen pushed over the detail gets no `toolbar`; put a `NavigationBar` in the screen for buttons of its own.
 
 ## Platform behavior
 
 - **macOS**: the sidebar is full height in the sidebar material, each column's bar is its part of the unified toolbar with a leading title, and hairline dividers between columns can be dragged. A Mac sidebar shows no title in its bar. Three columns stay side by side at any regular width.
-- **iPadOS**: each column has its own navigation bar with a centered title, and the sidebar shows its title large. Columns keep their widths: there are no dividers to drag. Between 744 and 1079px, as in portrait, a three-column view shows the content and detail with the sidebar a button away.
+- **iPadOS**: each column has its own navigation bar with a centered title. The sidebar and content columns show their titles large at the top of the column, collapsing into the bar as the column scrolls, as the Settings, Mail and Notes sidebars do; set `largeTitle={false}` for a small title in the bar instead. A column whose content already draws its own `LargeTitle` keeps that one. Columns keep their widths: there are no dividers to drag. Between 744 and 1079px, as in portrait, a three-column view shows the content and detail with the sidebar a button away.
 - **iOS**: an iPhone in portrait is always compact width, so the view is a push stack with an edge swipe to go back. In landscape the larger iPhones pass 744px and show two columns, as SwiftUI does on them.
 - The selected row is filled with the accent color in regular width and plain in compact width, where it's the row you came back from.
 
@@ -240,7 +295,7 @@ Now the selection is the only state. The view measures itself, pushes and pops w
 - The Show and Hide Sidebar button has `aria-expanded`, `aria-controls` pointing at the sidebar, and `aria-keyshortcuts="Control+Meta+S"`. Focus follows it when it moves between bars. Opening the overlaid sidebar from the keyboard moves focus into it, and Escape closes it and returns focus to the button.
 - A hidden column is `inert`, so its rows leave the tab order and the accessibility tree.
 - In compact width, a push moves focus to the new screen's title and a pop returns it to the row you chose. The back button's accessible name is "Back to" and the previous column's title.
-- Escape and Command-[ go back in compact width. Escape is ignored while focus is in a text field.
+- Command-[ goes back in compact width, and inside the detail's own stack in regular width. Escape doesn't go back. Escape closes an overlaid sidebar only when nothing else used it: not while a menu, popover, dialog, sheet, tooltip or list is open, and not from a text field.
 - Each divider is a ui-sdk resize handle: a focusable `separator` named "Resize sidebar" or "Resize content column", moved with the arrow keys 10 pixels at a time, or 50 with Shift.
 
 ## API
@@ -277,18 +332,25 @@ Each renders a `section`. They take the same props, and the sidebar and content 
     { name: "subtitle", type: "ReactNode", description: "A second line under the title." },
     { name: "toolbar", type: "ReactNode", description: "Items at the trailing end of the column's bar." },
     { name: "toolbarLeading", type: "ReactNode", description: "Items at the leading end of the bar, like `<WindowTrafficLights />`. Not shown on a pushed screen." },
-    { name: "largeTitle", type: "boolean", default: "true for sidebar and content", description: "Shows the title large in compact width." },
+    { name: "largeTitle", type: "boolean", default: "true for sidebar and content", description: "Shows the title large, collapsing into the bar on scroll: in compact width, and in regular width on iPadOS." },
+    { name: "disclosureIndicators", type: "boolean", default: "true", description: "In compact width, draws a chevron on rows that push. `false` leaves it to the rows; `data-chevron=\"none\"` opts out one row." },
     { name: "minWidth", type: "number", default: "180 / 240", description: "Sidebar and content only. The narrowest a drag makes the column." },
     { name: "idealWidth", type: "number", default: "220 / 300 on macOS", description: "Sidebar and content only. The width until someone resizes it." },
     { name: "maxWidth", type: "number", default: "320 / 480", description: "Sidebar and content only. The widest a drag makes the column." },
     { name: "inspector", type: "ReactNode", description: "Detail only. An `<Inspector>`: a trailing pane in regular width, a sheet in compact width, toggled by an InspectorToggle in the toolbar." },
     { name: "inspectorSheet", type: "ComponentType<{ open, onOpenChange, title, children }>", default: "a Sheet", description: "Detail only. Presents the inspector in compact width. `title` is the Inspector's aria-label." },
+    { name: "inspectorOpen", type: "boolean", description: "Detail only. Whether the inspector shows, as a pane or a sheet. With it, `defaultInspectorOpen` or `onInspectorOpenChange`, the detail drives the Inspector's collapsed state." },
+    { name: "defaultInspectorOpen", type: "boolean", default: "false", description: "Detail only. The same, uncontrolled." },
+    { name: "onInspectorOpenChange", type: "(open: boolean) => void", description: "Detail only. Called when the toggle, the pane's divider, the sheet, the hook or narrowing to compact width changes it." },
+    { name: "path", type: "readonly string[]", description: "Detail only. The values of the `NavigationScreen` children pushed over the detail." },
+    { name: "defaultPath", type: "readonly string[]", default: "[]", description: "Detail only. The same, uncontrolled." },
+    { name: "onPathChange", type: "(path: string[]) => void", description: "Detail only. Called on a push from the hook, a back button, a swipe, Command-[, and with `[]` when the selection changes." },
   ]}
 />
 
 ### useNavigationSplitView()
 
-Returns the view's state for anything inside it: `layout` (`"compact" | "regular" | "wide"`), `resolved`, `columns` (`2 | 3`), `compactColumn`, `sidebarSelection`, `contentSelection`, `setSidebarSelection`, `setContentSelection`, `columnVisibility`, `setColumnVisibility` and `toggleSidebar`. Rows can call the setters directly, so an uncontrolled view needs no state of its own. `useSizeClass()` inside the view also follows its width.
+Returns the view's state for anything inside it: `layout` (`"compact" | "regular" | "wide"`), `resolved`, `columns` (`2 | 3`), `compactColumn`, `sidebarSelection`, `contentSelection`, `setSidebarSelection`, `setContentSelection`, `columnVisibility`, `setColumnVisibility`, `toggleSidebar`, `detailPath`, `setDetailPath`, `inspectorOpen`, `setInspectorOpen` and `toggleInspector`. Rows can call the setters directly, so an uncontrolled view needs no state of its own. `useSizeClass()` inside the view also follows its width.
 
 ### Data attributes and CSS variables
 
@@ -304,5 +366,9 @@ Returns the view's state for anything inside it: `layout` (`"compact" | "regular
 | `data-placement` | `.mb-navigation-split-view-column` | `inline`, or `overlay` for a sidebar over the content |
 | `data-hidden` | `.mb-navigation-split-view-column` | The column is hidden by the visibility |
 | `data-compact-current` | `.mb-navigation-split-view-column` | The column compact width shows on top |
+| `data-large-title` | `.mb-navigation-split-view-column` | The column shows its title large (regular width on iPadOS); it's also a `data-large-title-scope` |
+| `data-disclosure-indicators` | `.mb-navigation-split-view-screen` | `none` when `disclosureIndicators={false}` |
+| `data-chevron="none"` | a row, set by you | That row draws no chevron in compact width |
+| `--mb-navigation-inset-bottom` | `.mb-navigation-split-view-column-body` | The home indicator inset the body padded for, for a bar that runs under it |
 | `--mb-navigation-split-view-sidebar-width` | any ancestor | The sidebar's width before it's resized |
 | `--mb-navigation-split-view-content-width` | any ancestor | The content column's width before it's resized |

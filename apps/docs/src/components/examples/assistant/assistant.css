@@ -553,14 +553,6 @@
 
 /* ── iPhone ──────────────────────────────────────────────────────── */
 
-/* The chat screen doesn't scroll itself: the thread under its bar does. */
-.ex-ai-chat-screen.mb-navigation-screen {
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  padding-bottom: 0;
-}
-
 .ex-ai-phone-thread.mb-chat,
 .ex-ai-phone-new {
   flex: 1 1 auto;
@@ -626,14 +618,6 @@
 
   .ex-ai-row-description {
     white-space: normal;
-  }
-
-  .ex-ai-new-phone .mb-suggestion-label {
-    white-space: normal;
-  }
-
-  .ex-ai-new-phone .mb-suggestion {
-    padding-block: 10px;
   }
 
   /* The skill sheet stacks the tree over the file. */

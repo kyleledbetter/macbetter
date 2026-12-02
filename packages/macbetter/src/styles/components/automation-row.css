@@ -32,12 +32,13 @@
   z-index: 1;
 }
 
-/* A turned-off automation keeps its row; its title and icon step back. */
-.mb-automation-row:has(> .mb-automation-row-switch[data-off]) > :where(.mb-list-row-title) {
+/* A turned-off automation keeps its row; its title and icon step back. The switch's own state
+   covers an uncontrolled row, which has no `enabled` to set `data-off` from. */
+.mb-automation-row:has(> .mb-automation-row-switch[data-off], > .mb-automation-row-switch .mb-switch:not([data-checked])) > :where(.mb-list-row-title) {
   color: var(--mb-label-secondary);
 }
 
-.mb-automation-row:has(> .mb-automation-row-switch[data-off]) > :where(.mb-list-row-icon) {
+.mb-automation-row:has(> .mb-automation-row-switch[data-off], > .mb-automation-row-switch .mb-switch:not([data-checked])) > :where(.mb-list-row-icon) {
   opacity: 0.55;
 }
 

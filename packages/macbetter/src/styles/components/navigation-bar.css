@@ -24,6 +24,8 @@
 /* The scroll view: a stack without a path, or each screen of a stack with one. */
 .mb-navigation-stack,
 .mb-navigation-screen {
+  /* Read here, before the inset is used up for the content below. */
+  --mb-navigation-inset-bottom: var(--mb-content-inset-bottom, var(--mb-safe-bottom, 0px));
   position: relative;
   display: block;
   height: 100%;
@@ -31,10 +33,23 @@
   overflow-x: clip;
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-bottom: var(--mb-content-inset-bottom, var(--mb-safe-bottom, 0px));
+  padding-bottom: var(--mb-navigation-inset-bottom);
   background: var(--mb-bg);
   scroll-timeline: --mb-navigation block;
   scrollbar-width: none;
+}
+
+/* The scroll view pads its bottom by the home indicator, so content inside sees none left, as a
+   SafeArea's does. Zero specificity, so anything that sets its own insets still wins. */
+:where(.mb-navigation-stack:not([data-path]) > *, .mb-navigation-screen > *) {
+  --mb-safe-bottom: 0px;
+  --mb-safe-area-bottom: 0px;
+}
+
+/* Under a bar, which pads for the status bar, the top inset is used up too. */
+:where(.mb-navigation-screen:has(> .mb-navigation-bar) > :not(.mb-navigation-bar)) {
+  --mb-safe-top: 0px;
+  --mb-safe-area-top: 0px;
 }
 
 /* Sticky content (a plain list's section headers) pins below the bar, not under it. */
@@ -110,6 +125,68 @@
   visibility: visible;
 }
 
+/* A screen whose content scrolls itself: a column that fills the stack, with the bar on top. The
+   bar's material and title follow the scroller the content marks with data-navigation-scroller. */
+.mb-navigation-screen[data-scroll="false"] {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  scroll-timeline: none;
+  timeline-scope: --mb-navigation;
+}
+
+/* The marked scroller, or the child that holds it, takes the room the bar and a composer leave. */
+:where(.mb-navigation-screen[data-scroll="false"] > *) {
+  flex: none;
+  min-height: 0;
+}
+
+:where(.mb-navigation-screen[data-scroll="false"] > :is([data-navigation-scroller], :has([data-navigation-scroller]))) {
+  flex: 1 1 auto;
+}
+
+:where(.mb-navigation-screen[data-scroll="false"]) [data-navigation-scroller] {
+  scroll-timeline: --mb-navigation block;
+}
+
+/* A background that stays put behind the content: a sticky holder at the top of the scroll view,
+   as tall as the screen including the inset at its foot. The screen's own fill steps aside. */
+.mb-navigation-screen[data-background] {
+  container-type: size;
+  background: transparent;
+}
+
+.mb-navigation-screen-background {
+  position: sticky;
+  z-index: -1;
+  top: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.mb-navigation-screen[data-scroll="false"] > .mb-navigation-screen-background {
+  position: absolute;
+  inset: 0;
+  height: auto;
+}
+
+.mb-navigation-screen-background-fill {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: calc(100cqb + var(--mb-navigation-inset-bottom));
+  overflow: hidden;
+}
+
+.mb-navigation-screen[data-scroll="false"] .mb-navigation-screen-background-fill {
+  height: 100%;
+}
+
+.mb-navigation-screen-background-fill > * {
+  width: 100%;
+  height: 100%;
+}
+
 /* A swipe back owns horizontal drags on a pushed screen; vertical scrolling and zoom stay the browser's. */
 .mb-navigation-screen[data-position="top"][data-swipe-back="on"] {
   touch-action: pan-y pinch-zoom;
@@ -179,6 +256,17 @@
 
 :where(.mb-navigation-stack, .mb-navigation-screen) .mb-navigation-bar[data-large-title]::before {
   animation-range: calc(var(--mb-navigation-large-title-height) - 16px) var(--mb-navigation-large-title-height);
+}
+
+/* A screen that follows a marked scroller shows the chrome from [data-scrolled], set by a scroll
+   listener, so a scroller with nothing to scroll leaves the bar clear. */
+:where(.mb-navigation-screen[data-scroll="false"]) .mb-navigation-bar::before {
+  opacity: 0;
+  animation: none;
+}
+
+:where(.mb-navigation-screen[data-scroll="false"][data-scrolled]) .mb-navigation-bar::before {
+  opacity: 1;
 }
 
 .mb-navigation-bar-title {

@@ -385,7 +385,8 @@ function Thread({ turns, title, busy, onShowSources, className, style, children 
   return (
     <ThreadContext.Provider value={actions}>
       <Chat busy={busy} controller={controller} className={className} style={style}>
-        <ChatViewport aria-label={title}>
+        {/* On a phone the thread scrolls under the navigation bar, which follows it. */}
+        <ChatViewport aria-label={title} data-navigation-scroller="">
           <ChatContent>
             {turns.map((turn, index) => {
               const latest = index === turns.length - 1

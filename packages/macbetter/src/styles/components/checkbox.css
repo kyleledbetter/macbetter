@@ -1,5 +1,7 @@
 /* Checkbox — macOS's small rounded square that fills with the accent; on touch, the circular
-   checkmark Reminders and Mail use for selection, since iOS has no square checkbox. */
+   checkmark Reminders and Mail use for selection, since iOS has no square checkbox.
+   `data-shape="circle"` asks for the circle everywhere; `data-color` tints it with a system color;
+   `data-variant="ring"` is Reminders' completion circle, a ring around a dot. */
 
 :where(:root, [data-platform="macos"]) {
   --mb-checkbox-size: 14px;
@@ -7,6 +9,8 @@
   --mb-checkbox-stroke: 2.1;
   --mb-checkbox-label-gap: var(--mb-space-3);
   --mb-checkbox-group-gap: var(--mb-space-3);
+  --mb-checkbox-circle-size: 18px;
+  --mb-checkbox-ring-width: 1.5px;
 }
 
 :where([data-platform="ios"], [data-platform="ipados"]) {
@@ -15,9 +19,14 @@
   --mb-checkbox-stroke: 1.7;
   --mb-checkbox-label-gap: var(--mb-space-5);
   --mb-checkbox-group-gap: var(--mb-space-6);
+  --mb-checkbox-circle-size: 22px;
+  --mb-checkbox-ring-width: 1.5px;
 }
 
 .mb-checkbox {
+  --mb-checkbox-fill: var(--mb-checkbox-tint, var(--mb-accent));
+  --mb-checkbox-fill-pressed: var(--mb-checkbox-tint-pressed, var(--mb-checkbox-fill-pressed));
+
   position: relative;
   display: inline-flex;
   flex: none;
@@ -33,7 +42,7 @@
   box-shadow:
     inset 0 0 0 var(--mb-hairline) var(--mb-control-border),
     0 0.5px 1px var(--mb-shadow-color);
-  color: var(--mb-on-accent);
+  color: var(--mb-checkbox-on-tint, var(--mb-on-accent));
   font: inherit;
   cursor: default;
   touch-action: manipulation;
@@ -54,9 +63,9 @@
 }
 
 .mb-checkbox:is([data-checked], [data-indeterminate]) {
-  background: var(--mb-accent);
+  background: var(--mb-checkbox-fill);
   box-shadow:
-    inset 0 0 0 var(--mb-hairline) color-mix(in oklch, var(--mb-accent-pressed), transparent 30%),
+    inset 0 0 0 var(--mb-hairline) color-mix(in oklch, var(--mb-checkbox-fill-pressed), transparent 30%),
     inset 0 0.5px 0 rgb(255 255 255 / 0.28),
     0 0.5px 1px var(--mb-shadow-color);
 }
@@ -67,7 +76,7 @@
 }
 
 .mb-checkbox:is([data-checked], [data-indeterminate]):active:not([data-disabled], [data-readonly]) {
-  background: var(--mb-accent-pressed);
+  background: var(--mb-checkbox-fill-pressed);
 }
 
 .mb-checkbox[data-disabled] {
@@ -172,7 +181,7 @@
   }
 
   .mb-checkbox:is([data-checked], [data-indeterminate]) {
-    background: var(--mb-accent);
+    background: var(--mb-checkbox-fill);
     box-shadow: none;
   }
 
@@ -182,7 +191,7 @@
   }
 
   .mb-checkbox:is([data-checked], [data-indeterminate]):active:not([data-disabled], [data-readonly]) {
-    background: var(--mb-accent-pressed);
+    background: var(--mb-checkbox-fill-pressed);
   }
 
   /* The circle pops a little as it fills. */
@@ -209,4 +218,100 @@
 
 .mb-checkbox-group:has(.mb-checkbox-description) {
   gap: calc(var(--mb-checkbox-group-gap) + var(--mb-space-3));
+}
+
+/* ── Tint ─────────────────────────────────────────────────────── */
+
+/* A system color fills the box in place of the accent, with a white mark, as Reminders' lists do. */
+.mb-checkbox[data-color] {
+  --mb-checkbox-on-tint: rgb(255 255 255);
+  --mb-checkbox-tint-pressed: oklch(from var(--mb-checkbox-tint) calc(l - 0.08) c h);
+}
+
+.mb-checkbox[data-color="red"] { --mb-checkbox-tint: var(--mb-red); }
+.mb-checkbox[data-color="orange"] { --mb-checkbox-tint: var(--mb-orange); }
+.mb-checkbox[data-color="yellow"] { --mb-checkbox-tint: var(--mb-yellow); }
+.mb-checkbox[data-color="green"] { --mb-checkbox-tint: var(--mb-green); }
+.mb-checkbox[data-color="mint"] { --mb-checkbox-tint: var(--mb-mint); }
+.mb-checkbox[data-color="teal"] { --mb-checkbox-tint: var(--mb-teal); }
+.mb-checkbox[data-color="cyan"] { --mb-checkbox-tint: var(--mb-cyan); }
+.mb-checkbox[data-color="blue"] { --mb-checkbox-tint: var(--mb-blue); }
+.mb-checkbox[data-color="indigo"] { --mb-checkbox-tint: var(--mb-indigo); }
+.mb-checkbox[data-color="purple"] { --mb-checkbox-tint: var(--mb-purple); }
+.mb-checkbox[data-color="pink"] { --mb-checkbox-tint: var(--mb-pink); }
+.mb-checkbox[data-color="brown"] { --mb-checkbox-tint: var(--mb-brown); }
+
+.mb-checkbox[data-color="accent"] {
+  --mb-checkbox-tint: var(--mb-accent);
+  --mb-checkbox-tint-pressed: var(--mb-accent-pressed);
+  --mb-checkbox-on-tint: var(--mb-on-accent);
+}
+
+/* ── Circle ───────────────────────────────────────────────────── */
+
+/* The selection circle on every platform: an outlined ring that fills with the tint and a check. */
+.mb-checkbox[data-shape="circle"] {
+  --mb-checkbox-size: var(--mb-checkbox-circle-size);
+  --mb-checkbox-stroke: 1.7;
+  border-radius: var(--mb-radius-full);
+  background: transparent;
+  box-shadow: inset 0 0 0 var(--mb-checkbox-ring-width) var(--mb-control-border);
+}
+
+.mb-checkbox[data-shape="circle"]:is([data-checked], [data-indeterminate]) {
+  background: var(--mb-checkbox-fill);
+  box-shadow: none;
+}
+
+.mb-checkbox[data-shape="circle"]:active:not([data-disabled], [data-readonly]) {
+  background: var(--mb-fill-tertiary);
+}
+
+.mb-checkbox[data-shape="circle"]:is([data-checked], [data-indeterminate]):active:not([data-disabled], [data-readonly]) {
+  background: var(--mb-checkbox-fill-pressed);
+}
+
+/* Scoped like the iOS rules above, so they meet those on equal terms and win on specificity. */
+@scope (:root, [data-platform]) to (:scope [data-platform]) {
+  /* The ring: checked, the ring takes the tint and a dot fills it, with a gap between. */
+  .mb-checkbox[data-variant="ring"],
+  .mb-checkbox[data-variant="ring"]:is([data-checked], [data-indeterminate]) {
+    background: transparent;
+    box-shadow: inset 0 0 0 var(--mb-checkbox-ring-width) var(--mb-control-border);
+    color: var(--mb-checkbox-fill);
+  }
+
+  .mb-checkbox[data-variant="ring"]:is([data-checked], [data-indeterminate]) {
+    box-shadow: inset 0 0 0 var(--mb-checkbox-ring-width) var(--mb-checkbox-fill);
+  }
+
+  .mb-checkbox[data-variant="ring"]:active:not([data-disabled], [data-readonly]),
+  .mb-checkbox[data-variant="ring"]:is([data-checked], [data-indeterminate]):active:not([data-disabled], [data-readonly]) {
+    background: var(--mb-fill-tertiary);
+  }
+
+  .mb-checkbox[data-variant="ring"] .mb-checkbox-check {
+    display: none;
+  }
+
+  .mb-checkbox-dot {
+    display: none;
+  }
+
+  .mb-checkbox[data-variant="ring"] .mb-checkbox-indicator:not([data-indeterminate]) .mb-checkbox-dot {
+    display: inline;
+    fill: currentColor;
+    stroke: none;
+  }
+
+  /* Mixed keeps its dash, in the tint, inside the tinted ring. */
+  .mb-checkbox[data-variant="ring"] .mb-checkbox-dash {
+    stroke-width: 2;
+  }
+}
+
+@scope ([data-platform="ios"], [data-platform="ipados"]) to (:scope [data-platform]) {
+  .mb-checkbox[data-variant="ring"]:active:not([data-disabled], [data-readonly]) {
+    scale: 0.9;
+  }
 }

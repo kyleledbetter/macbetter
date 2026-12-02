@@ -372,41 +372,17 @@
   background: linear-gradient(var(--ex-rem-selected) 0 0), var(--mb-list-row-swipe-bg);
 }
 
-/* The completion circle: a ring that fills with the list's color, with a gap around the dot. */
+/* The completion circle (Checkbox variant="ring") sits centered on the title's first line. */
 .ex-rem-check {
+  flex: none;
+  margin-block-start: calc((1lh - var(--ex-rem-check-size)) / 2);
+}
+
+/* A new reminder's row shows an empty circle until it's added. */
+.ex-rem-check-placeholder {
   width: var(--ex-rem-check-size);
   height: var(--ex-rem-check-size);
-  margin-block-start: calc((1lh - var(--ex-rem-check-size)) / 2);
   border-radius: 50%;
-  background: transparent;
-  box-shadow: inset 0 0 0 1.5px var(--mb-label-tertiary);
-}
-
-.ex-rem-check .mb-checkbox-indicator {
-  display: none;
-}
-
-.ex-rem-check[data-checked] {
-  background: radial-gradient(circle closest-side, var(--ex-rem-color, var(--mb-accent)) calc(100% - 4.5px), transparent calc(100% - 4px));
-  box-shadow: inset 0 0 0 1.5px var(--ex-rem-color, var(--mb-accent));
-}
-
-.ex-rem-check:active:not([data-disabled]) {
-  background: var(--mb-fill-tertiary);
-  scale: 0.9;
-}
-
-.ex-rem-check[data-checked]:active:not([data-disabled]) {
-  background: radial-gradient(circle closest-side, var(--ex-rem-color, var(--mb-accent)) calc(100% - 4.5px), transparent calc(100% - 4px));
-}
-
-.ex-rem-check:focus-visible {
-  outline: var(--mb-focus-ring-width) solid var(--mb-focus-ring);
-  outline-offset: 2px;
-}
-
-.ex-rem-check-placeholder {
-  flex: none;
   box-shadow: inset 0 0 0 1.5px var(--mb-label-quaternary);
 }
 

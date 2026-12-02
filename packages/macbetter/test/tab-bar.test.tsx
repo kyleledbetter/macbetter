@@ -142,3 +142,20 @@ test("an inset target other than the parent gets the inset from script", () => {
   expect(target.style.getPropertyValue("--mb-content-inset-bottom")).toBe("")
   target.remove()
 })
+
+test("a standalone bar's bottom accessory sits above it in a glass capsule and grows the inset", () => {
+  const { container } = render(
+    <div>
+      <TabBarList aria-label="Listen" defaultValue="home" variant="classic" bottomAccessory={<button type="button">Pause</button>}>
+        <TabBarItem value="home">Home</TabBarItem>
+        <TabBarItem value="library">Library</TabBarItem>
+      </TabBarList>
+    </div>
+  )
+  const accessory = container.querySelector(".mb-tab-bar-accessory") as HTMLElement
+  expect(accessory.classList.contains("mb-glass")).toBe(true)
+  expect(accessory.dataset.barVariant).toBe("classic")
+  expect(accessory.nextElementSibling).toBe(screen.getByRole("navigation", { name: "Listen" }))
+  expect(screen.getByRole("navigation", { name: "Listen" }).dataset.accessory).toBe("")
+  expect(screen.getByRole("button", { name: "Pause" })).toBeTruthy()
+})

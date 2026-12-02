@@ -60,7 +60,7 @@ function MacNewChat({ composer }: { composer: React.ReactNode }) {
 /** The iPhone's new chat: a greeting with starters, above the floating composer. */
 function PhoneNewChat() {
   return (
-    <div className="ex-ai-new-phone">
+    <div className="ex-ai-new-phone" data-navigation-scroller="">
       <ChatGreeting title={greeting()} level={1} className="ex-ai-greeting">
         <StarterSuggestions layout="list" />
       </ChatGreeting>

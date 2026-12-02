@@ -57,3 +57,31 @@ test("an invalid field marks the checkbox, which the stylesheet edges in red", a
   )
   expect(screen.getByRole("checkbox", { name: "Accept the terms" }).hasAttribute("data-invalid")).toBe(true)
 })
+
+test("a circle takes a system color, and the ring draws a dot when checked", async () => {
+  const user = userEvent.setup()
+  render(
+    <>
+      <Checkbox shape="circle" color="orange" aria-label="Pick up dry cleaning" />
+      <Checkbox variant="ring" color="green" defaultChecked="indeterminate" aria-label="Groceries" />
+      <Checkbox aria-label="Plain" />
+    </>
+  )
+  const circle = screen.getByRole("checkbox", { name: "Pick up dry cleaning" })
+  expect(circle.dataset.shape).toBe("circle")
+  expect(circle.dataset.color).toBe("orange")
+  expect(circle.dataset.variant).toBeUndefined()
+  circle.focus()
+  await user.keyboard(" ")
+  expect(circle.getAttribute("aria-checked")).toBe("true")
+  expect(circle.querySelector(".mb-checkbox-dot")).not.toBeNull()
+
+  const ring = screen.getByRole("checkbox", { name: "Groceries" })
+  expect(ring.dataset.variant).toBe("ring")
+  expect(ring.dataset.shape).toBe("circle")
+  expect(ring.querySelector(".mb-checkbox-indicator")?.hasAttribute("data-indeterminate")).toBe(true)
+
+  const plain = screen.getByRole("checkbox", { name: "Plain" })
+  expect(plain.hasAttribute("data-shape")).toBe(false)
+  expect(plain.hasAttribute("data-color")).toBe(false)
+})

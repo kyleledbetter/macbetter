@@ -187,6 +187,27 @@ function writeSaved(id: string | undefined, value: Saved) {
 
 const clamp = (value: number, min: number, max: number) => Math.min(Math.max(value, min), max)
 
+/** Chrome a hidden sidebar leaves on screen: its traffic lights, and a sidebar button beside them. */
+function staysOnScreen(node: Element) {
+  return Boolean(node.closest(".mb-window-traffic-lights")) || node.matches(".mb-window-traffic-lights ~ .mb-window-pane-toggle[data-pane=\"sidebar\"]")
+}
+
+const isRendered = (node: HTMLElement) => (typeof node.checkVisibility === "function" ? node.checkVisibility() : true)
+
+/**
+ * Where focus goes when the pane holding it closes, so the keyboard isn't stranded on <body> and the
+ * window's shortcuts keep working: a button that toggles the pane, or else the window itself.
+ */
+function parkFocus(root: HTMLElement, pane: HTMLElement, id: string, compact: boolean): HTMLElement {
+  const toggle = Array.from(root.querySelectorAll<HTMLElement>(`.mb-window-pane-toggle[aria-controls="${id}"]`)).find(
+    (node) => (!pane.contains(node) || (!compact && staysOnScreen(node))) && !node.closest("[inert]") && isRendered(node)
+  )
+  const target = toggle ?? root
+  if (!toggle && !root.hasAttribute("tabindex")) root.setAttribute("tabindex", "-1")
+  target.focus({ preventScroll: true })
+  return target
+}
+
 type PaneOptions = {
   side: PaneSide
   id: string
@@ -413,15 +434,23 @@ function useWindowPane(options: PaneOptions): PaneControl {
     if (!compact) setOverlayOpen(false)
   }, [compact])
 
+  // Where focus was in the pane when it closed, and where it was parked, to return it on reopening.
+  const parked = React.useRef<{ from: HTMLElement; to: HTMLElement } | null>(null)
+  const restoring = React.useRef(false)
+
   const toggle = React.useCallback(
     (toggleOptions?: { focus?: boolean }) => {
+      // Reopened from the keyboard while focus is still where the close left it: put it back.
+      const back = Boolean(toggleOptions?.focus && parked.current && document.activeElement === parked.current.to)
+      restoring.current = back
       if (compact) {
         setOverlayOpen((open) => {
-          if (!open && toggleOptions?.focus) {
+          if (!open && toggleOptions?.focus && !back) {
             requestAnimationFrame(() => {
-              const target = paneRef.current?.querySelector<HTMLElement>(
-                'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])'
-              )
+              const pane = paneRef.current
+              const target =
+                pane?.querySelector<HTMLElement>('[aria-current="page"]') ??
+                pane?.querySelector<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')
               target?.focus()
             })
           }
@@ -438,32 +467,71 @@ function useWindowPane(options: PaneOptions): PaneControl {
 
   const expanded = compact ? overlayOpen : !collapsed
   const visibleWidth = compact || collapsed ? 0 : committedWidth
+
+  // A pane that closes while it holds focus hands it to its toggle (or the window), and takes it back
+  // when it's reopened from the keyboard.
+  React.useLayoutEffect(() => {
+    const pane = paneRef.current
+    const root = store?.element
+    if (!mounted || !pane || !root) return
+    if (!expanded) {
+      const active = document.activeElement
+      if (active instanceof HTMLElement && pane.contains(active) && (compact || !staysOnScreen(active))) {
+        parked.current = { from: active, to: parkFocus(root, pane, id, compact) }
+      }
+      return
+    }
+    const saved = parked.current
+    if (restoring.current && saved && document.activeElement === saved.to && saved.from.isConnected && pane.contains(saved.from)) {
+      saved.from.focus({ preventScroll: true })
+    }
+    restoring.current = false
+    parked.current = null
+  }, [compact, expanded, id, mounted, store])
   React.useLayoutEffect(() => {
     if (!store) return
     store.set(side, { id, expanded, width: visibleWidth, toggle, close })
   }, [close, expanded, id, side, store, toggle, visibleWidth])
   React.useEffect(() => () => store?.set(side, undefined), [side, store])
 
-  // An open overlay closes on Escape or a press outside it, as a Mac window's does.
+  // An open overlay closes on Escape, a press or focus outside it, or a choice inside it, as a Mac
+  // window's does. Focus that was inside goes back to the toggle (see above).
   React.useEffect(() => {
     if (!overlayOpen || !store?.element) return
     const root = store.element
+    const pane = paneRef.current
+    const ownToggle = (target: Element) => Boolean(target.closest(`.mb-window-pane-toggle[aria-controls="${id}"]`))
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setOverlayOpen(false)
-        root.querySelector<HTMLElement>(`.mb-window-pane-toggle[aria-controls="${id}"]`)?.focus()
-      }
+      if (event.key === "Escape" && !event.defaultPrevented) setOverlayOpen(false)
     }
     const onPointerDown = (event: PointerEvent) => {
       const target = event.target as Element | null
-      if (!target || paneRef.current?.contains(target) || target.closest(`.mb-window-pane-toggle[aria-controls="${id}"]`)) return
+      if (!target || pane?.contains(target) || ownToggle(target)) return
+      setOverlayOpen(false)
+    }
+    const onFocusIn = (event: FocusEvent) => {
+      const target = event.target as Element | null
+      if (!target || pane?.contains(target) || ownToggle(target)) return
+      setOverlayOpen(false)
+    }
+    // Choosing a row navigates, so the overlay gets out of the way. Disclosures, menus and the
+    // header's own controls leave it open.
+    const onClick = (event: MouseEvent) => {
+      const target = event.target as Element | null
+      const item = target?.closest<HTMLElement>("a[href], button, [role='button'], [role='link'], [role='option'], [role='treeitem']")
+      if (!item || !pane?.contains(item) || event.defaultPrevented) return
+      if (item.matches("[aria-expanded], [aria-haspopup], [aria-disabled='true'], :disabled") || item.closest(".mb-window-sidebar-header")) return
       setOverlayOpen(false)
     }
     root.addEventListener("keydown", onKeyDown)
     root.addEventListener("pointerdown", onPointerDown, true)
+    document.addEventListener("focusin", onFocusIn)
+    pane?.addEventListener("click", onClick)
     return () => {
       root.removeEventListener("keydown", onKeyDown)
       root.removeEventListener("pointerdown", onPointerDown, true)
+      document.removeEventListener("focusin", onFocusIn)
+      pane?.removeEventListener("click", onClick)
     }
   }, [id, overlayOpen, store])
 
@@ -561,7 +629,10 @@ function matchShortcut(shortcut: string) {
     (code ? event.code === code : event.key.toLowerCase() === key.toLowerCase())
 }
 
-/** Runs `onShortcut` when the shortcut is pressed while focus is inside the window. */
+/**
+ * Runs `onShortcut` when the shortcut is pressed while focus is inside the window, or on the page's
+ * <body> when the page has just this one window (as an app's own page does; a page of demos doesn't).
+ */
 function useWindowShortcut(store: WindowStore | null, shortcut: string | undefined, onShortcut: () => void) {
   const handler = React.useRef(onShortcut)
   handler.current = onShortcut
@@ -574,8 +645,18 @@ function useWindowShortcut(store: WindowStore | null, shortcut: string | undefin
       event.preventDefault()
       handler.current()
     }
+    const onPageKeyDown = (event: KeyboardEvent) => {
+      if (event.target !== document.body && event.target !== document.documentElement) return
+      const windows = document.querySelectorAll(".mb-window")
+      if (windows.length !== 1 || !windows[0].contains(root)) return
+      onKeyDown(event)
+    }
     root.addEventListener("keydown", onKeyDown)
-    return () => root.removeEventListener("keydown", onKeyDown)
+    document.addEventListener("keydown", onPageKeyDown)
+    return () => {
+      root.removeEventListener("keydown", onKeyDown)
+      document.removeEventListener("keydown", onPageKeyDown)
+    }
   }, [shortcut, store])
 }
 

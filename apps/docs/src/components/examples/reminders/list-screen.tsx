@@ -190,16 +190,11 @@ function DraftRow({ color, onAdd, onDone }: { color?: string; onAdd: (title: str
 /** The reminders of the list or smart list chosen in the sidebar, or search results. */
 function ListScreen() {
   const state = useReminders()
-  const { selected, query, drafting, setDrafting, setDetailsOpen } = useView()
+  const { selected, query, drafting, setDrafting } = useView()
   const { layout } = useNavigationSplitView()
   // On a phone, results show on the lists screen, under the search field, as in the real app.
   const searching = query.trim() !== "" && layout !== "compact"
   const current = describe(state, selected)
-
-  // A Mac window narrowed past regular width closes the inspector rather than turning it into a sheet.
-  React.useEffect(() => {
-    if (layout === "compact") setDetailsOpen(false)
-  }, [layout, setDetailsOpen])
 
   if (searching) return <SearchResults query={query} />
 

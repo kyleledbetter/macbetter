@@ -29,7 +29,15 @@ import {
   DialogTitle,
 } from "macbetter/dialog"
 import { FilterMenu, summarizeFilters, type FilterMenuValue } from "macbetter/filter-menu"
-import { List, ListRow, ListRowContent, ListRowSwipeAction, ListRowSwipeActions, ListSection } from "macbetter/list"
+import {
+  List,
+  ListRow,
+  ListRowContent,
+  ListRowContextMenu,
+  ListRowSwipeAction,
+  ListRowSwipeActions,
+  ListSection,
+} from "macbetter/list"
 import { createMenuController, Menu, MenuContent, MenuItem, MenuItemIcon, MenuShortcut, MenuTrigger } from "macbetter/menu"
 import {
   NavigationSplitView,
@@ -248,31 +256,15 @@ function MailSidebar({ store, view }: { store: MailStore; view: View }) {
 
 /**
  * Swipe right to mark read or unread; swipe left for More, Flag and Trash, as in Mail. A full swipe
- * runs the outermost action. Drafts only swipe to Trash.
+ * runs the outermost action. Drafts only swipe to Trash. Right-click or long-press for every action.
  */
-function MessageRow({
-  message,
-  view,
-  onMenu,
-}: {
-  message: Message
-  view: View
-  onMenu: (message: Message, anchor: Element | { x: number; y: number }) => void
-}) {
+function MessageRow({ message, view, onMore }: { message: Message; view: View; onMore: (message: Message) => void }) {
   const filteredBy = (name: string) => (view.filters.include ?? []).includes(name)
   const draft = message.mailbox === "drafts"
   return (
     <ListRow
       aria-current={message.id === view.selected || undefined}
       onClick={() => view.select(message.id)}
-      onContextMenu={(event) => {
-        // The row's own menu lists only its swipe actions; Mail's lists every message action.
-        event.preventDefault()
-        const pointer = (event.nativeEvent as PointerEvent).pointerType
-        const keyboard = event.button !== 2 && pointer !== "touch" && pointer !== "pen"
-        if (pointer !== "touch") view.select(message.id)
-        onMenu(message, keyboard ? event.currentTarget : { x: event.clientX, y: event.clientY })
-      }}
       className="ex-mail-row"
       actionsDescription={draft ? "Swipe to delete" : "Swipe for actions"}
     >
@@ -308,13 +300,16 @@ function MessageRow({
             <ListRowSwipeAction
               tint="gray"
               icon={<EllipsisIcon />}
-              onAction={() => onMenu(message, document.querySelector(`[data-message="${message.id}"]`)?.closest(".mb-list-item") ?? document.body)}
+              onAction={() => onMore(message)}
             >
               More
             </ListRowSwipeAction>
           </>
         )}
       </ListRowSwipeActions>
+      <ListRowContextMenu>
+        <MessageMenuItems message={message} onAction={(action) => view.run(action, message)} />
+      </ListRowContextMenu>
     </ListRow>
   )
 }
@@ -345,9 +340,13 @@ function EmptyList({ view }: { view: View }) {
 }
 
 function MessageList({ store, view }: { store: MailStore; view: View }) {
-  // One menu for a row's More action and its context menu (right-click, long press, Shift-F10).
+  // The More swipe action opens the message's menu beside its row. It's always pressed with a
+  // pointer, so the menu opens with nothing highlighted, as a menu opened by a press does.
   const [menu] = React.useState(() => createMenuController<Message>())
-  const openMenu = (message: Message, anchor: Element | { x: number; y: number }) => void menu.open({ payload: message, anchor })
+  const openMore = (message: Message) => {
+    const row = document.querySelector(`[data-message="${message.id}"]`)?.closest(".mb-list-item")
+    void menu.open({ payload: message, anchor: row ?? document.body, focus: "popup" })
+  }
   // Up and Down move through the messages, as in Mail's list on the Mac.
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
@@ -374,13 +373,16 @@ function MessageList({ store, view }: { store: MailStore; view: View }) {
       >
         <ListSection>
           {view.list.map((message) => (
-            <MessageRow key={message.id} message={message} view={view} onMenu={openMenu} />
+            <MessageRow key={message.id} message={message} view={view} onMore={openMore} />
           ))}
         </ListSection>
       </List>
-      <Menu controller={menu} onAction={(action) => view.run(action, menu.getPayload())}>
+      <Menu controller={menu}>
         <MenuContent<Message> align="start">
-          {(state) => (state.payload ? <MessageMenuItems message={state.payload} /> : null)}
+          {(state) => {
+            const target = state.payload
+            return target ? <MessageMenuItems message={target} onAction={(action) => view.run(action, target)} /> : null
+          }}
         </MenuContent>
       </Menu>
     </div>
@@ -555,12 +557,12 @@ function PadMessageButtons({ view }: { view: View }) {
         <Trash2Icon aria-hidden="true" />
       </Button>
       {message ? (
-        <Menu onAction={(action) => view.run(action, message)}>
+        <Menu>
           <MenuTrigger variant="plain" shape="circle" indicator={false} aria-label="Reply, forward and more">
             <ReplyIcon aria-hidden="true" />
           </MenuTrigger>
           <MenuContent>
-            <MessageMenuItems message={message} />
+            <MessageMenuItems message={message} onAction={(action) => view.run(action, message)} />
           </MenuContent>
         </Menu>
       ) : null}
@@ -614,12 +616,12 @@ function PhoneMessageToolbar({ store, view, message }: { store: MailStore; view:
             </MenuItem>
           </MenuContent>
         </Menu>
-        <Menu onAction={(action) => view.run(action, message)}>
+        <Menu>
           <MenuTrigger variant="glass" tone="neutral" shape="circle" indicator={false} aria-label="Reply, forward and more">
             <ReplyIcon aria-hidden="true" />
           </MenuTrigger>
           <MenuContent>
-            <MessageMenuItems message={message} />
+            <MessageMenuItems message={message} onAction={(action) => view.run(action, message)} />
           </MenuContent>
         </Menu>
         <ToolbarButton aria-label="New Message" onClick={() => store.act("compose", undefined)}>
@@ -795,6 +797,7 @@ function Mail({ store }: { store: MailStore }) {
           minWidth={260}
           idealWidth={mac ? 400 : 380}
           maxWidth={520}
+          disclosureIndicators={false}
         >
           <ListColumn store={store} view={view} platform={platform} />
         </NavigationSplitViewContent>

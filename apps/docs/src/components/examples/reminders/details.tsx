@@ -164,6 +164,8 @@ function ReminderDetails() {
             <ListRow key={subtask.id}>
               <ListRowContent className="ex-rem-details-subtask" data-color={list?.color}>
                 <Checkbox
+                  variant="ring"
+                  color={list?.color}
                   className="ex-rem-check"
                   aria-label={subtask.title}
                   checked={subtask.completed || state.completing.includes(subtask.id)}
@@ -184,16 +186,12 @@ function ReminderDetails() {
  * over the page. It opens from the split view's own toggle or from a row's Details action.
  */
 function DetailsSheet({ open, onOpenChange, title, children }: NavigationSplitViewInspectorSheetProps) {
-  const { detailsOpen, setDetailsOpen } = useView()
   const [screen, setScreen] = React.useState<Element | null>(null)
   const find = React.useCallback((node: HTMLSpanElement | null) => setScreen(node?.closest(".mb-device-frame-screen") ?? null), [])
   const sheet = (
     <ScreenSheet
-      open={open || detailsOpen}
-      onOpenChange={(next) => {
-        onOpenChange(next)
-        setDetailsOpen(next)
-      }}
+      open={open}
+      onOpenChange={onOpenChange}
       title={title}
       hideTitle={false}
     >

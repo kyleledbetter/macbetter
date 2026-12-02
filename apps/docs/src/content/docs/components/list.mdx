@@ -68,6 +68,31 @@ Rows shorter than two lines show an action's icon alone, as UIKit does; the labe
 
 <Demo name="list/swipe-variants" platforms={["ios", "macos"]} fill />
 
+### Context menu
+
+A row with swipe actions gets a context menu of the same actions on right-click, long press, Shift-F10 and the context-menu key. It lists the leading actions, then the trailing ones as they read across the row, then a separator and the destructive ones last, as iOS and macOS order them.
+
+To give a row a fuller menu, put `ListRowContextMenu` inside it with macbetter [menu items](/docs/components/menu): `MenuItem`, `MenuSeparator`, `MenuGroup`, `MenuSub`. It replaces the generated menu everywhere the menu opens. Place `ListRowContextMenuActions` among your items to list the swipe actions there, in the same order, without writing them twice. A row with no swipe actions can have a context menu too.
+
+```tsx
+<ListRow href="#message">
+  <ListRowTitle>Priya Natarajan</ListRowTitle>
+  <ListRowSwipeActions>…</ListRowSwipeActions>
+  <ListRowContextMenu>
+    <MenuItem onSelect={reply}>Reply</MenuItem>
+    <MenuItem onSelect={forward}>Forward</MenuItem>
+    <MenuSeparator />
+    <ListRowContextMenuActions />
+  </ListRowContextMenu>
+</ListRow>
+```
+
+<Demo name="list/context-menu" platforms={["macos", "ios", "ipados"]} fill />
+
+Like `ListRowSwipeActions`, `ListRowContextMenu` can sit in a component of your own inside the row. It works on rows that are links, buttons or static, and inside a navigation stack: long-press a list below.
+
+<Demo name="list/context-menu-phone" platforms={["ios"]} />
+
 ### Removing a row
 
 `role="destructive"` makes an action red and, by default, removes the row: the row slides out, collapses, and then your `onAction` runs. Remove the item from your data there. If the row is still in the page once `onAction` finishes (or the promise it returns settles), the removal didn't happen, so the row expands again. That lets an action ask for confirmation or fail without leaving a gap. Pass `removesRow={false}` for a destructive action that keeps the row, like Forget This Network, or `removesRow` for a non-destructive one that removes it, like Archive.
@@ -98,7 +123,7 @@ An element that isn't one of these parts lands in the first free cell and can st
 
 ### Styles
 
-`inset-grouped`, the default, floats rounded groups inside the margins. `grouped` runs the groups edge to edge between hairlines. `plain` drops the groups and pins each section header to the top while its rows scroll, like Contacts. Inside a [navigation stack](/docs/components/navigation-bar) the headers pin just below the bar, using the `--mb-content-inset-top` the stack sets.
+`inset-grouped`, the default, floats rounded groups inside the margins. `grouped` runs the groups edge to edge between hairlines. `plain` drops the groups and pins each section header to the top while its rows scroll, like Contacts. Inside a [navigation stack](/docs/components/navigation-bar) the headers pin just below the bar, using the `--mb-content-inset-top` the stack sets. A grouped or inset-grouped list that is a navigation screen's content paints the whole screen in its grouped background, so a short list doesn't stop above a band of plain background.
 
 <Demo name="list/variants" platforms={["ios", "macos"]} fill />
 
@@ -108,7 +133,7 @@ An element that isn't one of these parts lands in the first free cell and can st
 - **macOS.** The System Settings look: 13-point text, rows 36 points tall (40 with an icon), a 20-point icon tile, and groups drawn as a faint box with a hairline edge on the window background. Separators are inset from both edges and don't skip the icon. Section headers are 13-point semibold in the primary label color, as System Settings sets them.
 - Disclosure chevrons, checkmarks and the info glyph are drawn at each platform's size and weight; checkmarks and the info glyph take the accent color.
 - **Swipe actions on iOS and iPadOS.** A finger swipes the row aside. A drag has to be mostly horizontal before the row takes it, so vertical scrolling stays native, and inside a [navigation stack](/docs/components/navigation-bar) a drag that starts within 20 points of the list's leading edge is left to the stack's back swipe. Actions are 74 points wide, with a 22-point icon over 15-point text on rows of two lines or more.
-- **Swipe actions on macOS.** The mouse doesn't drag rows. A two-finger swipe on the trackpad over a row opens its actions and swipes them closed, as in Mail; it never runs a full swipe, so a stroke's momentum can't fire an action, and it leaves rows inside a horizontal scroller alone. Right-click a row for the same actions in a context menu; the row is ringed in the accent color while its menu is open.
+- **Swipe actions on macOS.** The mouse doesn't drag rows. A two-finger swipe on the trackpad over a row opens its actions and swipes them closed, as in Mail; it never runs a full swipe, so a stroke's momentum can't fire an action, and it leaves rows inside a horizontal scroller alone. Right-click a row for the same actions in a context menu, or for its `ListRowContextMenu`; the row is ringed in the accent color while its menu is open.
 - **Pull to refresh** is touch only. The list holds the touch at the top, so the browser's own pull-to-refresh and bounce don't fight it; a pull that starts mid-scroll is left to the browser. On macOS there's no pull: use `refreshShortcut`.
 - **Reduced motion.** The row still follows your finger, but it settles, opens, closes and collapses at once instead of springing.
 
@@ -119,9 +144,9 @@ An element that isn't one of these parts lands in the first free cell and can st
 - Icon tiles and accessory glyphs are `aria-hidden`.
 - A disabled row's button can't be pressed and its contents dim.
 - Keyboard focus draws the accent ring inside the row, so the group's rounded corners don't clip it.
-- **Swipe actions without swiping.** A row with swipe actions opens a context menu with the same actions, leading first, on right-click, on a long press, and from the keyboard with Shift-F10 or the context-menu key while the row (or the control inside it) has focus. Each action is a real menu item named by its label, and destructive ones are marked as such. Static rows with swipe actions get a tab stop so the keyboard can reach the menu.
+- **Swipe actions without swiping.** A row with swipe actions opens a context menu with the same actions, leading first and destructive last, on right-click, on a long press, and from the keyboard with Shift-F10 or the context-menu key while the row (or the control inside it) has focus. Each action is a real menu item named by its label, and destructive ones are marked as such. A `ListRowContextMenu` opens the same ways. Static rows with swipe actions or a context menu get a tab stop so the keyboard can reach the menu.
 - With focus on the row, Left and Right arrows also open its actions and move between them; Escape, or the arrow back toward the row, closes them and returns focus to the row. Closed actions are `inert`, so Tab skips them.
-- Screen readers hear "Actions available" after the row's name, from `aria-description` (set `actionsDescription` in your language). `aria-actions` isn't supported by today's browsers and screen readers, so the context menu is the way in.
+- Screen readers hear "Actions available" after the name of a row with swipe actions or a context menu, from `aria-description` (set `actionsDescription` in your language). `aria-actions` isn't supported by today's browsers and screen readers, so the context menu is the way in.
 - A refresh sets `aria-busy` on the list while it runs and announces `refreshLabel` ("Refreshing") through a polite live region.
 
 ## Compact width
@@ -159,9 +184,24 @@ A list fills whatever width it's given, so it needs no changes at iPhone width: 
     { name: "render", type: "ReactElement | function", description: "Renders the row as another element, like a router link. Makes the row interactive." },
     { name: "onClick", type: "(event) => void", description: "Makes the row a button." },
     { name: "disabled", type: "boolean", default: "false", description: "Dims the row and stops presses, swipes and its context menu." },
-    { name: "actionsDescription", type: "string", default: '"Actions available"', description: "With swipe actions: what screen readers hear after the row's name." },
+    { name: "actionsDescription", type: "string", default: '"Actions available"', description: "With swipe actions or a context menu: what screen readers hear after the row's name." },
   ]}
 />
+
+### ListRowContextMenu
+
+<PropsTable
+  rows={[
+    { name: "children", type: "ReactNode", description: "The menu's items: MenuItem, MenuSeparator, MenuGroup, MenuSub and ListRowContextMenuActions." },
+    { name: "...props", type: "ContextMenuContent props", description: "Passed to the menu's content, like className." },
+  ]}
+/>
+
+Place it directly in a `ListRow` or in a component of your own inside one. It replaces the menu the row makes from its swipe actions.
+
+### ListRowContextMenuActions
+
+Takes no props. Inside `ListRowContextMenu`, it renders the row's swipe actions as menu items, in the generated menu's order with its separators. Selecting one runs the action as the context menu would, including a destructive action's removal.
 
 ### ListRowSwipeActions
 

@@ -8,30 +8,44 @@ import { cx, join } from "../lib/cx"
 
 const supportsScrollTimeline = () => typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()")
 
-/** Browsers without scroll-driven animations (Safari before 26) get the bar's states from a scroll listener. */
-function useScrollFallback(ref: React.RefObject<HTMLElement | null>, enabled: boolean) {
+/** Marks the element that scrolls inside a `NavigationScreen` with `scroll={false}`: the bar follows it. */
+const SCROLLER = "[data-navigation-scroller]"
+
+/**
+ * Browsers without scroll-driven animations (Safari before 26) get the bar's states from a scroll
+ * listener. A screen that doesn't scroll itself follows the scroller its content marks.
+ */
+function useScrollFallback(ref: React.RefObject<HTMLElement | null>, enabled: boolean, own = true) {
   React.useEffect(() => {
-    const scroller = ref.current
-    if (!enabled || !scroller || supportsScrollTimeline()) return
+    const root = ref.current
+    // A screen that follows a marked scroller always uses the listener: a scroll timeline on a
+    // scroller with nothing to scroll reads as finished, which would show the bar's material at rest.
+    if (!enabled || !root || (own && supportsScrollTimeline())) return
     let frame = 0
+    let scroller: HTMLElement | null = own ? root : root.querySelector<HTMLElement>(SCROLLER)
     const update = () => {
       frame = 0
-      const large = scroller.querySelector<HTMLElement>(".mb-navigation-bar-large-title")
+      const top = scroller?.scrollTop ?? 0
+      const large = root.querySelector<HTMLElement>(".mb-navigation-bar-large-title")
       // A hidden panel lays the title out at 0px; never call that "scrolled".
       const threshold = Math.max(1, large ? large.offsetHeight - 8 : 1)
-      scroller.style.setProperty("--mb-navigation-offset", `${Math.max(0, scroller.scrollTop)}px`)
-      scroller.toggleAttribute("data-scrolled", scroller.scrollTop > threshold)
+      root.style.setProperty("--mb-navigation-offset", `${Math.max(0, top)}px`)
+      root.toggleAttribute("data-scrolled", top > threshold)
     }
-    const schedule = () => {
+    const schedule = (event?: Event) => {
+      // Scroll events don't bubble, but they reach a capturing ancestor, so a marked scroller the
+      // content mounts later is still followed.
+      if (!own && event?.target instanceof HTMLElement && event.target.matches(SCROLLER)) scroller = event.target
+      else if (!own && event && event.target !== scroller) return
       if (!frame) frame = requestAnimationFrame(update)
     }
     update()
-    scroller.addEventListener("scroll", schedule, { passive: true })
+    root.addEventListener("scroll", schedule, { passive: true, capture: !own })
     return () => {
       cancelAnimationFrame(frame)
-      scroller.removeEventListener("scroll", schedule)
+      root.removeEventListener("scroll", schedule, { capture: !own })
     }
-  }, [ref, enabled])
+  }, [ref, enabled, own])
 }
 
 /* ---------------------------------------------------------------------------------------------- */
@@ -447,10 +461,28 @@ type NavigationScreenProps = Omit<React.ComponentProps<"section">, "title"> & {
   title?: React.ReactNode
   /** Swipe from the leading edge to leave this screen. Defaults to the stack's setting. */
   swipeBack?: boolean
+  /**
+   * `false` for content that scrolls itself, like a chat with a composer pinned under it: the screen
+   * becomes a flex column that fills the stack, and the bar follows the element inside marked
+   * `data-navigation-scroller`.
+   */
+  scroll?: boolean
+  /** Drawn behind the screen's content, filling the screen and staying put while the content scrolls. */
+  background?: React.ReactNode
 }
 
 /** One screen of a `NavigationStack` with a `path`: its own scroll view, with its own bar. */
-function NavigationScreen({ value, title, swipeBack, className, children, ref: forwardedRef, ...props }: NavigationScreenProps) {
+function NavigationScreen({
+  value,
+  title,
+  swipeBack,
+  scroll = true,
+  background,
+  className,
+  children,
+  ref: forwardedRef,
+  ...props
+}: NavigationScreenProps) {
   const stack = React.useContext(StackContext)
   const ref = React.useRef<HTMLElement>(null)
   React.useImperativeHandle(forwardedRef, () => ref.current as HTMLElement)
@@ -466,7 +498,7 @@ function NavigationScreen({ value, title, swipeBack, className, children, ref: f
     setTitle(key, title)
   }, [setTitle, key, title])
   React.useEffect(() => (setTitle ? () => setTitle(key, undefined) : undefined), [setTitle, key])
-  useScrollFallback(ref, mounted)
+  useScrollFallback(ref, mounted, scroll)
 
   const top = shown.length
   const position = !stack || index === top ? "top" : index === top - 1 ? "below" : "hidden"
@@ -491,9 +523,16 @@ function NavigationScreen({ value, title, swipeBack, className, children, ref: f
         ref={ref}
         data-position={position}
         data-swipe-back={index > 0 ? (enabled === undefined ? "auto" : enabled ? "on" : "off") : undefined}
+        data-scroll={scroll ? undefined : "false"}
+        data-background={background != null && background !== false ? "" : undefined}
         inert={position !== "top" || undefined}
         className={join("mb-navigation-screen", className)}
       >
+        {background != null && background !== false ? (
+          <div aria-hidden="true" className="mb-navigation-screen-background">
+            <div className="mb-navigation-screen-background-fill">{background}</div>
+          </div>
+        ) : null}
         {children}
       </section>
     </ScreenContext.Provider>

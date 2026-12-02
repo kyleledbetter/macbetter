@@ -107,6 +107,51 @@
   white-space: nowrap;
 }
 
+/* Wrapping: a long prompt takes more lines, and a row of one line keeps its height. */
+.mb-suggestions[data-wrap="always"] > .mb-suggestion {
+  padding-block: max(6px, (var(--mb-suggestion-row-height) - 1lh) / 2);
+}
+
+.mb-suggestions[data-wrap="always"] .mb-suggestion-label {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* auto wraps in compact width, the line the size classes use (744px): inside a compact
+   SizeClassBoundary, or anywhere in a window narrower than that. */
+@container mb-size-class (width < 744px) {
+  .mb-suggestions[data-wrap="auto"] > .mb-suggestion {
+    padding-block: max(6px, (var(--mb-suggestion-row-height) - 1lh) / 2);
+  }
+
+  .mb-suggestions[data-wrap="auto"] .mb-suggestion-label {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+}
+
+@media (width < 744px) {
+  .mb-suggestions[data-wrap="auto"] > .mb-suggestion {
+    padding-block: max(6px, (var(--mb-suggestion-row-height) - 1lh) / 2);
+  }
+
+  .mb-suggestions[data-wrap="auto"] .mb-suggestion-label {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+}
+
+@scope ([data-size-class="compact"]) to ([data-size-class="regular"]) {
+  .mb-suggestions[data-wrap="auto"] > .mb-suggestion {
+    padding-block: max(6px, (var(--mb-suggestion-row-height) - 1lh) / 2);
+  }
+
+  .mb-suggestions[data-wrap="auto"] .mb-suggestion-label {
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+}
+
 /* An inset hairline between rows, starting where the text does. */
 .mb-suggestions[data-layout="list"] > .mb-suggestion + .mb-suggestion::before {
   content: "";

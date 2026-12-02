@@ -93,9 +93,15 @@
   min-height: 0;
 }
 
+/*
+ * A hidden panel skips its content: a descendant that sets visibility: visible (a stack's top screen
+ * does) can't paint over the selected tab. Unlike display: none, its layout is kept, and with it
+ * every scroll position inside.
+ */
 .mb-tab-view-panel:not([data-selected]),
 .mb-tab-view-outlet:not([data-selected]) {
   visibility: hidden;
+  content-visibility: hidden;
 }
 
 /* The More list's icons are plain tinted glyphs, as UIKit draws them, not Settings tiles. */
@@ -154,13 +160,24 @@
   --mb-safe-top: var(--mb-tab-view-titlebar-height);
 }
 
-/* Compact width: the tab bar, and the space content leaves for it. */
+/*
+ * Compact width: the tab bar, and the space content leaves for it. `--mb-tab-view-bar-space` is the
+ * bar's; `--mb-tab-view-accessory-bottom` is where a bottom accessory sits, just above the bar.
+ */
+.mb-tab-view-content {
+  --mb-tab-view-accessory-height: 48px;
+  --mb-tab-view-accessory-bottom: calc(var(--mb-safe-bottom, 0px) + var(--mb-space-6));
+}
+
 .mb-tab-view[data-layout="tab-bar"] > .mb-tab-view-content {
-  --mb-content-inset-bottom: calc(62px + max(12px, calc(var(--mb-safe-bottom, 0px) - 13px)) + 12px);
+  --mb-tab-view-bar-space: calc(62px + max(12px, calc(var(--mb-safe-bottom, 0px) - 13px)) + 12px);
+  --mb-tab-view-accessory-bottom: calc(var(--mb-tab-view-bar-space) - 4px);
+  --mb-content-inset-bottom: var(--mb-tab-view-bar-space);
 }
 
 .mb-tab-view[data-layout="tab-bar"][data-tab-bar-variant="classic"] > .mb-tab-view-content {
-  --mb-content-inset-bottom: calc(49px + var(--mb-safe-bottom, 0px));
+  --mb-tab-view-bar-space: calc(49px + var(--mb-safe-bottom, 0px));
+  --mb-tab-view-accessory-bottom: calc(var(--mb-tab-view-bar-space) + 6px);
 }
 
 /* Before the first measurement both are in the page; the container decides which one shows. */
@@ -170,16 +187,113 @@
   }
 
   .mb-tab-view[data-layout="auto"] > .mb-tab-view-content {
-    --mb-content-inset-bottom: calc(62px + max(12px, calc(var(--mb-safe-bottom, 0px) - 13px)) + 12px);
+    --mb-tab-view-bar-space: calc(62px + max(12px, calc(var(--mb-safe-bottom, 0px) - 13px)) + 12px);
+    --mb-tab-view-accessory-bottom: calc(var(--mb-tab-view-bar-space) - 4px);
+    --mb-content-inset-bottom: var(--mb-tab-view-bar-space);
   }
 
   .mb-tab-view[data-layout="auto"][data-tab-bar-variant="classic"] > .mb-tab-view-content {
-    --mb-content-inset-bottom: calc(49px + var(--mb-safe-bottom, 0px));
+    --mb-tab-view-bar-space: calc(49px + var(--mb-safe-bottom, 0px));
+    --mb-tab-view-accessory-bottom: calc(var(--mb-tab-view-bar-space) + 6px);
   }
 }
 
 @container mb-size-class (width >= 744px) {
   .mb-tab-view[data-layout="auto"] > .mb-tab-view-bar {
     display: none;
+  }
+}
+
+/*
+ * The bottom accessory: a glass capsule floating with the tab bar and as wide as it, or centered at
+ * the bottom of the content beside a sidebar. Content scrolls clear of both.
+ */
+.mb-tab-view[data-accessory] > .mb-tab-view-content {
+  --mb-content-inset-bottom: calc(var(--mb-tab-view-accessory-bottom) + var(--mb-tab-view-accessory-height) + 12px);
+}
+
+.mb-tab-view-content > .mb-tab-view-accessory {
+  z-index: var(--mb-z-floating);
+  align-self: end;
+  justify-self: center;
+  display: flex;
+  align-items: center;
+  width: min(calc(100% - 2 * var(--mb-space-6)), 480px);
+  height: var(--mb-tab-view-accessory-height);
+  min-height: 0;
+  margin-block-end: var(--mb-tab-view-accessory-bottom);
+  padding-inline: var(--mb-space-2);
+  overflow: hidden;
+}
+
+.mb-tab-view-accessory > * {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mb-tab-view[data-layout="tab-bar"] > .mb-tab-view-content > .mb-tab-view-accessory {
+  width: calc(100% - 40px);
+}
+
+.mb-tab-view[data-layout="tab-bar"][data-tab-bar-variant="classic"] > .mb-tab-view-content > .mb-tab-view-accessory {
+  width: calc(100% - 16px);
+}
+
+@container mb-size-class (width < 744px) {
+  .mb-tab-view[data-layout="auto"] > .mb-tab-view-content > .mb-tab-view-accessory {
+    width: calc(100% - 40px);
+  }
+
+  .mb-tab-view[data-layout="auto"][data-tab-bar-variant="classic"] > .mb-tab-view-content > .mb-tab-view-accessory {
+    width: calc(100% - 16px);
+  }
+}
+
+/*
+ * A tab's own title bar in a Mac window (TabViewToolbar). It clears the traffic lights a hidden
+ * sidebar leaves behind, and in a narrow window it shares the top row with the lights' strip.
+ */
+.mb-tab-view-panel .mb-tab-view-toolbar {
+  --mb-window-titlebar-padding-start: calc(var(--mb-window-leading-inset, 0px) + var(--mb-space-6));
+  flex: none;
+}
+
+/* Without a sidebar there's nothing for a tab's sidebar button to show. */
+.mb-tab-view[data-layout="tab-bar"] .mb-tab-view-toolbar .mb-window-pane-toggle[data-pane="sidebar"] {
+  display: none;
+}
+
+.mb-tab-view:has(> .mb-window-sidebar[data-animating]) .mb-tab-view-toolbar {
+  transition: padding-inline-start var(--mb-spring-smooth-duration) var(--mb-spring-smooth);
+}
+
+.mb-tab-view:has(> .mb-tab-view-titlebar) .mb-tab-view-toolbar {
+  --mb-window-titlebar-padding-start: var(--mb-tab-view-titlebar-width, calc(2 * var(--mb-space-6) + 3 * 12px + 2 * 8px));
+}
+
+.mb-tab-view:has(> .mb-tab-view-titlebar) > .mb-tab-view-content > .mb-tab-view-panel:has(.mb-tab-view-toolbar) {
+  --mb-safe-top: 0px;
+}
+
+.mb-tab-view:has(> .mb-tab-view-content > .mb-tab-view-panel[data-selected] .mb-tab-view-toolbar) {
+  --mb-tab-view-titlebar-height: var(--mb-window-titlebar-height, 52px);
+}
+
+.mb-tab-view:has(> .mb-tab-view-content > .mb-tab-view-panel[data-selected] .mb-tab-view-toolbar[data-variant="compact"]) {
+  --mb-tab-view-titlebar-height: 28px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="full"])) /* Without a sidebar there's nothing for a tab's sidebar button to show. */
+.mb-tab-view[data-layout="tab-bar"] .mb-tab-view-toolbar .mb-window-pane-toggle[data-pane="sidebar"] {
+  display: none;
+}
+
+.mb-tab-view:has(> .mb-window-sidebar[data-animating]) .mb-tab-view-toolbar {
+    transition: padding-inline-start 0s;
+  }
+
+  :where(:root:not([data-motion="full"])) .mb-tab-view:has(> .mb-window-sidebar[data-animating][data-collapsed]) .mb-tab-view-toolbar {
+    transition: padding-inline-start 0s linear 150ms;
   }
 }

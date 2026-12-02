@@ -17,6 +17,17 @@ type ReleaseData = {
 }
 
 const releases: Record<string, ReleaseData> = {
+  "0.1.0-beta.5": {
+    date: "2026-12-02",
+    githubRelease: true,
+    highlights: [
+      { label: "List", href: "/docs/components/list#context-menu" },
+      { label: "Tab View", href: "/docs/components/tab-view" },
+      { label: "Navigation Split View", href: "/docs/components/navigation-split-view" },
+      { label: "Checkbox", href: "/docs/components/checkbox" },
+      { label: "Search Field", href: "/docs/components/search-field" },
+    ],
+  },
   "0.1.0-beta.4": {
     date: "2026-12-02",
     githubRelease: true,

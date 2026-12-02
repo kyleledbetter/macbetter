@@ -300,7 +300,13 @@ function TouchMusic({ player, pad = false }: { player: Player; pad?: boolean }) 
   const newest = [...albums].sort((a, b) => b.year - a.year)
   return (
     <div className="ex-app-root ex-music-root">
-      <TabView aria-label="Music" value={tab} onValueChange={setTab} className="ex-music-tabs">
+      <TabView
+        aria-label="Music"
+        value={tab}
+        onValueChange={setTab}
+        bottomAccessory={<MiniPlayer player={player} onOpen={() => setOpen(true)} />}
+        className="ex-music-tabs"
+      >
         <Tab value="home" label="Home" icon={<HouseIcon />}>
           <TabStack title="Home" player={player}>
             {(push) => <Browse title="Home" items={albums} onOpen={openAlbum(push)} />}
@@ -398,9 +404,6 @@ function TouchMusic({ player, pad = false }: { player: Player; pad?: boolean }) 
             ))}
           </TabSection>
         ) : null}
-        <div className="ex-mini-dock">
-          <MiniPlayer player={player} onOpen={() => setOpen(true)} />
-        </div>
       </TabView>
       <ScreenSheet open={open} onOpenChange={setOpen} title="Now Playing" className="ex-np-sheet">
         <NowPlaying player={player} onClose={() => setOpen(false)} />

@@ -20,7 +20,7 @@ Use a tab view for an app's top-level sections when the app runs at more than on
 ## Usage
 
 ```tsx
-import { Tab, TabSection, TabView } from "macbetter/tab-view"
+import { Tab, TabSection, TabView, TabViewToolbar } from "macbetter/tab-view"
 ```
 
 Each `Tab` describes a section: its `value`, `label`, `icon`, an optional `badge`, and its content as children. `TabView` selects one at a time; control it with `value` and `onValueChange`, or start it with `defaultValue`. Name the navigation with `aria-label`.
@@ -83,6 +83,20 @@ A tab's children are its content. The tab view mounts a tab's content the first 
 
 The content sits in the same place in the page in both layouts, so it isn't remounted when the layout switches and doesn't lose its state or jump.
 
+### Bottom accessory
+
+`bottomAccessory` puts content that belongs to the whole app, like a mini player, in a glass capsule that stays on screen whatever the tab, as SwiftUI's `tabViewBottomAccessory` does. In compact width it floats just above the tab bar and is as wide as the bar. Beside a sidebar, on iPad and in a Mac window, it sits centered at the bottom of the content area, up to 480 points wide. Either way the tab view adds its height to `--mb-content-inset-bottom`, so every tab's stack scrolls its last row clear of it.
+
+<Demo name="tab-view/accessory" platforms={["macos"]} wallpaper height={520} />
+
+```tsx
+<TabView aria-label="Listen" value={tab} onValueChange={setTab} bottomAccessory={<NowPlaying />}>
+  …
+</TabView>
+```
+
+The tab view draws the capsule; give it the content: artwork, a title and a play button, each named. The accessory isn't a landmark of its own, so name its buttons fully ("Pause", "Skip forward").
+
 ### With a router
 
 When your router renders the page, give each `Tab` a link instead of children, through `href` or `render`, and derive `value` from the current path. Everything inside `TabView` that isn't a `Tab` or a `TabSection` is the content area: put your route's outlet there.
@@ -135,6 +149,35 @@ Render the tab view as the [window](/docs/components/window) with `render={<Wind
   …
 </TabView>
 ```
+
+#### Each tab's toolbar
+
+Each tab can bring its own title bar. Render `TabViewToolbar` first in the tab's content, beside a `WindowBody`, and put the tab's toolbar inside it. Because it's part of the tab's content, its controls can use the tab's state, and it switches with the tab:
+
+<Demo name="tab-view/toolbar" platforms={["macos"]} wallpaper height={640} />
+
+```tsx
+function Overview() {
+  const [range, setRange] = useState("day")
+  return (
+    <>
+      <TabViewToolbar>
+        <WindowSidebarToggle />
+        <Toolbar aria-label="Overview">
+          <ToolbarTitle>Overview</ToolbarTitle>
+          <ToolbarSpacer />
+          <SegmentedControl size="sm" aria-label="Range" value={range} onValueChange={setRange}>…</SegmentedControl>
+        </Toolbar>
+      </TabViewToolbar>
+      <WindowBody>
+        <TopPages range={range} />
+      </WindowBody>
+    </>
+  )
+}
+```
+
+`TabViewToolbar` is a [`WindowTitlebar`](/docs/components/window) and takes its props. When the sidebar is hidden, it moves along to clear the traffic lights. In a narrow window that shows the tab bar, it shares the top row with the traffic lights' strip and starts past it, and its sidebar button is hidden. Outside a `Window`, on iPad and iPhone, it renders nothing: put the same controls in the tab's `NavigationBar` there.
 
 When a narrow window switches to the tab bar there's no sidebar to hold the header, so it moves to a strip at the top of the window, where the title bar would be, and the content treats the strip as its top safe area: a navigation bar's material runs up behind the lights.
 
@@ -190,15 +233,17 @@ Below 744 points of its own width, the tab view shows a `TabBar` at the bottom w
 - **First paint.** The server doesn't know the width, so it renders both the sidebar and the tab bar, and the tab view's container query shows the right one before any script runs: a phone never paints a sidebar first. Once the width is measured, the other one is removed.
 - **Selection.** One selection serves both layouts. A tab under More in compact width is the selected row in the sidebar in regular width, and the other way around, with More highlighted.
 - **Props.** `layout` forces `"sidebar"` or `"tab-bar"`; `tabBarLimit`, `tabBarVariant`, `moreLabel` and each tab's `placement` shape the bar.
-- **In a Mac window.** The `sidebarHeader` (the traffic lights) sits in a 28-point strip at the top of the window, and the content's `--mb-safe-top` is that strip's height. A sidebar button in the header is hidden there.
-- **Known gaps.** On a full-width iPad, iPadOS 18 shows a tab bar at the top that expands into the sidebar; the tab view shows the sidebar there instead. People can't customize the tab bar's items, as `TabViewCustomization` allows, and the More list doesn't have an Edit button.
+- **In a Mac window.** The `sidebarHeader` (the traffic lights) sits in a 28-point strip at the top of the window, and the content's `--mb-safe-top` is that strip's height. A sidebar button in the header is hidden there. A tab with a `TabViewToolbar` shares the strip's row instead: the strip takes the title bar's height and the toolbar starts after it.
+- **Bottom accessory.** It floats 8 points above the floating tab bar, as wide as the bar, or just above the classic bar. `--mb-content-inset-bottom` covers both.
+- **Known gaps.** On a full-width iPad, iPadOS 18 shows a tab bar at the top that expands into the sidebar; the tab view shows the sidebar there instead. People can't customize the tab bar's items, as `TabViewCustomization` allows, and the More list doesn't have an Edit button. The tab bar doesn't shrink as you scroll, so the bottom accessory doesn't move inline into it as it does on iOS 26.
 
 ## Accessibility
 
 - In regular width the sections are a `navigation` landmark named by `aria-label`, with a list per section, named by its header. Each row is a button, or a link when it has `href` or `render`, and the selected one has `aria-current="page"`.
 - In compact width the bar is a `navigation` landmark with the same name, holding a list of buttons or links; the selected one, or More while a tab under it is showing, has `aria-current="page"`. Tab moves between items and Enter or Space chooses one. It isn't a tab list: the same items lead to the same places in both layouts.
 - A badge joins its item's name: "Inbox, 12 new items". Set `badgeLabel` on a `Tab` to say what it counts and to localize it, like `badgeLabel={t("unread", { count })}`. Without it, a count reads as "12 new items" and a dot as "new".
-- Tabs that aren't selected are hidden and `inert`, so neither the keyboard nor a screen reader reaches their content.
+- Tabs that aren't selected are hidden and `inert`, so neither the keyboard nor a screen reader reaches their content. Their content isn't painted at all (`content-visibility: hidden`), so nothing inside, like a navigation stack's top screen, can show through, and their scroll positions are kept.
+- In a Mac window, hiding the sidebar while focus is in it moves focus to a sidebar button, or to the window when there isn't one, so Control-Command-S still works; showing it again from the keyboard puts focus back where it was. See [Window](/docs/components/window#accessibility).
 - When the layout switches while a sidebar row or tab bar item has focus, focus moves to the same place in the new layout, or to More if that's where the section went, instead of falling back to the page.
 
 ## API
@@ -219,6 +264,7 @@ Below 744 points of its own width, the tab view shows a `TabBar` at the bottom w
     { name: "tabBarLimit", type: "number", default: "5", description: "The most items in the tab bar, counting More." },
     { name: "moreLabel", type: "string", default: '"More"', description: "The More tab's label and the More list's title." },
     { name: "keepMounted", type: "boolean", default: "true", description: "Keeps a tab's content mounted after its first visit." },
+    { name: "bottomAccessory", type: "ReactNode", description: "Content in a glass capsule shown whatever the tab: above the tab bar in compact width, at the bottom of the content beside a sidebar. Adds to --mb-content-inset-bottom." },
     { name: "render", type: "ReactElement", description: "Renders another element as the root. Pass <Window /> in a Mac window." },
   ]}
 />
@@ -250,6 +296,10 @@ Below 744 points of its own width, the tab view shows a `TabBar` at the bottom w
   ]}
 />
 
+### TabViewToolbar
+
+A tab's title bar in a Mac window. A `WindowTitlebar` with the class `mb-tab-view-toolbar`; it takes the same props, including `variant` (`"unified"` or `"compact"`) and `bordered`. Render it first in the tab's content. Outside a `Window` it renders nothing.
+
 ### useTabView
 
 Call it inside a tab's content. Returns `{ value, select(value), layout, moreOpen, showMore() }`, where `layout` is `"sidebar"`, `"tab-bar"`, or `undefined` before the first measurement.
@@ -261,8 +311,13 @@ Call it inside a tab's content. Returns `{ value, select(value), layout, moreOpe
 | `data-layout` | `.mb-tab-view` | `sidebar`, `tab-bar`, or `auto` before the width is measured. |
 | `data-size-class` | `.mb-tab-view` | `compact` or `regular`, once measured. |
 | `data-tab-bar-variant` | `.mb-tab-view` | `floating` or `classic`. |
+| `data-accessory` | `.mb-tab-view` | There's a `bottomAccessory`. |
 | `data-selected` | `.mb-tab-view-panel` | The panel on screen. |
 | `--mb-tab-view-sidebar-width` | inherited | 220 points on macOS, 320 on iPadOS. A window sidebar uses the window's width instead. |
-| `--mb-content-inset-bottom` | `.mb-tab-view-content` | Set in compact width to the space the tab bar takes. |
+| `--mb-content-inset-bottom` | `.mb-tab-view-content` | Set in compact width to the space the tab bar takes, and with a bottom accessory to the space both take. |
+| `--mb-tab-view-bar-space` | `.mb-tab-view-content` | In compact width, the space the tab bar alone takes. |
+| `--mb-tab-view-accessory-height` | `.mb-tab-view-content` | The accessory's height. 48 points. |
+| `--mb-tab-view-accessory-bottom` | `.mb-tab-view-content` | How far the accessory sits from the bottom: above the bar in compact width, above the home indicator beside a sidebar. |
+| `--mb-tab-view-titlebar-width` | `.mb-tab-view` | Set from script in a narrow window: the width of the traffic lights' strip, where a tab's toolbar starts. |
 
-The parts are `.mb-tab-view-sidebar` (the column), `.mb-tab-view-content`, `.mb-tab-view-panel`, `.mb-tab-view-outlet` (your other children), `.mb-tab-view-more` (the More list) and `.mb-tab-view-bar` (the tab bar).
+The parts are `.mb-tab-view-sidebar` (the column), `.mb-tab-view-content`, `.mb-tab-view-panel`, `.mb-tab-view-outlet` (your other children), `.mb-tab-view-more` (the More list), `.mb-tab-view-accessory` (the bottom accessory), `.mb-tab-view-toolbar` (a tab's title bar) and `.mb-tab-view-bar` (the tab bar).

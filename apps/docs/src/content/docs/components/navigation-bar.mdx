@@ -81,6 +81,40 @@ The swipe starts only within about 24 points of the leading edge, and only once 
 
 Turn the swipe off for a whole stack with `swipeBack={false}`, or for one screen with `<NavigationScreen swipeBack={false}>`, for example on a screen with unsaved changes. The back button and ⌘[ still work.
 
+### A screen whose content scrolls itself
+
+A chat scrolls its own thread and keeps a composer pinned under it, so its screen shouldn't scroll. Set `scroll={false}` on the `NavigationScreen`: it becomes a flex column that fills the stack, with the bar on top and the rest of its children below. Mark the element that scrolls with `data-navigation-scroller`: it, or the child of the screen that holds it, takes the room the bar and anything else leave, and the bar's material fades in as it scrolls, as it does on a screen that scrolls itself.
+
+<Demo name="navigation-bar/fill-screen" platforms={["ios", "ipados"]} wallpaper height={720} />
+
+```tsx
+<NavigationScreen value="chat" title="Jordan" scroll={false}>
+  <NavigationBar>
+    <NavigationBarBackButton />
+  </NavigationBar>
+  <div data-navigation-scroller style={{ overflowY: "auto" }}>{messages}</div>
+  <Composer />
+</NavigationScreen>
+```
+
+A large title belongs inside the scroller here: use a `LargeTitle` at the top of it rather than `largeTitle` on the bar.
+
+### A background behind a screen
+
+Pass a node as `background` to draw it behind the screen's content, filling the whole screen, under the bar and the home indicator too, and staying put while the content scrolls over it, like a room's wallpaper. The screen's own fill steps aside, and the background moves with its screen when it's pushed and popped, so the screen underneath never shows through.
+
+<Demo name="navigation-bar/background" platforms={["ios", "ipados"]} wallpaper height={720} />
+
+```tsx
+<NavigationScreen value="kitchen" title="Kitchen" background={<HomeBackdrop seed="Kitchen" />}>
+  …
+</NavigationScreen>
+```
+
+### Safe areas inside a screen
+
+A screen pads its foot for the home indicator (or for a tab bar's `--mb-content-inset-bottom`), and a bar pads for the status bar. Those insets are then used up: inside a screen, `--mb-safe-bottom` reads 0, and under a bar `--mb-safe-top` does too, so a [safe area](/docs/components/safe-area) inside a screen doesn't pad a second time. The inset the screen padded for stays readable as `--mb-navigation-inset-bottom`.
+
 ### Large title in any scroll view
 
 `LargeTitle` is a large title with an optional subtitle for any scroll view: a window's body, a [scroll view](/docs/components/scroll-view) or a plain scrolling `div`, on any platform. Put it first in the scrolling content. It collapses as it scrolls under the top edge, or under a navigation bar pinned in the same scroll view. A long title wraps to a second line, as UIKit's does, and truncates after that; the subtitle wraps instead of truncating.
@@ -148,7 +182,7 @@ The collapse is a CSS scroll-driven animation, so it runs off the main thread an
 
 - The title is a real heading element (`h1` by default, set with `headingLevel`). With `largeTitle`, or with `data-large-title-target`, the large title is the heading and the bar's copy is hidden from assistive technology, so the title is read once.
 - The back button is a real button whose name is the previous screen's title. Give a back button with no label `aria-label="Back"`.
-- Every way to go back works without the gesture: the back button, and ⌘[ from anywhere in the stack.
+- Every way to go back works without the gesture: the back button, and ⌘[ from anywhere in the stack. Escape doesn't go back, as in UIKit; it's left to menus, sheets and search fields.
 - After a push, focus moves to the new screen's title. After a pop, it goes back to what you used on the revealed screen, like the row that pushed the screen you just left, or to its title, and the revealed screen's title is announced.
 - Each `NavigationScreen` is a region named by its `title`. Screens underneath the top one are `inert`, so neither Tab nor a screen reader reaches them.
 - The bar is never a focus trap: Tab moves from the leading button through the trailing actions into the content.
@@ -178,6 +212,8 @@ One screen of a stack with a `path`: its own scroll view, rendered as a `section
     { name: "value", type: "string", description: "The path value that shows this screen. Leave it out on the root screen." },
     { name: "title", type: "ReactNode", description: "Names the screen. The bar inside uses it, the back button on the next screen shows it, and it's announced when the screen is revealed." },
     { name: "swipeBack", type: "boolean", default: "the stack's", description: "Swipe from the leading edge to leave this screen." },
+    { name: "scroll", type: "boolean", default: "true", description: "`false` for content that scrolls itself: the screen is a flex column filling the stack, and the bar follows the element marked `data-navigation-scroller`." },
+    { name: "background", type: "ReactNode", description: "Drawn behind the content, filling the screen and staying put while the content scrolls. The screen's own fill becomes transparent." },
   ]}
 />
 
@@ -220,6 +256,10 @@ A large title for any scroll view. Takes the props of a `div`, except `title`; i
 | `data-transition` | `.mb-navigation-stack` | `push`, `pop` or `drag` while screens move. |
 | `data-position` | `.mb-navigation-screen` | `top`, `below` (the screen a pop reveals) or `hidden`. |
 | `data-swipe-back` | `.mb-navigation-screen` | `auto`, `on` or `off` on a pushed screen. Set `data-swipe-back="off"` on any element inside a screen to keep its drags. |
+| `data-scroll="false"` | `.mb-navigation-screen` | The screen doesn't scroll itself; set by `scroll={false}`. |
+| `data-navigation-scroller` | any element, set by you | The element the bar follows in a screen with `scroll={false}`. |
+| `data-background` | `.mb-navigation-screen` | The screen has a `background`, drawn in `.mb-navigation-screen-background`. |
+| `--mb-navigation-inset-bottom` | `.mb-navigation-stack`, `.mb-navigation-screen` | The bottom inset the scroll view padded for, read before it's used up for the content. |
 | `data-scrolled` | `.mb-navigation-stack`, `.mb-navigation-screen` | Content is under the bar. Only set in browsers without scroll-driven animations. |
 | `data-large-title-scope` | any element | Holds a `LargeTitle` and the bar title that takes over from it. |
 | `data-large-title-target` | any element | Fades in once the large title in its scope has scrolled away. |

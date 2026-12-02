@@ -243,6 +243,9 @@ function bindWheel(el: HTMLElement, swipe: ListSwipe, key: string, open: () => S
   }
 }
 
+/** Whether a row is inside a List, whose root the swipe part needs. */
+const InListContext = React.createContext(false)
+
 type ListProps = React.ComponentProps<"div"> & {
   /** `inset-grouped` is iOS Settings and macOS System Settings; `plain` runs edge to edge. */
   variant?: ListVariant
@@ -270,13 +273,15 @@ function List({
       className={join("mb-list", className)}
       {...(props as PartProps<"div">)}
     >
-      {onRefresh ? (
-        <PullToRefresh onRefresh={onRefresh} refreshShortcut={refreshShortcut} refreshLabel={refreshLabel}>
-          {children}
-        </PullToRefresh>
-      ) : (
-        children
-      )}
+      <InListContext.Provider value={true}>
+        {onRefresh ? (
+          <PullToRefresh onRefresh={onRefresh} refreshShortcut={refreshShortcut} refreshLabel={refreshLabel}>
+            {children}
+          </PullToRefresh>
+        ) : (
+          children
+        )}
+      </InListContext.Provider>
     </parts.Root>
   )
 }
@@ -350,6 +355,18 @@ const ActionContext = React.createContext<{ index: number; side: "leading" | "tr
 type RegisterSwipeGroup = (id: string, group: SwipeGroup | null) => void
 const RegisterContext = React.createContext<RegisterSwipeGroup | null>(null)
 
+type ListRowContextMenuProps = Omit<React.ComponentProps<typeof ContextMenuContent>, "children"> & {
+  /** The menu's items: `MenuItem`, `MenuSeparator`, `MenuGroup`, `MenuSub`… Add `ListRowContextMenuActions` to list the row's swipe actions among them. */
+  children?: React.ReactNode
+}
+
+/** How a ListRowContextMenu rendered by a component of your own hands its row the menu. */
+type RegisterContextMenu = (id: string, menu: ListRowContextMenuProps | null) => void
+const RegisterMenuContext = React.createContext<RegisterContextMenu | null>(null)
+
+/** The menu items the row makes from its swipe actions, for ListRowContextMenuActions to place. */
+const GeneratedItemsContext = React.createContext<React.ReactNode>(null)
+
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect
 
 function flatten(children: React.ReactNode): React.ReactNode[] {
@@ -383,41 +400,72 @@ function groupOf(props: ListRowSwipeActionsProps): SwipeGroup {
   }
 }
 
-/** The row's content, and the swipe actions placed directly in it. Actions a component renders register themselves. */
-function swipeGroups(children: React.ReactNode) {
+/**
+ * The row's content, and the swipe actions and context menu placed directly in it.
+ * Ones a component of your own renders register themselves.
+ */
+function rowParts(children: React.ReactNode) {
   const content: React.ReactNode[] = []
   const groups: SwipeGroup[] = []
+  let menu: ListRowContextMenuProps | undefined
   for (const child of flatten(children)) {
     if (React.isValidElement<ListRowSwipeActionsProps>(child) && child.type === ListRowSwipeActions) {
       groups.push(groupOf(child.props))
+    } else if (React.isValidElement<ListRowContextMenuProps>(child) && child.type === ListRowContextMenu) {
+      menu = child.props
     } else content.push(child)
   }
-  return { content, groups }
+  return { content, groups, menu }
+}
+
+function useRegistry<T>() {
+  const [entries, setEntries] = React.useState<ReadonlyMap<string, T>>(() => new Map())
+  const register = React.useCallback((id: string, entry: T | null) => {
+    setEntries((current) => {
+      if (entry === null && !current.has(id)) return current
+      const next = new Map(current)
+      if (entry !== null) next.set(id, entry)
+      else next.delete(id)
+      return next
+    })
+  }, [])
+  return [entries, register] as const
 }
 
 /**
  * A row. It's a button with `onClick`, a link with `href` or `render`, and
  * static otherwise, which is what a row holding its own control (a Switch) needs.
- * Put `ListRowSwipeActions` inside to give it swipe actions, directly or from a component of your own.
+ * Put `ListRowSwipeActions` inside to give it swipe actions, and `ListRowContextMenu`
+ * to give it a context menu, directly or from a component of your own.
  */
 function ListRow(props: ListRowProps) {
-  const { content, groups: placed } = swipeGroups(props.children as React.ReactNode)
-  const [registered, setRegistered] = React.useState<ReadonlyMap<string, SwipeGroup>>(() => new Map())
-  const register = React.useCallback<RegisterSwipeGroup>((id, group) => {
-    setRegistered((current) => {
-      if (!group && !current.has(id)) return current
-      const next = new Map(current)
-      if (group) next.set(id, group)
-      else next.delete(id)
-      return next
-    })
-  }, [])
+  const { content, groups: placed, menu: placedMenu } = rowParts(props.children as React.ReactNode)
+  const [registered, register] = useRegistry<SwipeGroup>()
+  const [menus, registerMenu] = useRegistry<ListRowContextMenuProps>()
   const groups = registered.size > 0 ? [...placed, ...registered.values()] : placed
+  const menu = placedMenu ?? [...menus.values()].at(-1)
+  const inList = React.useContext(InListContext)
+  // A component of your own may register actions or a menu once it renders. Its row starts in the
+  // shape it would take with them, so registering doesn't swap the row's tree and remount its content.
+  const awaiting = inList && content.some(mayRegister)
   return (
     <RegisterContext.Provider value={register}>
-      {groups.length > 0 ? <SwipeRow {...props} rowContent={content} groups={groups} /> : <PlainRow {...props} />}
+      <RegisterMenuContext.Provider value={registerMenu}>
+        {groups.length > 0 || menu || awaiting ? (
+          <SwipeRow {...props} rowContent={content} groups={groups} menu={menu} />
+        ) : (
+          <PlainRow {...props} />
+        )}
+      </RegisterMenuContext.Provider>
     </RegisterContext.Provider>
   )
+}
+
+const knownParts = new Set<unknown>()
+
+/** Whether a child of a row is a component that could render ListRowSwipeActions or ListRowContextMenu. */
+function mayRegister(child: React.ReactNode) {
+  return React.isValidElement(child) && typeof child.type !== "string" && !knownParts.has(child.type)
 }
 
 function PlainRow(props: ListRowProps) {
@@ -466,14 +514,17 @@ function SwipeRow({
   actionsDescription = "Actions available",
   rowContent,
   groups,
+  menu,
   ...props
-}: ListRowProps & { rowContent: React.ReactNode[]; groups: SwipeGroup[] }) {
+}: ListRowProps & { rowContent: React.ReactNode[]; groups: SwipeGroup[]; menu?: ListRowContextMenuProps }) {
   const key = React.useId()
   const item = React.useRef<HTMLDivElement>(null)
   const swipe = React.useRef<ListSwipe | null>(null)
   const latest = React.useRef(groups)
   latest.current = groups
   const interactive = href !== undefined || render !== undefined || onClick !== undefined
+  const inList = React.useContext(InListContext)
+  const actionable = groups.length > 0 || menu !== undefined
 
   const run = React.useCallback(async (action: SwipeAction, via: "swipe" | "menu") => {
     const el = item.current
@@ -540,62 +591,114 @@ function SwipeRow({
       onClick={onClick}
       disabled={disabled}
       data-interactive=""
-      data-actions=""
-      aria-description={actionsDescription}
+      data-disabled={disabled ? "" : undefined}
+      data-actions={actionable ? "" : undefined}
+      aria-description={actionable ? actionsDescription : undefined}
       className={join("mb-list-row", className)}
       {...props}
     />
   ) : (
     <div
-      tabIndex={disabled ? undefined : 0}
-      data-actions=""
-      aria-description={actionsDescription}
+      tabIndex={disabled || !actionable ? undefined : 0}
+      data-actions={actionable ? "" : undefined}
+      aria-description={actionable ? actionsDescription : undefined}
       className={join("mb-list-row", className)}
       data-disabled={disabled ? "" : undefined}
       {...(props as React.ComponentProps<"div">)}
     />
   )
 
-  const menuItems = (group: SwipeGroup | undefined) =>
-    group?.actions.map((action, index) => (
-      <MenuItem
-        key={`${group.side}-${index}`}
-        disabled={action.disabled}
-        destructive={action.role === "destructive"}
-        onSelect={() => void run(action, "menu")}
-      >
-        {action.icon ? <MenuItemIcon>{action.icon}</MenuItemIcon> : null}
-        {action.children as React.ReactNode}
-      </MenuItem>
-    ))
+  const generated = menuSections(leading, trailing).map((section, index) => (
+    <React.Fragment key={section.key}>
+      {index > 0 ? <MenuSeparator /> : null}
+      {section.actions.map((action, at) => (
+        <MenuItem
+          key={at}
+          disabled={action.disabled}
+          destructive={action.role === "destructive"}
+          onSelect={() => void run(action, "menu")}
+        >
+          {action.icon ? <MenuItemIcon>{action.icon}</MenuItemIcon> : null}
+          {action.children as React.ReactNode}
+        </MenuItem>
+      ))}
+    </React.Fragment>
+  ))
+  const { children: menuChildren, ...menuProps } = menu ?? {}
+
+  const body = (
+    <Menu>
+      <MenuContextTrigger disabled={disabled || !actionable} render={row}>
+        {rowContent}
+      </MenuContextTrigger>
+      <GeneratedItemsContext.Provider value={generated}>
+        <ContextMenuContent {...menuProps}>{menu ? menuChildren : generated}</ContextMenuContent>
+      </GeneratedItemsContext.Provider>
+    </Menu>
+  )
 
   return (
     <RowContext.Provider value={context}>
-      <parts.Row
-        ref={item}
-        value={key}
-        fullSwipe={fullSwipe}
-        locked={disabled === true}
-        connect={connect}
-        data-swipeable=""
-        data-disabled={disabled ? "" : undefined}
-        className="mb-list-item"
-      >
-        <Menu>
-          <MenuContextTrigger disabled={disabled} render={row}>
-            {rowContent}
-          </MenuContextTrigger>
-          <ContextMenuContent>
-            {menuItems(leading)}
-            {leading && trailing ? <MenuSeparator /> : null}
-            {menuItems(trailing)}
-          </ContextMenuContent>
-        </Menu>
-        {leading ? <SwipeActionsPart group={leading} row={key} /> : null}
-        {trailing ? <SwipeActionsPart group={trailing} row={key} /> : null}
-      </parts.Row>
+      {inList ? (
+        <parts.Row
+          ref={item}
+          value={key}
+          fullSwipe={fullSwipe}
+          locked={disabled === true || groups.length === 0}
+          connect={connect}
+          data-swipeable={groups.length > 0 ? "" : undefined}
+          data-disabled={disabled ? "" : undefined}
+          className="mb-list-item"
+        >
+          {body}
+          {leading ? <SwipeActionsPart group={leading} row={key} /> : null}
+          {trailing ? <SwipeActionsPart group={trailing} row={key} /> : null}
+        </parts.Row>
+      ) : (
+        <div ref={item} className="mb-list-item" data-disabled={disabled ? "" : undefined}>
+          {body}
+        </div>
+      )}
     </RowContext.Provider>
   )
+}
+
+/**
+ * The swipe actions in the order Apple's context menus list them: leading actions, then
+ * trailing ones as they read across the row, then a separator and the destructive ones last.
+ */
+function menuSections(leading: SwipeGroup | undefined, trailing: SwipeGroup | undefined) {
+  const start = leading?.actions ?? []
+  // A trailing group's first action sits at the outer edge, so it reads last.
+  const end = [...(trailing?.actions ?? [])].reverse()
+  const safe = (action: SwipeAction) => action.role !== "destructive"
+  const sections = [
+    { key: "leading", actions: start.filter(safe) },
+    { key: "trailing", actions: end.filter(safe) },
+    { key: "destructive", actions: [...start, ...end].filter((action) => !safe(action)) },
+  ]
+  return sections.filter((section) => section.actions.length > 0)
+}
+
+/**
+ * The row's own context menu, in place of the one it makes from its swipe actions, on
+ * right-click, long press, Shift+F10 and the context-menu key. Put macbetter menu items inside,
+ * and `ListRowContextMenuActions` where the swipe actions should go. Like `ListRowSwipeActions`,
+ * it can sit directly in the row or in a component of your own inside it.
+ */
+function ListRowContextMenu(props: ListRowContextMenuProps) {
+  const register = React.useContext(RegisterMenuContext)
+  const id = React.useId()
+  useIsomorphicLayoutEffect(() => {
+    register?.(id, props)
+  })
+  useIsomorphicLayoutEffect(() => () => register?.(id, null), [register, id])
+  return null
+}
+
+/** Inside `ListRowContextMenu`: the row's swipe actions as menu items, in the order the generated menu lists them. */
+function ListRowContextMenuActions() {
+  return <>{React.useContext(GeneratedItemsContext)}</>
 }
 
 /**
@@ -743,11 +846,17 @@ function ListRowAccessory({ type, className, children, ...props }: ListRowAccess
   )
 }
 
+for (const part of [ListRowIcon, ListRowTitle, ListRowSubtitle, ListRowContent, ListRowValue, ListRowAccessory]) {
+  knownParts.add(part)
+}
+
 export {
   List,
   ListRow,
   ListRowAccessory,
   ListRowContent,
+  ListRowContextMenu,
+  ListRowContextMenuActions,
   ListRowIcon,
   ListRowSubtitle,
   ListRowSwipeAction,
@@ -759,6 +868,7 @@ export {
 export type {
   ListProps,
   ListRowAccessoryProps,
+  ListRowContextMenuProps,
   ListRowIconProps,
   ListRowProps,
   ListRowSwipeActionProps,

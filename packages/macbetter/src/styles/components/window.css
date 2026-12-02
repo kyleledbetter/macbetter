@@ -48,6 +48,11 @@
   --mb-window-sidebar-inset: 6px;
 }
 
+/* A pane that closes with focus inside, and no toggle to hand it to, parks it on the window. */
+.mb-window[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
 /* Title bar */
 .mb-window-titlebar {
   --mb-window-titlebar-padding-start: var(--mb-space-6);

@@ -13,18 +13,31 @@ type SuggestionsProps = Omit<React.ComponentProps<"div">, "onSelect"> & {
   overflow?: "wrap" | "scroll"
   /** Runs with a suggestion's text when it's chosen, unless the suggestion has its own `onClick`. */
   onSelect?: (text: string) => void
+  /**
+   * For `list`: whether a long suggestion wraps onto more lines or truncates on one.
+   * `auto` wraps in compact width, where a cut-off prompt can't be read, and truncates otherwise.
+   */
+  wrap?: boolean | "auto"
 }
 
 const SuggestionsContext = React.createContext<((text: string) => void) | undefined>(undefined)
 
 /** Prompt starters. Name the group with `aria-label`, like "Suggestions". */
-function Suggestions({ layout = "list", overflow = "wrap", onSelect, className, ...props }: SuggestionsProps) {
+function Suggestions({
+  layout = "list",
+  overflow = "wrap",
+  wrap = "auto",
+  onSelect,
+  className,
+  ...props
+}: SuggestionsProps) {
   return (
     <SuggestionsContext.Provider value={onSelect}>
       <div
         role="group"
         data-layout={layout}
         data-overflow={layout === "chips" ? overflow : undefined}
+        data-wrap={layout === "list" ? (wrap === "auto" ? "auto" : wrap ? "always" : "never") : undefined}
         className={join("mb-suggestions", className)}
         {...props}
       />

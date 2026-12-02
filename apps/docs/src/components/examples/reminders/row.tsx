@@ -34,6 +34,8 @@ function ReminderRow({ item, showList, sameDay }: { item: Reminder; showList?: b
     >
       <ListRowContent className="ex-rem-row-content">
         <Checkbox
+          variant="ring"
+          color={list?.color}
           className="ex-rem-check"
           aria-label={item.title}
           checked={checked}

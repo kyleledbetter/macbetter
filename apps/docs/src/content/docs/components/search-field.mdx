@@ -21,13 +21,28 @@ Filter as people type when the results are local and fast. When a search costs a
 import { SearchField } from "macbetter/search-field"
 ```
 
-`SearchField` renders the magnifier, a native `type="search"` input and a clear button. Props go to the input: `value`, `onValueChange`, `placeholder` (`"Search"` by default) and `name`. `groupClassName` styles the field's box.
+`SearchField` renders the magnifier, a native `type="search"` input and a clear button. Props go to the input: `value`, `onValueChange`, `placeholder` (`"Search"` by default) and `name`.
+
+<Callout type="note" title="className styles the input, not the box">
+`className`, `style`, `id`, `data-*` and `aria-*` all go to the inner `<input>`. To size or style the field's box (its width, margin, background), use `groupClassName`, or a selector on `.mb-search-field`.
+
+```tsx
+<SearchField aria-label="Search boards" groupClassName="toolbar-search" className="query" />
+// <div class="mb-search-field toolbar-search"> … <input class="mb-search-field-input query"> … </div>
+```
+</Callout>
 
 ### Sizes
 
 `sm` fits a dense toolbar or a table's filter row, `lg` a page whose main job is search.
 
 <Demo name="search-field/sizes" />
+
+### Cancel and scopes
+
+`cancelButton` adds UIKit's Cancel button beside the field on iOS while it's focused or holds a query. Pressing it clears the query, hides the keyboard and calls `onCancel`. Set `cancelLabel` to translate it. `scopeBar` takes a [Segmented Control](/docs/components/segmented-control) of scopes and shows it under the field while a search is under way, on every platform. Either one wraps the field in a `.mb-search-bar`.
+
+<Demo name="search-field/cancel" platforms={["ios", "macos"]} />
 
 ## Platform behavior
 
@@ -44,7 +59,9 @@ The field fills the width it's given, on every platform, so it adapts to an iPho
 - **In a toolbar.** `ToolbarSearchField` folds into a magnifying glass button when its [toolbar](/docs/components/toolbar#overflow) runs short, before any item moves into More, and opens back into a field when you focus it. That's how to keep search in a Mac window that someone drags narrow.
 - **On iPhone.** Put the field at the top of the list it searches, under a [navigation bar](/docs/components/navigation-bar), full width, with 16 points of margin on each side. Pair it with a [Filter Menu](/docs/components/filter-menu) in a row, as Mail does: the field shrinks to make room for the button.
 
-Known gaps: iOS shows a Cancel button beside a focused search bar that dismisses the keyboard and clears the query; macbetter doesn't draw one, so add a plain `Button` beside the field if your search takes over the screen. There's no scope bar under the field and no search bar that hides in the navigation bar until you pull down; put a [Segmented Control](/docs/components/segmented-control) under the field for scopes.
+- **Cancel and scopes.** `cancelButton` shows iOS's Cancel beside a focused field, and the field shrinks to make room. `scopeBar` puts scopes under the field while searching.
+
+Known gap: there's no search bar that hides in the navigation bar until you pull down.
 
 ## Accessibility
 
@@ -61,7 +78,13 @@ Known gaps: iOS shows a Cancel button beside a focused search bar that dismisses
     { name: "size", type: '"sm" | "md" | "lg"', default: '"md"', description: "Height and type size." },
     { name: "placeholder", type: "string", default: '"Search"', description: "The prompt." },
     { name: "clearLabel", type: "string", default: '"Clear search"', description: "The clear button's name." },
-    { name: "groupClassName", type: "string", description: "A class for the box that holds the glyph, input and clear button." },
+    { name: "groupClassName", type: "string", description: "A class for the box that holds the glyph, input and clear button. className goes to the input." },
+    { name: "cancelButton", type: "boolean", default: "false", description: "On iOS, a Cancel button beside the field while it's focused or has a query." },
+    { name: "cancelLabel", type: "string", default: '"Cancel"', description: "The Cancel button's text." },
+    { name: "onCancel", type: "() => void", description: "Runs after Cancel clears the query." },
+    { name: "scopeBar", type: "ReactNode", description: "Shown under the field while searching. Put a SegmentedControl of scopes here." },
+    { name: "controller", type: "InputController", description: "ui-sdk's input controller, to read and set the query from elsewhere." },
+    { name: "...props", type: "Input props", description: "Go to the input, including className, style, id, data-* and aria-*." },
     { name: "value", type: "string", description: "The query, for a controlled field." },
     { name: "onValueChange", type: "(value, details) => void", description: "Runs on typing and on a clear press (reason clear-press)." },
   ]}
@@ -74,6 +97,9 @@ Known gaps: iOS shows a Cancel button beside a focused search bar that dismisses
 | `data-size` | `.mb-search-field` | `sm`, `md`, `lg` |
 | `data-filled` | Box, input, clear | Present while there's a query |
 | `data-disabled` | Box | Present when disabled |
+| `data-active` | `.mb-search-bar` | Present while a search is under way (focus came in and Cancel or an empty blur hasn't ended it) |
+
+With `cancelButton` or `scopeBar`, the parts are `.mb-search-bar` (the wrapper), `.mb-search-bar-field` (the field and Cancel), `.mb-search-bar-cancel` and `.mb-search-bar-scopes`.
 
 ### CSS variables
 
