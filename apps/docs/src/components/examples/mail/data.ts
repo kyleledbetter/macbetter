@@ -9,6 +9,7 @@ import {
   StarIcon,
   Trash2Icon,
 } from "lucide-react"
+import type { FilterMenuGroupData, FilterMenuValue } from "macbetter/filter-menu"
 import type { Icon } from "../rows"
 
 type MailboxId =
@@ -272,6 +273,51 @@ const messages: Message[] = [
   },
 ]
 
+/** The message that arrives on the first Get Mail. */
+const incoming: Message = {
+  id: "m0",
+  mailbox: "inbox",
+  from: "Kofi Mensah",
+  email: "kofi@northwind.studio",
+  to: "Avery Chen",
+  subject: "New screenshots are in",
+  date: "Today",
+  time: "Now",
+  unread: true,
+  flagged: false,
+  body: [
+    "Avery,",
+    "The reshoot is done and the new screenshots are in the launch folder. They look sharp on every device size, so we’re clear to submit in the morning.",
+    "Kofi",
+  ],
+}
+
+/** Mail's filter: each one narrows the list further. */
+const filterGroups: FilterMenuGroupData[] = [
+  {
+    name: "include",
+    title: "Include",
+    selection: "multiple",
+    options: [
+      { value: "unread", label: "Unread" },
+      { value: "flagged", label: "Flagged" },
+      { value: "to-me", label: "To: Me", summary: "To Me" },
+      { value: "attachments", label: "Only Mail with Attachments", summary: "Attachments" },
+      { value: "vip", label: "Only from VIPs", summary: "VIP" },
+    ],
+  },
+]
+
+function passes(message: Message, filters: FilterMenuValue) {
+  const on = filters.include ?? []
+  if (on.includes("unread") && !message.unread) return false
+  if (on.includes("flagged") && !message.flagged) return false
+  if (on.includes("to-me") && message.to !== "Avery Chen") return false
+  if (on.includes("attachments") && !message.attachment) return false
+  if (on.includes("vip") && !message.vip) return false
+  return true
+}
+
 function inMailbox(list: Message[], mailbox: MailboxId) {
   if (mailbox === "flagged") return list.filter((m) => m.flagged && m.mailbox !== "trash")
   if (mailbox === "vip") return list.filter((m) => m.vip && m.mailbox === "inbox")
@@ -288,5 +334,5 @@ function preview(message: Message) {
   return message.body.find((line) => line.length > 30) ?? message.body[0]
 }
 
-export { favorites, folders, inMailbox, mailboxes, matches, messages, preview }
+export { favorites, filterGroups, folders, inMailbox, incoming, mailboxes, matches, messages, passes, preview }
 export type { Mailbox, MailboxId, Message }

@@ -1,14 +1,32 @@
 "use client"
 
-import { AutomationRow } from "macbetter/automation-row"
 import { Button } from "macbetter/button"
-import { List, ListSection } from "macbetter/list"
+import {
+  ContentUnavailable,
+  ContentUnavailableActions,
+  ContentUnavailableDescription,
+  ContentUnavailableIcon,
+  ContentUnavailableTitle,
+} from "macbetter/content-unavailable"
+import {
+  List,
+  ListRow,
+  ListRowAccessory,
+  ListRowIcon,
+  ListRowSubtitle,
+  ListRowSwipeAction,
+  ListRowSwipeActions,
+  ListRowTitle,
+  ListSection,
+} from "macbetter/list"
+import { Switch } from "macbetter/switch"
 import { toast } from "macbetter/toast"
 import { Clock } from "@phosphor-icons/react/dist/ssr/Clock"
 import { DropHalfBottom } from "@phosphor-icons/react/dist/ssr/DropHalfBottom"
 import { HouseLine } from "@phosphor-icons/react/dist/ssr/HouseLine"
 import { SignOut } from "@phosphor-icons/react/dist/ssr/SignOut"
 import { SunHorizon } from "@phosphor-icons/react/dist/ssr/SunHorizon"
+import { PauseIcon, PlayIcon, Trash2Icon } from "lucide-react"
 import { scenes, type Automation } from "./data"
 import { SelectRow, ToggleRow, ValueRow } from "../rows"
 import { removeAutomation, setAutomation, useHome } from "./store"
@@ -32,22 +50,71 @@ function TriggerGlyph({ automation }: { automation: Automation }) {
   return <Clock weight="fill" aria-hidden="true" />
 }
 
-/** The Automation tab's list. */
-function AutomationList({ onOpen }: { onOpen: (id: string) => void }) {
+/**
+ * One automation, as AutomationRow draws it, plus swipe actions: swipe right to turn it on or off,
+ * left to delete it. AutomationRow takes no children, so the row is composed here from its parts.
+ */
+function AutomationListRow({ automation, onOpen }: { automation: Automation; onOpen: () => void }) {
+  const off = !automation.enabled
+  return (
+    <ListRow className="mb-automation-row">
+      <ListRowIcon color="accent">
+        <TriggerGlyph automation={automation} />
+      </ListRowIcon>
+      <ListRowTitle>{automation.title}</ListRowTitle>
+      <ListRowSubtitle>{off ? `Off · ${automation.detail}` : automation.detail}</ListRowSubtitle>
+      <button type="button" className="mb-automation-row-open" onClick={onOpen}>
+        <span className="mb-visually-hidden">{automation.title}</span>
+      </button>
+      <ListRowAccessory className="mb-automation-row-switch" data-off={off ? "" : undefined}>
+        <Switch
+          aria-label={automation.title}
+          checked={automation.enabled}
+          onCheckedChange={(enabled) => setAutomation(automation.id, { enabled })}
+        />
+      </ListRowAccessory>
+      <ListRowSwipeActions side="leading" allowsFullSwipe>
+        <ListRowSwipeAction
+          tint={off ? "green" : "gray"}
+          icon={off ? <PlayIcon /> : <PauseIcon />}
+          onAction={() => setAutomation(automation.id, { enabled: off })}
+        >
+          {off ? "Turn On" : "Turn Off"}
+        </ListRowSwipeAction>
+      </ListRowSwipeActions>
+      <ListRowSwipeActions side="trailing" allowsFullSwipe>
+        <ListRowSwipeAction role="destructive" icon={<Trash2Icon />} onAction={() => removeAutomation(automation.id)}>
+          Delete
+        </ListRowSwipeAction>
+      </ListRowSwipeActions>
+    </ListRow>
+  )
+}
+
+/** The Automation tab's list, or what to do when there's none. */
+function AutomationList({ onOpen, onAdd }: { onOpen: (id: string) => void; onAdd: () => void }) {
   const { automations } = useHome()
+  if (!automations.length) {
+    return (
+      <ContentUnavailable className="ex-home-empty">
+        <ContentUnavailableIcon>
+          <Clock weight="fill" aria-hidden="true" />
+        </ContentUnavailableIcon>
+        <ContentUnavailableTitle>No Automations</ContentUnavailableTitle>
+        <ContentUnavailableDescription>Have accessories react to the time of day, people arriving or a sensor.</ContentUnavailableDescription>
+        <ContentUnavailableActions>
+          <Button variant="filled" onClick={onAdd}>
+            Add Automation
+          </Button>
+        </ContentUnavailableActions>
+      </ContentUnavailable>
+    )
+  }
   return (
     <List variant="inset-grouped" className="ex-home-automations">
       <ListSection>
         {automations.map((automation) => (
-          <AutomationRow
-            key={automation.id}
-            icon={<TriggerGlyph automation={automation} />}
-            title={automation.title}
-            detail={automation.enabled ? automation.detail : `Off · ${automation.detail}`}
-            enabled={automation.enabled}
-            onEnabledChange={(enabled) => setAutomation(automation.id, { enabled })}
-            onOpen={() => onOpen(automation.id)}
-          />
+          <AutomationListRow key={automation.id} automation={automation} onOpen={() => onOpen(automation.id)} />
         ))}
       </ListSection>
     </List>

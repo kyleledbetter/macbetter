@@ -29,7 +29,7 @@ const exampleSources = {
   music: { title: "Music", entry: "music/music.tsx", folder: "music" },
   home: { title: "Home", entry: "home/home.tsx", folder: "home" },
   assistant: { title: "AI Assistant", entry: "assistant/assistant.tsx", folder: "assistant" },
-  inbox: { title: "Inbox", entry: "inbox/inbox.tsx", folder: "inbox" },
+  reminders: { title: "Reminders", entry: "reminders/reminders.tsx", folder: "reminders" },
 } satisfies Record<string, ExampleSourceManifest>
 
 type ExampleSlug = keyof typeof exampleSources

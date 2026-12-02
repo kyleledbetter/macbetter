@@ -4,7 +4,7 @@ Changes to the `macbetter` package. The docs site and examples change more often
 
 ## 0.1.0-beta.4
 
-Gestures, layouts that follow width, and resizable window panes (#5, #6, #7). Everything here adds props and parts; existing code keeps working.
+Gestures, layouts that follow width, and resizable window panes ([#5](https://github.com/kyleledbetter/macbetter/issues/5), [#6](https://github.com/kyleledbetter/macbetter/issues/6), [#7](https://github.com/kyleledbetter/macbetter/issues/7)). Everything here adds props and parts; existing code keeps working.
 
 ### Gestures
 

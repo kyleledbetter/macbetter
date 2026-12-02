@@ -1,3 +1,4 @@
+import type { FilterMenuGroupData } from "macbetter/filter-menu"
 import type { ChartColor } from "@/components/charts"
 import { chunk, daysBefore, mean, random, sum } from "./numbers"
 
@@ -270,7 +271,24 @@ const accountList: Account[] = names.map((name, i) => {
 })
 
 
+/** The report's filters: which plans and regions the accounts table shows. */
+const accountFilters: FilterMenuGroupData[] = [
+  {
+    name: "plan",
+    title: "Plan",
+    selection: "multiple",
+    options: plans.map((p) => ({ value: p.key, label: p.label, summary: p.label })),
+  },
+  {
+    name: "region",
+    title: "Region",
+    defaultValue: "all",
+    options: [{ value: "all", label: "All Regions" }, ...regions.map((r) => ({ value: r.region, label: r.region, summary: r.region }))],
+  },
+]
+
 export {
+  accountFilters,
   accountList,
   calendar,
   channels,

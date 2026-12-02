@@ -6,6 +6,8 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   pageExtensions: ["ts", "tsx", "md", "mdx"],
   transpilePackages: ["macbetter"],
+  // The Inbox example became Reminders; older links, like the 0.1.0-beta.4 release notes, still point here.
+  redirects: async () => [{ source: "/examples/inbox", destination: "/examples/reminders", permanent: true }],
   turbopack: {
     rules: {
       "*.css": {

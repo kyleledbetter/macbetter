@@ -2,17 +2,20 @@
 
 import { ExampleShell, useStage } from "../shell"
 import { MacAssistant } from "./mac"
+import { PadApp } from "./pad"
 import { PhoneApp } from "./phone"
 import "./assistant.css"
 
 function AssistantApp() {
   const { platform } = useStage()
-  return platform === "ios" ? <PhoneApp /> : <MacAssistant />
+  if (platform === "ios") return <PhoneApp />
+  if (platform === "ipados") return <PadApp />
+  return <MacAssistant />
 }
 
 function AssistantExample() {
   return (
-    <ExampleShell title="AI Assistant" platforms={["macos", "ios"]}>
+    <ExampleShell title="AI Assistant" platforms={["macos", "ipados", "ios"]}>
       <AssistantApp />
     </ExampleShell>
   )

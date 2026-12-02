@@ -1,6 +1,7 @@
 "use client"
 
 import { Avatar } from "macbetter/avatar"
+import { ContentUnavailable, ContentUnavailableIcon, ContentUnavailableTitle } from "macbetter/content-unavailable"
 import { MenuItem, MenuItemIcon, MenuSeparator } from "macbetter/menu"
 import { TextArea } from "macbetter/text-area"
 import { TextField } from "macbetter/text-field"
@@ -14,19 +15,24 @@ import {
   PaperclipIcon,
   ReplyAllIcon,
   ReplyIcon,
+  StarIcon,
   Trash2Icon,
 } from "lucide-react"
-import * as React from "react"
 import { preview, type Message } from "./data"
 import { composeDefaults, type Compose } from "./store"
 
 function MessageSummary({ message }: { message: Message }) {
   return (
     <>
-      <span aria-hidden="true" className="ex-mail-dot" data-unread={message.unread ? "" : undefined} />
+      {message.vip ? (
+        <StarIcon aria-hidden="true" className="ex-mail-dot ex-mail-vip" data-unread={message.unread ? "" : undefined} />
+      ) : (
+        <span aria-hidden="true" className="ex-mail-dot" data-unread={message.unread ? "" : undefined} />
+      )}
       <span className="ex-mail-row-top">
         <span className="ex-mail-from">
           {message.unread ? <span className="mb-visually-hidden">Unread, </span> : null}
+          {message.vip ? <span className="mb-visually-hidden">VIP, </span> : null}
           {message.from}
         </span>
         {message.attachment ? <PaperclipIcon aria-label="Has attachment" className="ex-mail-glyph" /> : null}
@@ -42,10 +48,12 @@ function MessageSummary({ message }: { message: Message }) {
 function Reader({ message, compact }: { message: Message | undefined; compact?: boolean }) {
   if (!message) {
     return (
-      <div className="ex-empty">
-        <MailIcon aria-hidden="true" className="ex-empty-glyph" />
-        <strong>No message selected</strong>
-      </div>
+      <ContentUnavailable className="ex-mail-unavailable">
+        <ContentUnavailableIcon>
+          <MailIcon aria-hidden="true" />
+        </ContentUnavailableIcon>
+        <ContentUnavailableTitle>No Message Selected</ContentUnavailableTitle>
+      </ContentUnavailable>
     )
   }
   return (
@@ -181,12 +189,4 @@ function ComposeFields({ compose, onToChange }: { compose: NonNullable<Compose>;
   )
 }
 
-function useComposeRecipient(compose: Compose) {
-  const [to, setTo] = React.useState("")
-  React.useEffect(() => {
-    if (compose) setTo(composeDefaults(compose).to)
-  }, [compose])
-  return [to, setTo] as const
-}
-
-export { ComposeFields, composeTitle, MessageMenuItems, MessageSummary, Reader, useComposeRecipient }
+export { ComposeFields, composeTitle, MessageMenuItems, MessageSummary, Reader }

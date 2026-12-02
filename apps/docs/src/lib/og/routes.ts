@@ -31,6 +31,7 @@ function ogPaths(): string[] {
   return [
     "",
     "themes",
+    "changelog",
     "examples",
     ...examples().map((example) => `examples/${example.slug}`),
     "docs/components",
@@ -43,8 +44,11 @@ function ogCard(path: string): OgCard | null {
   if (path === "themes") {
     return { title: "Theme Studio", eyebrow: "Themes", description: "Your brand’s colors on macOS, iPadOS and iOS." }
   }
+  if (path === "changelog") {
+    return { title: "Changelog", eyebrow: "Releases", description: "What changed in each release of the macbetter package." }
+  }
   if (path === "examples") {
-    return { title: "Built with macbetter", eyebrow: "Examples", description: "Settings, Mail, Analytics, Music, Home, AI Assistant and Inbox." }
+    return { title: "Built with macbetter", eyebrow: "Examples", description: "Settings, Mail, Analytics, Music, Home, AI Assistant and Reminders." }
   }
   if (path.startsWith("examples/")) {
     const example = examples().find((entry) => `examples/${entry.slug}` === path)

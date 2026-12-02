@@ -1,39 +1,46 @@
 "use client"
 
 import { Artwork } from "macbetter/artwork"
-import { Button } from "macbetter/button"
-import { List, ListRow, ListRowAccessory, ListRowTitle, ListSection } from "macbetter/list"
-import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "macbetter/menu"
-import { NavigationBar, NavigationBarTrailing, NavigationStack } from "macbetter/navigation-bar"
+import {
+  ContentUnavailable,
+  ContentUnavailableDescription,
+  ContentUnavailableIcon,
+  ContentUnavailableTitle,
+} from "macbetter/content-unavailable"
 import { Sidebar, SidebarItem, SidebarSection } from "macbetter/sidebar"
 import { Slider } from "macbetter/slider"
-import { TabBar, TabBarItem, TabBarList, TabBarPanel } from "macbetter/tab-bar"
-import { toast } from "macbetter/toast"
-import { Toolbar, ToolbarSearchField, ToolbarSpacer, ToolbarTitle, ToolbarToggle } from "macbetter/toolbar"
-import { Window, WindowBody, WindowSidebar, WindowTitlebar, WindowTrafficLights } from "macbetter/window"
+import { Table, TableBody, TableCell, TableColumn, TableHeader, TableRow } from "macbetter/table"
+import {
+  Toolbar,
+  ToolbarButton,
+  ToolbarSearchField,
+  ToolbarSpacer,
+  ToolbarTitle,
+  ToolbarToggle,
+} from "macbetter/toolbar"
+import {
+  Window,
+  WindowBody,
+  WindowSidebar,
+  WindowSidebarHeader,
+  WindowSidebarToggle,
+  WindowTitlebar,
+  WindowTrafficLights,
+} from "macbetter/window"
 import {
   AirplayIcon,
+  ChevronLeftIcon,
   ClockIcon,
   DiscIcon,
-  DownloadIcon,
-  EllipsisIcon,
   FastForwardIcon,
-  HeartIcon,
   HouseIcon,
   LayoutGridIcon,
-  ListMusicIcon,
   ListOrderedIcon,
-  ListPlusIcon,
-  MessageSquareQuoteIcon,
-  MicVocalIcon,
   MusicIcon,
-  PauseIcon,
-  PlayIcon,
   RadioIcon,
   RepeatIcon,
   RewindIcon,
   SearchIcon,
-  ShareIcon,
   ShuffleIcon,
   SquareLibraryIcon,
   UserRoundIcon,
@@ -41,193 +48,214 @@ import {
   Volume2Icon,
 } from "lucide-react"
 import * as React from "react"
-import { ScreenSheet } from "../screen-sheet"
-import { ExampleShell, MacFrame, Phone, useStage } from "../shell"
-import { albums, playlists, time, type Album } from "./data"
+import { ExampleShell, MacFrame, Pad, Phone, useStage } from "../shell"
+import { albumById, albums, minutes, songs, time, type Album } from "./data"
+import { CollectionHeader, Cover, PlayGlyph, PlayingBars, PlaylistCover, PlaylistSongs } from "./parts"
+import { usePlayer, type Player } from "./player"
+import { TouchMusic } from "./touch"
 import "./music.css"
 
-/* ── Playback ──────────────────────────────────────────────────── */
+/* ── macOS ─────────────────────────────────────────────────────── */
 
-function usePlayer() {
-  const [album, setAlbum] = React.useState<Album>(albums[0])
-  const [index, setIndex] = React.useState(1)
-  const [position, setPosition] = React.useState(74)
-  const [playing, setPlaying] = React.useState(false)
-  const [volume, setVolume] = React.useState(64)
-  const [shuffle, setShuffle] = React.useState(false)
-  const [repeat, setRepeat] = React.useState(false)
-  const track = album.tracks[index]
+const places = [
+  { name: "Home", icon: HouseIcon },
+  { name: "New", icon: LayoutGridIcon },
+  { name: "Radio", icon: RadioIcon },
+]
 
-  const next = React.useCallback(() => {
-    setIndex((i) => (i + 1) % album.tracks.length)
-    setPosition(0)
-  }, [album])
-  const previous = () => {
-    if (position > 3) return setPosition(0)
-    setIndex((i) => (i - 1 + album.tracks.length) % album.tracks.length)
-    setPosition(0)
-  }
+const libraryPlaces = [
+  { name: "Recently Added", icon: ClockIcon },
+  { name: "Artists", icon: UserRoundIcon },
+  { name: "Albums", icon: DiscIcon },
+  { name: "Songs", icon: MusicIcon },
+]
 
-  React.useEffect(() => {
-    if (!playing) return
-    const timer = window.setInterval(() => {
-      setPosition((p) => {
-        if (p + 1 >= track.length) {
-          window.setTimeout(next, 0)
-          return p
-        }
-        return p + 1
-      })
-    }, 1000)
-    return () => window.clearInterval(timer)
-  }, [playing, track.length, next])
-
-  const play = (target: Album, at = 0) => {
-    setAlbum(target)
-    setIndex(at)
-    setPosition(0)
-    setPlaying(true)
-  }
-
-  return {
-    album,
-    track,
-    index,
-    position,
-    setPosition,
-    playing,
-    toggle: () => setPlaying((p) => !p),
-    next,
-    previous,
-    play,
-    volume,
-    setVolume,
-    shuffle,
-    setShuffle,
-    repeat,
-    setRepeat,
-  }
-}
-
-type Player = ReturnType<typeof usePlayer>
-
-function Cover({
-  album,
-  size,
-  radius,
-  className,
-  animated,
-}: {
-  album: Album
-  size?: number
-  radius?: number
-  className?: string
-  animated?: boolean
-}) {
+/** A Mac album's songs: a table you double-click to play, with a play button on hover and bars on the song that's playing. */
+function AlbumTable({ album, player }: { album: Album; player: Player }) {
+  const [selected, setSelected] = React.useState<string[]>([])
   return (
-    <Artwork
-      seed={album.id}
-      variant={album.art.variant}
-      palette={album.art.palette}
-      finish={album.art.finish}
-      size={size}
-      radius={radius}
-      animated={animated}
-      className={["ex-art", className].filter(Boolean).join(" ")}
-    />
+    <Table
+      aria-label={`${album.title} songs`}
+      selectionMode="single"
+      value={selected}
+      onValueChange={(value) => setSelected(value as string[])}
+      onAction={(value) => player.play(album, Number(value))}
+      className="ex-mac-tracks"
+    >
+      <TableHeader>
+        <TableColumn align="end" className="ex-col-number" priority="hidden">
+          #
+        </TableColumn>
+        <TableColumn>Title</TableColumn>
+        <TableColumn align="end" className="ex-col-time">
+          Time
+        </TableColumn>
+      </TableHeader>
+      <TableBody>
+        {album.tracks.map((track, i) => {
+          const current = player.isCurrent(`${album.id}:${i}`)
+          return (
+            <TableRow key={track.title} value={String(i)} data-playing={current ? "" : undefined}>
+              <TableCell align="end" className="ex-col-number">
+                {current ? <PlayingBars playing={player.playing} /> : <span className="ex-track-number">{i + 1}</span>}
+                <button
+                  type="button"
+                  tabIndex={-1}
+                  className="ex-row-play"
+                  aria-label={current && player.playing ? `Pause ${track.title}` : `Play ${track.title}`}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    if (current) player.toggle()
+                    else player.play(album, i)
+                  }}
+                >
+                  <PlayGlyph playing={current && player.playing} />
+                </button>
+              </TableCell>
+              <TableCell>{track.title}</TableCell>
+              <TableCell align="end" secondary className="ex-tabular">
+                {time(track.length)}
+              </TableCell>
+            </TableRow>
+          )
+        })}
+      </TableBody>
+    </Table>
   )
 }
 
-function PlayGlyph({ playing }: { playing: boolean }) {
-  return playing ? <PauseIcon aria-hidden="true" fill="currentColor" /> : <PlayIcon aria-hidden="true" fill="currentColor" />
+function AlbumGrid({
+  items,
+  player,
+  titles,
+  onOpen,
+}: {
+  items: Album[]
+  player: Player
+  titles: boolean
+  onOpen: (album: Album) => void
+}) {
+  return (
+    <div className="ex-album-grid" data-titles={titles ? "" : undefined}>
+      {items.map((item) => {
+        const current = item.id === player.album.id
+        return (
+          <div key={item.id} className="ex-album" data-current={current ? "" : undefined}>
+            <span className="ex-album-art-wrap">
+              <button type="button" className="ex-album-open" onClick={() => onOpen(item)} aria-label={`${item.title} by ${item.artist}`}>
+                <Cover album={item} radius={8} />
+              </button>
+              <button
+                type="button"
+                className="ex-album-play"
+                aria-label={current && player.playing ? `Pause ${item.title}` : `Play ${item.title} by ${item.artist}`}
+                onClick={() => (current ? player.toggle() : player.play(item))}
+              >
+                <PlayGlyph playing={current && player.playing} />
+              </button>
+            </span>
+            <span className="ex-album-title">{item.title}</span>
+            <span className="ex-album-artist">{item.artist}</span>
+          </div>
+        )
+      })}
+    </div>
+  )
 }
 
-/* ── Now playing (iPhone) ──────────────────────────────────────── */
+function SongsTable({ items, player }: { items: typeof songs; player: Player }) {
+  return (
+    <Table
+      aria-label="Songs"
+      selectionMode="single"
+      onAction={(value) => player.playSong(value as (typeof songs)[number]["id"])}
+      className="ex-mac-tracks ex-mac-songs"
+    >
+      <TableHeader>
+        <TableColumn>Title</TableColumn>
+        <TableColumn priority="secondary">Artist</TableColumn>
+        <TableColumn>Album</TableColumn>
+        <TableColumn align="end" className="ex-col-time">
+          Time
+        </TableColumn>
+      </TableHeader>
+      <TableBody>
+        {items.map((song) => {
+          const current = player.isCurrent(song.id)
+          return (
+            <TableRow key={song.id} value={song.id} data-playing={current ? "" : undefined}>
+              <TableCell>
+                <span className="ex-song-cell">
+                  {current ? <PlayingBars playing={player.playing} /> : null}
+                  {song.track.title}
+                </span>
+              </TableCell>
+              <TableCell secondary>{song.album.artist}</TableCell>
+              <TableCell secondary>{song.album.title}</TableCell>
+              <TableCell align="end" secondary className="ex-tabular">
+                {time(song.track.length)}
+              </TableCell>
+            </TableRow>
+          )
+        })}
+      </TableBody>
+    </Table>
+  )
+}
 
-function NowPlaying({ player, onClose }: { player: Player; onClose: () => void }) {
+function Transport({ player }: { player: Player }) {
   const { album, track } = player
   return (
-    <div
-      className="ex-np"
-      data-scheme="dark"
-      style={{ "--ex-art-from": album.from, "--ex-art-to": album.to } as React.CSSProperties}
-    >
-      <Button variant="plain" tone="neutral" size="sm" className="ex-np-close" onClick={onClose} aria-label="Close Now Playing">
-        <span aria-hidden="true" className="ex-np-chevron" />
-      </Button>
-      <Cover album={album} className="ex-np-art" radius={14} animated />
-      <div className="ex-np-meta">
-        <div>
-          <div className="ex-np-title">{track.title}</div>
-          <div className="ex-np-artist">
-            {album.artist} — {album.title}
-          </div>
-        </div>
-        <Menu onAction={(action) => toast(action === "love" ? "Loved" : action === "queue" ? "Added to Up Next" : "Link copied")}>
-          <MenuTrigger variant="glass" tone="neutral" shape="circle" size="sm" indicator={false} aria-label="More options">
-            <EllipsisIcon aria-hidden="true" />
-          </MenuTrigger>
-          <MenuContent>
-            <MenuItem value="love">
-              <MenuItemIcon>
-                <HeartIcon />
-              </MenuItemIcon>
-              Love
-            </MenuItem>
-            <MenuItem value="queue">
-              <MenuItemIcon>
-                <ListPlusIcon />
-              </MenuItemIcon>
-              Play Last
-            </MenuItem>
-            <MenuItem value="share">
-              <MenuItemIcon>
-                <ShareIcon />
-              </MenuItemIcon>
-              Share Song…
-            </MenuItem>
-          </MenuContent>
-        </Menu>
-      </div>
-      <div className="ex-np-scrub">
-        <Slider
-          size="sm"
-          min={0}
-          max={track.length}
-          value={player.position}
-          onValueChange={(v) => player.setPosition(v as number)}
-          thumbLabel="Playback position"
-          format={(v: number) => `${time(v)} of ${time(track.length)}`}
-        />
-        <div className="ex-np-times ex-mono">
-          <span>{time(player.position)}</span>
-          <span>−{time(track.length - player.position)}</span>
-        </div>
-      </div>
-      <div className="ex-np-transport">
-        <button type="button" className="ex-np-button" aria-label="Previous" onClick={player.previous}>
+    <div className="ex-transport mb-glass" role="region" aria-label="Playback">
+      <div className="ex-transport-controls">
+        <button type="button" className="ex-t-button" aria-label="Shuffle" aria-pressed={player.shuffle} onClick={() => player.setShuffle(!player.shuffle)}>
+          <ShuffleIcon aria-hidden="true" />
+        </button>
+        <button type="button" className="ex-t-button" aria-label="Previous" onClick={player.previous}>
           <RewindIcon aria-hidden="true" fill="currentColor" />
         </button>
-        <button type="button" className="ex-np-button ex-np-play" aria-label={player.playing ? "Pause" : "Play"} onClick={player.toggle}>
+        <button type="button" className="ex-t-button ex-t-play" aria-label={player.playing ? "Pause" : "Play"} onClick={player.toggle}>
           <PlayGlyph playing={player.playing} />
         </button>
-        <button type="button" className="ex-np-button" aria-label="Next" onClick={player.next}>
+        <button type="button" className="ex-t-button" aria-label="Next" onClick={player.next}>
           <FastForwardIcon aria-hidden="true" fill="currentColor" />
         </button>
+        <button type="button" className="ex-t-button" aria-label="Repeat" aria-pressed={player.repeat} onClick={() => player.setRepeat(!player.repeat)}>
+          <RepeatIcon aria-hidden="true" />
+        </button>
       </div>
-      <div className="ex-np-volume">
+      <div className="ex-transport-now">
+        <Cover album={album} size={40} radius={6} />
+        <div className="ex-transport-info">
+          <div className="ex-transport-line">
+            <span className="ex-transport-title">{track.title}</span>
+            <span className="ex-transport-artist">
+              {album.artist} — {album.title}
+            </span>
+          </div>
+          <div className="ex-transport-scrub">
+            <span className="ex-tabular">{time(player.position)}</span>
+            <Slider
+              size="sm"
+              min={0}
+              max={track.length}
+              value={player.position}
+              onValueChange={(v) => player.setPosition(v as number)}
+              thumbLabel="Playback position"
+              format={(v: number) => `${time(v)} of ${time(track.length)}`}
+            />
+            <span className="ex-tabular">−{time(track.length - player.position)}</span>
+          </div>
+        </div>
+      </div>
+      <div className="ex-transport-volume">
         <Volume1Icon aria-hidden="true" />
         <Slider size="sm" value={player.volume} onValueChange={(v) => player.setVolume(v as number)} thumbLabel="Volume" />
         <Volume2Icon aria-hidden="true" />
-      </div>
-      <div className="ex-np-extras">
-        <button type="button" className="ex-np-button ex-np-small" aria-label="Lyrics">
-          <MessageSquareQuoteIcon aria-hidden="true" />
-        </button>
-        <button type="button" className="ex-np-button ex-np-small" aria-label="AirPlay">
+        <button type="button" className="ex-t-button" aria-label="AirPlay">
           <AirplayIcon aria-hidden="true" />
         </button>
-        <button type="button" className="ex-np-button ex-np-small" aria-label="Up Next">
+        <button type="button" className="ex-t-button" aria-label="Up Next">
           <ListOrderedIcon aria-hidden="true" />
         </button>
       </div>
@@ -235,181 +263,94 @@ function NowPlaying({ player, onClose }: { player: Player; onClose: () => void }
   )
 }
 
-/* ── iPhone ────────────────────────────────────────────────────── */
-
-const libraryRows = [
-  { label: "Playlists", icon: ListMusicIcon },
-  { label: "Artists", icon: MicVocalIcon },
-  { label: "Albums", icon: SquareLibraryIcon },
-  { label: "Songs", icon: MusicIcon },
-  { label: "Downloaded", icon: DownloadIcon },
-]
-
-function PhoneLibrary({ player }: { player: Player }) {
-  return (
-    <NavigationStack>
-      <NavigationBar title="Library" largeTitle>
-        <NavigationBarTrailing>
-          <Button variant="plain" size="sm">
-            Edit
-          </Button>
-        </NavigationBarTrailing>
-      </NavigationBar>
-      <List variant="plain" className="ex-music-list">
-        <ListSection>
-          {libraryRows.map((row) => (
-            <ListRow key={row.label} onClick={() => {}}>
-              <span className="ex-music-row-glyph" aria-hidden="true">
-                <row.icon />
-              </span>
-              <ListRowTitle>{row.label}</ListRowTitle>
-              <ListRowAccessory type="disclosure" />
-            </ListRow>
-          ))}
-        </ListSection>
-      </List>
-      <h2 className="ex-music-heading">Playlists</h2>
-      <div className="ex-album-grid ex-album-grid-phone ex-album-grid-shelf">
-        {playlists.map((playlist) => (
-          <button key={playlist.name} type="button" className="ex-album" onClick={() => toast(`Playing ${playlist.name}`)}>
-            <Artwork seed={playlist.name} variant={playlist.art.variant} palette={playlist.art.palette} radius={10} className="ex-art" />
-            <span className="ex-album-title">{playlist.name}</span>
-            <span className="ex-album-artist">{playlist.curator}</span>
-          </button>
-        ))}
-      </div>
-      <h2 className="ex-music-heading">Recently Added</h2>
-      <div className="ex-album-grid ex-album-grid-phone">
-        {albums.map((album) => (
-          <button key={album.id} type="button" className="ex-album" onClick={() => player.play(album)}>
-            <Cover album={album} radius={10} />
-            <span className="ex-album-title">{album.title}</span>
-            <span className="ex-album-artist">{album.artist}</span>
-          </button>
-        ))}
-      </div>
-    </NavigationStack>
-  )
-}
-
-function MiniPlayer({ player, onOpen }: { player: Player; onOpen: () => void }) {
-  return (
-    <div className="ex-mini mb-glass" data-shape="capsule">
-      <button type="button" className="ex-mini-open" onClick={onOpen} aria-label={`Now Playing: ${player.track.title} by ${player.album.artist}`}>
-        <Cover album={player.album} size={36} radius={8} />
-        <span className="ex-mini-text">
-          <span className="ex-mini-title">{player.track.title}</span>
-          <span className="ex-mini-artist">{player.album.artist}</span>
-        </span>
-      </button>
-      <button type="button" className="ex-mini-button" aria-label={player.playing ? "Pause" : "Play"} onClick={player.toggle}>
-        <PlayGlyph playing={player.playing} />
-      </button>
-      <button type="button" className="ex-mini-button" aria-label="Next" onClick={player.next}>
-        <FastForwardIcon aria-hidden="true" fill="currentColor" />
-      </button>
-    </div>
-  )
-}
-
-const tabs = [
-  { value: "home", label: "Home", icon: <HouseIcon /> },
-  { value: "new", label: "New", icon: <LayoutGridIcon /> },
-  { value: "radio", label: "Radio", icon: <RadioIcon /> },
-  { value: "library", label: "Library", icon: <SquareLibraryIcon /> },
-  { value: "search", label: "Search", icon: <SearchIcon /> },
-]
-
-function PhoneMusic({ player }: { player: Player }) {
-  const [open, setOpen] = React.useState(false)
-  return (
-    <Phone label="Music on iPhone">
-      <div className="ex-app-root">
-        <TabBar defaultValue="library" className="ex-music-tabs">
-          {tabs.map((tab) => (
-            <TabBarPanel key={tab.value} value={tab.value}>
-              {tab.value === "library" ? (
-                <PhoneLibrary player={player} />
-              ) : (
-                <NavigationStack>
-                  <NavigationBar title={tab.label} largeTitle />
-                  <div className="ex-album-grid ex-album-grid-phone">
-                    {albums.slice(tab.value.length % 3, 8).map((album) => (
-                      <button key={album.id} type="button" className="ex-album" onClick={() => player.play(album)}>
-                        <Cover album={album} radius={10} />
-                        <span className="ex-album-title">{album.title}</span>
-                        <span className="ex-album-artist">{album.genre}</span>
-                      </button>
-                    ))}
-                  </div>
-                </NavigationStack>
-              )}
-            </TabBarPanel>
-          ))}
-          <MiniPlayer player={player} onOpen={() => setOpen(true)} />
-          <TabBarList aria-label="Music">
-            {tabs.map((tab) => (
-              <TabBarItem key={tab.value} value={tab.value} icon={tab.icon}>
-                {tab.label}
-              </TabBarItem>
-            ))}
-          </TabBarList>
-        </TabBar>
-        <ScreenSheet open={open} onOpenChange={setOpen} title="Now Playing" className="ex-np-sheet">
-          <NowPlaying player={player} onClose={() => setOpen(false)} />
-        </ScreenSheet>
-      </div>
-    </Phone>
-  )
-}
-
-/* ── macOS ─────────────────────────────────────────────────────── */
-
 function MacMusic({ player }: { player: Player }) {
   const [place, setPlace] = React.useState("Recently Added")
+  const [albumId, setAlbumId] = React.useState<string | null>(null)
   const [query, setQuery] = React.useState("")
-  const [view, setView] = React.useState(true)
-  const shown = albums.filter((a) => `${a.title} ${a.artist} ${a.genre}`.toLowerCase().includes(query.trim().toLowerCase()))
-  const { album, track } = player
+  const [titles, setTitles] = React.useState(true)
+  const q = query.trim().toLowerCase()
+  const shown = albums.filter((a) => `${a.title} ${a.artist} ${a.genre}`.toLowerCase().includes(q))
+  const playlist = player.library.find((item) => item.id === place)
+  const album = albumId ? albumById(albumId) : undefined
+  const choose = (next: string) => {
+    setPlace(next)
+    setAlbumId(null)
+  }
+  const placeTitle = playlist?.name ?? place
+  const shownSongs = songs.filter((song) => `${song.track.title} ${song.album.artist} ${song.album.title}`.toLowerCase().includes(q))
+
+  let body: React.ReactNode
+  if (album) {
+    body = (
+      <div className="ex-mac-detail">
+        <CollectionHeader
+          cover={<Cover album={album} radius={8} className="ex-collection-art" />}
+          title={album.title}
+          subtitle={album.artist}
+          meta={`${album.genre} · ${album.year} · ${album.tracks.length} songs, ${minutes(album)} minutes`}
+          onPlay={() => player.play(album)}
+          onShuffle={() => player.playShuffled(album)}
+        />
+        <AlbumTable album={album} player={player} />
+      </div>
+    )
+  } else if (playlist) {
+    body = (
+      <div className="ex-mac-detail">
+        <CollectionHeader
+          cover={<PlaylistCover playlist={playlist} radius={8} className="ex-collection-art" />}
+          title={playlist.name}
+          subtitle={playlist.curator}
+          meta={`Playlist · ${playlist.songs.length} songs`}
+          onPlay={() => playlist.songs[0] && player.playSong(playlist.songs[0])}
+          onShuffle={() => playlist.songs.length && player.playSong(playlist.songs[Math.floor(Math.random() * playlist.songs.length)])}
+          disabled={!playlist.songs.length}
+        />
+        <PlaylistSongs playlist={playlist} player={player} />
+      </div>
+    )
+  } else if (place === "Songs") {
+    body = shownSongs.length ? (
+      <div className="ex-mac-detail">
+        <SongsTable items={shownSongs} player={player} />
+      </div>
+    ) : null
+  } else {
+    body = shown.length ? <AlbumGrid items={shown} player={player} titles={titles} onOpen={(item) => setAlbumId(item.id)} /> : null
+  }
 
   return (
     <MacFrame>
       <Window aria-label="Music">
-        <WindowSidebar>
-          <WindowTrafficLights />
+        <WindowSidebar resizable defaultWidth={220} minWidth={180} maxWidth={320} autoSaveId="example-music-sidebar">
+          <WindowSidebarHeader>
+            <WindowTrafficLights />
+            <WindowSidebarToggle />
+          </WindowSidebarHeader>
           <Sidebar aria-label="Music">
             <SidebarSection>
-              {[
-                { name: "Home", icon: HouseIcon },
-                { name: "New", icon: LayoutGridIcon },
-                { name: "Radio", icon: RadioIcon },
-              ].map((item) => (
-                <SidebarItem key={item.name} icon={<item.icon />} current={place === item.name} onClick={() => setPlace(item.name)}>
+              {places.map((item) => (
+                <SidebarItem key={item.name} icon={<item.icon />} current={place === item.name} onClick={() => choose(item.name)}>
                   {item.name}
                 </SidebarItem>
               ))}
             </SidebarSection>
             <SidebarSection title="Library" collapsible>
-              {[
-                { name: "Recently Added", icon: ClockIcon },
-                { name: "Artists", icon: UserRoundIcon },
-                { name: "Albums", icon: DiscIcon },
-                { name: "Songs", icon: MusicIcon },
-              ].map((item) => (
-                <SidebarItem key={item.name} icon={<item.icon />} current={place === item.name} onClick={() => setPlace(item.name)}>
+              {libraryPlaces.map((item) => (
+                <SidebarItem key={item.name} icon={<item.icon />} current={place === item.name} onClick={() => choose(item.name)}>
                   {item.name}
                 </SidebarItem>
               ))}
             </SidebarSection>
             <SidebarSection title="Playlists" collapsible>
-              {playlists.map((playlist) => (
+              {player.library.map((item) => (
                 <SidebarItem
-                  key={playlist.name}
-                  icon={<Artwork seed={playlist.name} variant={playlist.art.variant} palette={playlist.art.palette} finish="flat" size={18} radius={4} />}
-                  current={place === playlist.name}
-                  onClick={() => setPlace(playlist.name)}
+                  key={item.id}
+                  icon={<Artwork seed={item.name} variant={item.art.variant} palette={item.art.palette} finish="flat" size={18} radius={4} />}
+                  current={place === item.id}
+                  onClick={() => choose(item.id)}
                 >
-                  {playlist.name}
+                  {item.name}
                 </SidebarItem>
               ))}
             </SidebarSection>
@@ -417,115 +358,90 @@ function MacMusic({ player }: { player: Player }) {
         </WindowSidebar>
         <WindowTitlebar>
           <Toolbar aria-label="Music">
-            <ToolbarTitle subtitle={`${shown.length} albums`}>{place}</ToolbarTitle>
+            {album ? (
+              <ToolbarButton aria-label={`Back to ${placeTitle}`} aria-keyshortcuts="Meta+[" onClick={() => setAlbumId(null)}>
+                <ChevronLeftIcon aria-hidden="true" />
+              </ToolbarButton>
+            ) : null}
+            <ToolbarTitle
+              subtitle={
+                album || playlist
+                  ? undefined
+                  : place === "Songs"
+                    ? `${shownSongs.length} songs`
+                    : `${shown.length} albums`
+              }
+            >
+              {album ? album.title : placeTitle}
+            </ToolbarTitle>
             <ToolbarSpacer />
-            <ToolbarToggle aria-label="Show album titles" pressed={view} onPressedChange={setView}>
-              <SquareLibraryIcon aria-hidden="true" />
-            </ToolbarToggle>
-            <ToolbarSearchField aria-label="Search your library" value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
+            {album || playlist || place === "Songs" ? null : (
+              <ToolbarToggle aria-label="Show album titles" pressed={titles} onPressedChange={setTitles}>
+                <SquareLibraryIcon aria-hidden="true" />
+              </ToolbarToggle>
+            )}
+            <ToolbarSearchField
+              aria-label="Search your library"
+              value={query}
+              onChange={(e) => {
+                setQuery(e.currentTarget.value)
+                setAlbumId(null)
+              }}
+            />
           </Toolbar>
         </WindowTitlebar>
-        <WindowBody className="ex-music-body">
-          <div className="ex-scroll ex-music-scroll">
-            {shown.length ? (
-              <div className="ex-album-grid" data-titles={view ? "" : undefined}>
-                {shown.map((item) => {
-                  const current = item.id === album.id
-                  return (
-                    <div key={item.id} className="ex-album" data-current={current ? "" : undefined}>
-                      <span className="ex-album-art-wrap">
-                        <Cover album={item} radius={8} />
-                        <button
-                          type="button"
-                          className="ex-album-play"
-                          aria-label={current && player.playing ? `Pause ${item.title}` : `Play ${item.title} by ${item.artist}`}
-                          onClick={() => (current ? player.toggle() : player.play(item))}
-                        >
-                          <PlayGlyph playing={current && player.playing} />
-                        </button>
-                      </span>
-                      <span className="ex-album-title">{item.title}</span>
-                      <span className="ex-album-artist">{item.artist}</span>
-                    </div>
-                  )
-                })}
-              </div>
-            ) : (
-              <div className="ex-empty">
-                <strong>No results</strong>
-                <span>Nothing in your library matches “{query}”.</span>
-              </div>
+        <WindowBody
+          className="ex-music-body"
+          onKeyDown={(event) => {
+            if (album && event.metaKey && event.key === "[") {
+              event.preventDefault()
+              setAlbumId(null)
+            }
+          }}
+        >
+          <div className="ex-scroll ex-music-scroll" key={album?.id ?? place}>
+            {body ?? (
+              <ContentUnavailable className="ex-music-empty">
+                <ContentUnavailableIcon>
+                  <SearchIcon />
+                </ContentUnavailableIcon>
+                <ContentUnavailableTitle>No results for “{query.trim()}”</ContentUnavailableTitle>
+                <ContentUnavailableDescription>Nothing in your library matches. Check the spelling or try a new search.</ContentUnavailableDescription>
+              </ContentUnavailable>
             )}
           </div>
-          <div className="ex-transport mb-glass" role="region" aria-label="Playback">
-            <div className="ex-transport-controls">
-              <button type="button" className="ex-t-button" aria-label="Shuffle" aria-pressed={player.shuffle} onClick={() => player.setShuffle(!player.shuffle)}>
-                <ShuffleIcon aria-hidden="true" />
-              </button>
-              <button type="button" className="ex-t-button" aria-label="Previous" onClick={player.previous}>
-                <RewindIcon aria-hidden="true" fill="currentColor" />
-              </button>
-              <button type="button" className="ex-t-button ex-t-play" aria-label={player.playing ? "Pause" : "Play"} onClick={player.toggle}>
-                <PlayGlyph playing={player.playing} />
-              </button>
-              <button type="button" className="ex-t-button" aria-label="Next" onClick={player.next}>
-                <FastForwardIcon aria-hidden="true" fill="currentColor" />
-              </button>
-              <button type="button" className="ex-t-button" aria-label="Repeat" aria-pressed={player.repeat} onClick={() => player.setRepeat(!player.repeat)}>
-                <RepeatIcon aria-hidden="true" />
-              </button>
-            </div>
-            <div className="ex-transport-now">
-              <Cover album={album} size={40} radius={6} />
-              <div className="ex-transport-info">
-                <div className="ex-transport-line">
-                  <span className="ex-transport-title">{track.title}</span>
-                  <span className="ex-transport-artist">
-                    {album.artist} — {album.title}
-                  </span>
-                </div>
-                <div className="ex-transport-scrub">
-                  <span className="ex-mono">{time(player.position)}</span>
-                  <Slider
-                    size="sm"
-                    min={0}
-                    max={track.length}
-                    value={player.position}
-                    onValueChange={(v) => player.setPosition(v as number)}
-                    thumbLabel="Playback position"
-                    format={(v: number) => `${time(v)} of ${time(track.length)}`}
-                  />
-                  <span className="ex-mono">−{time(track.length - player.position)}</span>
-                </div>
-              </div>
-            </div>
-            <div className="ex-transport-volume">
-              <Volume1Icon aria-hidden="true" />
-              <Slider size="sm" value={player.volume} onValueChange={(v) => player.setVolume(v as number)} thumbLabel="Volume" />
-              <Volume2Icon aria-hidden="true" />
-              <button type="button" className="ex-t-button" aria-label="AirPlay">
-                <AirplayIcon aria-hidden="true" />
-              </button>
-              <button type="button" className="ex-t-button" aria-label="Up Next">
-                <ListOrderedIcon aria-hidden="true" />
-              </button>
-            </div>
-          </div>
+          <Transport player={player} />
         </WindowBody>
       </Window>
     </MacFrame>
   )
 }
 
+/* ── App ───────────────────────────────────────────────────────── */
+
 function MusicApp() {
   const player = usePlayer()
   const { platform } = useStage()
-  return platform === "ios" ? <PhoneMusic player={player} /> : <MacMusic player={player} />
+  if (platform === "ios") {
+    return (
+      <Phone label="Music on iPhone">
+        <TouchMusic player={player} />
+      </Phone>
+    )
+  }
+  if (platform === "ipados") {
+    return (
+      <Pad label="Music on iPad">
+        <TouchMusic player={player} pad />
+      </Pad>
+    )
+  }
+  return <MacMusic player={player} />
 }
 
 function MusicExample() {
   return (
-    <ExampleShell title="Music" platforms={["macos", "ios"]}>
+    <ExampleShell title="Music" platforms={["macos", "ipados", "ios"]}>
       <MusicApp />
     </ExampleShell>
   )

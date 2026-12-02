@@ -4,7 +4,7 @@ import { socialMetadata } from "@/lib/og/routes"
 import { MailExample } from "@/components/examples/mail/mail"
 
 const description =
-  "A three-column mail client on the Mac and iPad, and the push-navigation Mail app on iPhone, built with macbetter."
+  "A three-column mail client on the Mac and iPad and a push stack on iPhone, with swipe actions on every message, built with macbetter."
 
 export const metadata: Metadata = {
   title: "Mail example",

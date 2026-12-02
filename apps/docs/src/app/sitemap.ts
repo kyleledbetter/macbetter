@@ -18,7 +18,7 @@ function routesUnder(app: string, folder: string): string[] {
 
 export default function sitemap(): MetadataRoute.Sitemap {
   const app = join(process.cwd(), "src", "app")
-  const top = ["", ...routesUnder(app, "themes"), ...routesUnder(app, "examples")]
+  const top = ["", ...routesUnder(app, "themes"), ...routesUnder(app, "changelog"), ...routesUnder(app, "examples")]
   return [
     ...top.map((path) => ({ url: `${base}${path}`, changeFrequency: "weekly" as const, priority: path ? 0.8 : 1 })),
     { url: `${base}/docs/components`, changeFrequency: "weekly" as const, priority: 0.9 },

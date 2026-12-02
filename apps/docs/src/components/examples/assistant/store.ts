@@ -23,6 +23,8 @@ type State = {
   /** Text waiting in the composer, like a skill handed over from "Try in chat". */
   draft: string
   project: string | null
+  /** Chats pinned to the top of the history. */
+  pinned: string[]
 }
 
 let state: State = {
@@ -34,6 +36,7 @@ let state: State = {
   installed: plugins.filter((plugin) => plugin.installed).map((plugin) => plugin.id),
   draft: "",
   project: null,
+  pinned: [],
 }
 
 const listeners = new Set<() => void>()
@@ -88,6 +91,21 @@ function setDraft(draft: string) {
 
 function setProject(project: string | null) {
   set((s) => ({ ...s, project }))
+}
+
+function togglePin(id: string) {
+  set((s) => ({ ...s, pinned: s.pinned.includes(id) ? s.pinned.filter((entry) => entry !== id) : [id, ...s.pinned] }))
+}
+
+/** Archive and Delete both take the chat out of the history; leaving the open chat starts a new one. */
+function removeChat(id: string) {
+  if (state.chatId === id && (state.status === "submitted" || state.status === "streaming")) stop()
+  set((s) => ({
+    ...s,
+    recents: s.recents.filter((entry) => entry.id !== id),
+    pinned: s.pinned.filter((entry) => entry !== id),
+    screen: s.chatId === id && s.screen === "chat" ? "new" : s.screen,
+  }))
 }
 
 function togglePlugin(id: string) {
@@ -307,12 +325,14 @@ export {
   go,
   newChat,
   openChat,
+  removeChat,
   send,
   setDraft,
   setProject,
   stop,
   threadOf,
   titleOf,
+  togglePin,
   togglePlugin,
   useAssistant,
 }

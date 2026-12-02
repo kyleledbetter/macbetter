@@ -342,3 +342,47 @@
     backdrop-filter: none;
   }
 }
+
+/* A pushed room draws its own wallpaper, which stays put while the room scrolls over it. The home's
+   own wallpaper shows through the root screen. */
+.ex-home-screen.mb-navigation-screen {
+  container-type: size;
+  background: transparent;
+}
+
+.ex-home-screen-wallpaper {
+  position: sticky;
+  z-index: -1;
+  top: 0;
+  height: 0;
+}
+
+.ex-home-screen-wallpaper > .mb-home-backdrop {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 100cqb;
+}
+
+/* The pushed room is opaque, so the screen it covers doesn't show through it mid-swipe. */
+.ex-home-screen.mb-navigation-screen:has(> .ex-home-screen-wallpaper) {
+  isolation: isolate;
+}
+
+.ex-home-empty.mb-content-unavailable {
+  min-height: 360px;
+}
+
+/* iPad: each place in the sidebar sits on its own wallpaper. */
+.ex-home-pad-tabs.mb-tab-view,
+.ex-home-pad-place {
+  height: 100%;
+}
+
+.ex-home-pad-tabs .mb-tab-view-panel {
+  background: transparent;
+}
+
+.ex-home-pad-automation {
+  max-width: 680px;
+}
