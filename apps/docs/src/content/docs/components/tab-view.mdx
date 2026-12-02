@@ -1,0 +1,247 @@
+export const metadata = {
+  title: "Tab View",
+  description: "Describe an app's sections once and show them as a sidebar in regular width and a tab bar in compact width.",
+}
+
+# Tab View
+
+<Lead>Describe an app's sections once and show them as a sidebar in regular width and a tab bar in compact width.</Lead>
+
+<Demo name="tab-view/devices" platforms={["macos"]} wallpaper height={720} />
+
+## When to use it
+
+Use a tab view for an app's top-level sections when the app runs at more than one width: a Mac window, an iPad, an iPhone, or a browser window someone resizes. It's SwiftUI's `TabView` with the `.sidebarAdaptable` style. You list the sections once, with their icons and badges, and the tab view draws a [sidebar](/docs/components/sidebar) when there's room and a [tab bar](/docs/components/tab-bar) when there isn't, keeping the selection as it switches.
+
+- Keep the tab bar's sections to about five. The rest move under a More tab in compact width, so put the sections people use most first.
+- Group secondary sections, like folders or tags, in a `TabSection`. They show under a header in the sidebar and under More in the tab bar.
+- If your app only ever runs at one width, use a `Sidebar` or a `TabBar` directly.
+
+## Usage
+
+```tsx
+import { Tab, TabSection, TabView } from "macbetter/tab-view"
+```
+
+Each `Tab` describes a section: its `value`, `label`, `icon`, an optional `badge`, and its content as children. `TabView` selects one at a time; control it with `value` and `onValueChange`, or start it with `defaultValue`. Name the navigation with `aria-label`.
+
+```tsx
+"use client"
+
+export function Mail() {
+  const [mailbox, setMailbox] = useState("inbox")
+  return (
+    <TabView aria-label="Mailboxes" value={mailbox} onValueChange={setMailbox}>
+      <Tab value="inbox" label="Inbox" icon={<InboxIcon />} badge={12}>
+        <Mailbox name="Inbox" />
+      </Tab>
+      <Tab value="drafts" label="Drafts" icon={<FileIcon />} badge={2}>
+        <Mailbox name="Drafts" />
+      </Tab>
+      <Tab value="search" label="Search" icon={<SearchIcon />} placement="pinned">
+        <SearchScreen />
+      </Tab>
+      <TabSection title="Folders" collapsible>
+        <Tab value="receipts" label="Receipts" icon={<FolderIcon />}>
+          <Mailbox name="Receipts" />
+        </Tab>
+      </TabSection>
+    </TabView>
+  )
+}
+```
+
+`Tab` and `TabSection` describe the view; they render nothing themselves. Put them directly inside `TabView`, inside a fragment, or in an array from `map`. A component of your own that returns a `Tab` isn't seen, because the tab view reads its children's types; build the list with `map` instead.
+
+### Resizing
+
+The tab view measures its own width, not the window's, so it adapts inside a pane or a preview as well as in a full window. From 744 points it shows the sidebar; below that, the tab bar. Drag the slider: the selected folder, Receipts, lives under More in the tab bar and stays selected in the sidebar.
+
+<Demo name="tab-view/resizable" platforms={["macos", "ipados"]} height={600} />
+
+The tab view is a [size class boundary](/docs/responsive#size-class-boundaries): `useSizeClass()` inside a tab's content reads the tab view's size class. Give the tab view a size from its container; it fills it.
+
+### More
+
+A tab bar holds `tabBarLimit` items, five by default, counting More. When there are more sections than that, or sections that only belong in the sidebar, the bar shows the first four and a More tab, as UIKit does. More opens a list of the rest, grouped by section; choosing one shows it, and More stays highlighted while it's on screen. Tapping More again returns to the list.
+
+<Demo name="tab-view/more" platforms={["ios"]} wallpaper height={720} />
+
+Each tab's `placement`, after SwiftUI's `TabPlacement`, decides where it goes:
+
+| Placement | In the tab bar | In the sidebar |
+| --- | --- | --- |
+| `auto` (default) | In order while there's room, then under More. Tabs inside a `TabSection` go under More. | In its section. |
+| `pinned` | Always, ahead of `auto` tabs, like a Search tab. | In its section. |
+| `sidebarOnly` | Under More. | In its section. |
+
+`moreLabel` changes the More tab's label and the list's title. `useTabView()` gives a tab's content the `showMore()` function, for a "More" back button of your own.
+
+### Content and state
+
+A tab's children are its content. The tab view mounts a tab's content the first time it's selected and keeps it mounted after that, hidden and inert, so each tab keeps its state, its navigation stack and its scroll position, as tabs do on iOS. Set `keepMounted={false}` to unmount a tab when you leave it.
+
+The content sits in the same place in the page in both layouts, so it isn't remounted when the layout switches and doesn't lose its state or jump.
+
+### With a router
+
+When your router renders the page, give each `Tab` a link instead of children, through `href` or `render`, and derive `value` from the current path. Everything inside `TabView` that isn't a `Tab` or a `TabSection` is the content area: put your route's outlet there.
+
+```tsx
+"use client"
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { Tab, TabView } from "macbetter/tab-view"
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const section = usePathname().split("/")[1] || "inbox"
+  return (
+    <TabView aria-label="Mailboxes" value={section}>
+      <Tab value="inbox" label="Inbox" icon={<InboxIcon />} badge={12} render={<Link href="/inbox" />} />
+      <Tab value="drafts" label="Drafts" icon={<FileIcon />} render={<Link href="/drafts" />} />
+      <Tab value="search" label="Search" icon={<SearchIcon />} render={<Link href="/search" />} placement="pinned" />
+      {children}
+    </TabView>
+  )
+}
+```
+
+Navigation updates the value; there's no need for an `onValueChange` that navigates. The More list works the same way: its rows are the same links.
+
+### In a Mac window
+
+Render the tab view as the [window](/docs/components/window) with `render={<Window />}`. Its sidebar then goes in the window's full-height sidebar column, and `sidebarHeader` holds what sits above the sections, like the traffic lights:
+
+```tsx
+<TabView aria-label="Mailboxes" render={<Window aria-label="Mail" />} sidebarHeader={<WindowTrafficLights />}>
+  …
+</TabView>
+```
+
+### Replacing two trees
+
+Before, an app that ran on Mac and iPhone kept two navigation trees and chose one by width, with every section and badge written twice:
+
+```tsx
+const narrow = useNarrow(743)
+
+return narrow ? (
+  <TabBar value={tab} onValueChange={setTab} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
+    <TabBarList aria-label="Mail" style={{ pointerEvents: "auto" }}>
+      <TabBarItem value="inbox" icon={<InboxIcon />}>
+        Inbox
+        <span className="my-badge">12</span>
+      </TabBarItem>
+      {/* …every section again */}
+    </TabBarList>
+  </TabBar>
+) : (
+  <Sidebar aria-label="Mail">
+    <SidebarItem icon={<InboxIcon />} badge={12} current={tab === "inbox"} onClick={() => setTab("inbox")}>
+      Inbox
+    </SidebarItem>
+    {/* …every section again */}
+  </Sidebar>
+)
+```
+
+With a tab view, each section is written once, the width is measured for you, the badge is part of each item's name, and there's no absolute positioning or `pointer-events` override:
+
+```tsx
+<TabView aria-label="Mail" value={tab} onValueChange={setTab}>
+  <Tab value="inbox" label="Inbox" icon={<InboxIcon />} badge={12} />
+  {/* …each section once */}
+  {children}
+</TabView>
+```
+
+## Platform behavior
+
+- **macOS.** Regular width shows a source list with 28-point rows and small section headers, in a window's sidebar column when the tab view is the window. A narrow browser window, below 744 points, shows the tab bar, so a web app keeps working at phone widths.
+- **iPadOS.** Regular width shows a 320-point sidebar with 44-point rows and bold section headers, padded below the status bar. In compact width, as in Slide Over or a narrow Split View, the tab bar sits at the bottom with icons, as on iPhone, rather than as the top capsule of a full-width iPad.
+- **iOS.** Always compact: the floating tab bar, or the classic bar with `tabBarVariant="classic"`, above the home indicator, and More for the rest.
+- The sidebar's badges are trailing counts, as on the Mac and iPad; the tab bar's are red counts over the icon. A dot badge (`badge`) is a small accent dot in the sidebar.
+
+## Compact width
+
+Below 744 points of its own width, the tab view shows a `TabBar` at the bottom with up to `tabBarLimit` items and a More tab for the rest.
+
+- **Insets.** The bar pads itself clear of the home indicator through `--mb-safe-bottom`, and the tab view sets `--mb-content-inset-bottom` on its content area, so a `NavigationStack` scrolls its last row clear of the bar. Pad your own scrolling content with `padding-bottom: var(--mb-content-inset-bottom)`.
+- **First paint.** The server doesn't know the width, so it renders both the sidebar and the tab bar, and the tab view's container query shows the right one before any script runs: a phone never paints a sidebar first. Once the width is measured, the other one is removed.
+- **Selection.** One selection serves both layouts. A tab under More in compact width is the selected row in the sidebar in regular width, and the other way around, with More highlighted.
+- **Props.** `layout` forces `"sidebar"` or `"tab-bar"`; `tabBarLimit`, `tabBarVariant`, `moreLabel` and each tab's `placement` shape the bar.
+- **Known gaps.** On a full-width iPad, iPadOS 18 shows a tab bar at the top that expands into the sidebar; the tab view shows the sidebar there instead. People can't customize the tab bar's items, as `TabViewCustomization` allows, and the More list doesn't have an Edit button.
+
+## Accessibility
+
+- In regular width the sections are a `navigation` landmark named by `aria-label`, with a list per section, named by its header. Each row is a button, or a link when it has `href` or `render`, and the selected one has `aria-current="page"`.
+- In compact width the bar is a `navigation` landmark with the same name, holding a list of buttons or links; the selected one, or More while a tab under it is showing, has `aria-current="page"`. Tab moves between items and Enter or Space chooses one. It isn't a tab list: the same items lead to the same places in both layouts.
+- A badge joins its item's name: "Inbox, 12 new items". Set `badgeLabel` on a `Tab` to say what it counts and to localize it, like `badgeLabel={t("unread", { count })}`. Without it, a count reads as "12 new items" and a dot as "new".
+- Tabs that aren't selected are hidden and `inert`, so neither the keyboard nor a screen reader reaches their content.
+- When the layout switches while a sidebar row or tab bar item has focus, focus moves to the same place in the new layout, or to More if that's where the section went, instead of falling back to the page.
+
+## API
+
+### TabView
+
+<PropsTable
+  rows={[
+    { name: "value", type: "string", description: "The selected tab's value." },
+    { name: "defaultValue", type: "string", description: "The tab selected at first, when uncontrolled. Defaults to the first tab." },
+    { name: "onValueChange", type: "(value: string) => void", description: "Runs when someone chooses a tab, in either layout or the More list." },
+    { name: "aria-label", type: "string", description: "Names the navigation in both layouts." },
+    { name: "layout", type: '"auto" | "sidebar" | "tab-bar"', default: '"auto"', description: "Forces a layout. Auto follows the tab view's own width." },
+    { name: "sidebarHeader", type: "ReactNode", description: "Above the sidebar's sections: traffic lights, the app's name." },
+    { name: "sidebarSelection", type: '"accent" | "gray"', default: '"accent"', description: "The sidebar's selection fill." },
+    { name: "tabBarVariant", type: '"floating" | "classic"', default: '"floating"', description: "The tab bar's style." },
+    { name: "tabBarLimit", type: "number", default: "5", description: "The most items in the tab bar, counting More." },
+    { name: "moreLabel", type: "string", default: '"More"', description: "The More tab's label and the More list's title." },
+    { name: "keepMounted", type: "boolean", default: "true", description: "Keeps a tab's content mounted after its first visit." },
+    { name: "render", type: "ReactElement", description: "Renders another element as the root. Pass <Window /> in a Mac window." },
+  ]}
+/>
+
+### Tab
+
+<PropsTable
+  rows={[
+    { name: "value", type: "string", description: "Identifies the tab." },
+    { name: "label", type: "ReactNode", description: "The name in the sidebar, the tab bar and the More list. Use a string so the badge can join it." },
+    { name: "icon", type: "ReactNode", description: "The symbol. Decorative." },
+    { name: "badge", type: "number | string | boolean", description: "A count, a short string, or true for a dot. 0 shows nothing." },
+    { name: "badgeLabel", type: "string", description: "What a screen reader says for the badge after the name." },
+    { name: "placement", type: '"auto" | "pinned" | "sidebarOnly"', default: '"auto"', description: "Where the tab goes in the tab bar." },
+    { name: "href", type: "string", description: "Renders the tab as a link." },
+    { name: "render", type: "ReactElement", description: "Renders the tab as your router's link." },
+    { name: "disabled", type: "boolean", default: "false", description: "Keeps the tab from being chosen." },
+    { name: "children", type: "ReactNode", description: "The content shown while the tab is selected. Leave it out with a router." },
+  ]}
+/>
+
+### TabSection
+
+<PropsTable
+  rows={[
+    { name: "title", type: "ReactNode", description: "The sidebar header and the More list's section header." },
+    { name: "collapsible", type: "boolean", default: "false", description: "Lets people collapse the section in the sidebar." },
+    { name: "defaultOpen", type: "boolean", default: "true", description: "Whether a collapsible section starts open." },
+  ]}
+/>
+
+### useTabView
+
+Call it inside a tab's content. Returns `{ value, select(value), layout, moreOpen, showMore() }`, where `layout` is `"sidebar"`, `"tab-bar"`, or `undefined` before the first measurement.
+
+### Data attributes and CSS variables
+
+| Name | On | Description |
+| --- | --- | --- |
+| `data-layout` | `.mb-tab-view` | `sidebar`, `tab-bar`, or `auto` before the width is measured. |
+| `data-size-class` | `.mb-tab-view` | `compact` or `regular`, once measured. |
+| `data-tab-bar-variant` | `.mb-tab-view` | `floating` or `classic`. |
+| `data-selected` | `.mb-tab-view-panel` | The panel on screen. |
+| `--mb-tab-view-sidebar-width` | inherited | 220 points on macOS, 320 on iPadOS. A window sidebar uses the window's width instead. |
+| `--mb-content-inset-bottom` | `.mb-tab-view-content` | Set in compact width to the space the tab bar takes. |
+
+The parts are `.mb-tab-view-sidebar` (the column), `.mb-tab-view-content`, `.mb-tab-view-panel`, `.mb-tab-view-outlet` (your other children), `.mb-tab-view-more` (the More list) and `.mb-tab-view-bar` (the tab bar).

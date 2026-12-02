@@ -11,7 +11,12 @@
     "progress"
   ],
   "automation-row": [
+    "activity-indicator",
+    "button",
+    "context-menu",
     "list",
+    "menu",
+    "pull-to-refresh",
     "switch"
   ],
   "camera-view": [
@@ -19,7 +24,9 @@
     "artwork"
   ],
   "chat": [
+    "activity-indicator",
     "glass",
+    "pull-to-refresh",
     "scroll-view"
   ],
   "code-block": [
@@ -39,6 +46,11 @@
   "door-control": [
     "alert"
   ],
+  "filter-menu": [
+    "button",
+    "menu",
+    "toolbar"
+  ],
   "generated-image": [
     "shimmer"
   ],
@@ -50,7 +62,15 @@
     "activity-indicator"
   ],
   "inspector": [
-    "button"
+    "button",
+    "window"
+  ],
+  "list": [
+    "activity-indicator",
+    "button",
+    "context-menu",
+    "menu",
+    "pull-to-refresh"
   ],
   "lock-control": [
     "alert"
@@ -71,17 +91,28 @@
     "button",
     "menu"
   ],
+  "navigation-split-view": [
+    "button",
+    "navigation-bar"
+  ],
   "prompt-input": [
     "attachment",
     "button",
     "menu",
     "progress"
   ],
+  "pull-to-refresh": [
+    "activity-indicator"
+  ],
   "reasoning": [
     "shimmer"
   ],
   "scene-tile": [
     "activity-indicator"
+  ],
+  "scroll-view": [
+    "activity-indicator",
+    "pull-to-refresh"
   ],
   "select": [
     "button",
@@ -94,7 +125,26 @@
     "hover-card"
   ],
   "tab-bar": [
+    "badge",
     "glass"
+  ],
+  "tab-view": [
+    "activity-indicator",
+    "badge",
+    "button",
+    "context-menu",
+    "glass",
+    "list",
+    "menu",
+    "navigation-bar",
+    "pull-to-refresh",
+    "sidebar",
+    "tab-bar",
+    "window"
+  ],
+  "table": [
+    "button",
+    "menu"
   ],
   "thermostat-control": [
     "segmented-control"
@@ -102,5 +152,12 @@
   "tool-call": [
     "activity-indicator",
     "shimmer"
+  ],
+  "toolbar": [
+    "button",
+    "menu"
+  ],
+  "window": [
+    "button"
   ]
 }

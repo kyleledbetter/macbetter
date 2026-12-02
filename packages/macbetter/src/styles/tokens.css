@@ -230,6 +230,14 @@
   --mb-duration-base: 220ms;
   --mb-duration-slow: 360ms;
 
+  /* ── Size-class breakpoints ───────────────────────────────────────
+     For calc() and reference only: custom properties can't be used in
+     @media or @container, so write the same numbers there by hand.
+     `breakpoints` in macbetter/size-class holds them for JavaScript. */
+  --mb-breakpoint-regular: 744px;
+  --mb-breakpoint-wide: 1080px;
+  --mb-breakpoint-regular-height: 480px;
+
   /* ── Safe areas (notches, home indicator) ─────────────────────── */
   --mb-safe-top: env(safe-area-inset-top, 0px);
   --mb-safe-bottom: env(safe-area-inset-bottom, 0px);

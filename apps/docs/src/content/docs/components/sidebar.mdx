@@ -17,7 +17,7 @@ Use a sidebar for an app's top-level places: mailboxes, folders, playlists, proj
 - Use a symbol for every row and keep labels to a word or two. A trailing count tells people what's waiting, like unread messages.
 - Don't put actions in a sidebar. Commands belong in the toolbar or a menu.
 
-On iPhone, use a [tab bar](/docs/components/tab-bar) or a list that pushes screens instead.
+On iPhone, use a [tab bar](/docs/components/tab-bar) or a list that pushes screens instead. For an app that runs at both widths, a [tab view](/docs/components/tab-view) shows the same sections as a sidebar or a tab bar.
 
 ## Usage
 
@@ -52,6 +52,16 @@ import { Link } from "@tanstack/react-router"
 </SidebarItem>
 ```
 
+### Badges
+
+`badge` shows a trailing count or status, like unread messages. By default a screen reader reads the badge's text after the row's name: "Inbox 12". Pass `badgeLabel` to say what it counts instead, and to localize it. The row is then named "Inbox, 12 unread messages", and the visible count is hidden from assistive technology.
+
+```tsx
+<SidebarItem icon={<InboxIcon />} badge={12} badgeLabel="12 unread messages">
+  Inbox
+</SidebarItem>
+```
+
 ### Icon colors
 
 Row icons take the accent color. Pass `tint` to color one row's icon, like a tag or a smart folder.
@@ -62,11 +72,19 @@ Row icons take the accent color. Pass `tint` to color one row's icon, like a tag
 - **iPadOS**: 44 point rows with 17 point labels, bold section headers with a visible chevron, and larger symbols.
 - In a [window](/docs/components/window), place the sidebar in `WindowSidebar`: it runs the full height of the window, edge to edge, and the sidebar drops its own material. The top of it can hold traffic lights, your app's name, a workspace menu or nothing; traffic lights are optional, and a web app in a browser tab usually leaves them out. See [what to put in the top-left corner](/docs/components/window#what-to-put-in-the-top-left-corner).
 
+## Compact width
+
+A sidebar doesn't change with the size class: it keeps its width and rows at any width you give it. In compact width, as on an iPhone, an app's sections belong in a tab bar instead.
+
+- Use a [tab view](/docs/components/tab-view) to show the same sections as this sidebar in regular width and as a tab bar in compact width, from one list.
+- In a [window](/docs/components/window), the sidebar column hides below 540 points, and a `WindowSidebarToggle` opens it over the content.
+- Known gap: there's no compact presentation of the sidebar itself, such as a sheet or a pushed list. Tab View's More tab lists the sections that don't fit in the tab bar.
+
 ## Accessibility
 
 - `Sidebar` is a `navigation` landmark. Name it with `aria-label`, like "Mailboxes".
 - Each section is a list named by its header, so a screen reader announces "Favorites, list, 6 items".
-- The current row has `aria-current="page"`. Its icon is decorative; the count is read after the label.
+- The current row has `aria-current="page"`. Its icon is decorative; the count is read after the label, or `badgeLabel` is, as part of the row's name.
 - A collapsible header is a button with `aria-expanded`, from ui-sdk's Collapsible. A collapsed section's rows leave the tab order.
 
 ## API
@@ -101,6 +119,7 @@ Row icons take the accent color. Pass `tint` to color one row's icon, like a tag
     { name: "current", type: "boolean", default: "false", description: "Marks the place on screen. Sets aria-current." },
     { name: "icon", type: "ReactNode", description: "A leading symbol, hidden from assistive technology." },
     { name: "badge", type: "ReactNode", description: "A trailing count or status." },
+    { name: "badgeLabel", type: "string", description: "What a screen reader says for the badge, after the name: \"12 unread messages\". Hides the visible badge from assistive technology." },
     { name: "tint", type: "string", description: "A color for this row's icon." },
     { name: "onClick", type: "MouseEventHandler", description: "Runs when the row is chosen." },
   ]}

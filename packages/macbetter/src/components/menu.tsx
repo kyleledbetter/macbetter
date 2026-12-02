@@ -20,8 +20,11 @@ import {
   createMenuController,
 } from "@ui-sdk/react/menu"
 import type { MenuProps, MenuSubProps } from "@ui-sdk/react/menu"
-import type * as React from "react"
+import * as React from "react"
 import { cx } from "../lib/cx"
+import { LabelTooltip } from "../lib/label-tooltip"
+import { splitLabel, warnTextOnly } from "../lib/label-visibility"
+import type { LabelVisibility } from "../lib/label-visibility"
 import { CheckGlyph, ChevronGlyph } from "../lib/menu-glyphs"
 import type { ButtonShape, ButtonSize, ButtonTone, ButtonVariant } from "./button"
 
@@ -33,6 +36,11 @@ type MenuTriggerProps = Omit<React.ComponentProps<typeof MenuTriggerPrimitive>, 
   shape?: ButtonShape
   /** Shows the pull-down chevron after the label. Turn it off for icon-only triggers. */
   indicator?: boolean
+  /**
+   * Whether an icon trigger shows its text label. `auto` hides it in compact width; a hidden label
+   * still names the trigger and shows as a tooltip.
+   */
+  labelVisibility?: LabelVisibility
 }
 
 /** A pull-down button: a macbetter button that opens its menu. */
@@ -42,20 +50,31 @@ function MenuTrigger({
   size = "md",
   shape = "auto",
   indicator = true,
+  labelVisibility,
   className,
   children,
   ...props
 }: MenuTriggerProps) {
-  return (
+  const collapsible = labelVisibility === "auto" || labelVisibility === "never"
+  const split = collapsible ? splitLabel(children, "mb-button-label") : null
+  if (split && split.hasLabel && !split.hasIcon) warnTextOnly("MenuTrigger")
+  const active = split?.hasLabel && split.hasIcon ? labelVisibility : undefined
+  // An icon with no words and no chevron is an icon button: square on the Mac, round on touch.
+  const only = React.Children.toArray(children)
+  const iconOnly = !indicator && !active && only.length === 1 && React.isValidElement(only[0])
+  const trigger = (
     <MenuTriggerPrimitive
       data-variant={variant}
       data-tone={tone}
       data-size={size}
       data-shape={shape}
+      data-label-visibility={active}
+      data-indicator={active && !indicator ? "none" : undefined}
+      data-icon-only={iconOnly ? "" : undefined}
       className={cx("mb-button mb-menu-trigger", className)}
       {...props}
     >
-      {children}
+      {active ? split?.children : children}
       {indicator ? (
         <span className="mb-menu-trigger-indicator" aria-hidden="true">
           <ChevronGlyph direction="down" />
@@ -63,6 +82,7 @@ function MenuTrigger({
       ) : null}
     </MenuTriggerPrimitive>
   )
+  return active && split ? <LabelTooltip label={split.label}>{trigger}</LabelTooltip> : trigger
 }
 
 function MenuContextTrigger({

@@ -1,0 +1,61 @@
+/* Pull to refresh — UIRefreshControl: the content comes down, the spinner fills in spoke by spoke, then turns. */
+
+.mb-pull-to-refresh {
+  position: relative;
+}
+
+/* Inside a List the wrapper passes the list's column layout and section gap through. */
+.mb-list > .mb-pull-to-refresh,
+.mb-list > .mb-pull-to-refresh > .mb-pull-to-refresh-content {
+  display: flex;
+  flex-direction: column;
+  gap: inherit;
+}
+
+.mb-pull-to-refresh[data-pulled] > .mb-pull-to-refresh-content {
+  translate: 0 var(--mb-pull, 0px);
+}
+
+.mb-pull-to-refresh-content {
+  transition: translate var(--mb-spring-smooth-duration) var(--mb-spring-smooth);
+}
+
+.mb-pull-to-refresh-indicator {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  display: flex;
+  justify-content: center;
+  color: var(--mb-label-secondary);
+  opacity: var(--mb-pull-progress, 0);
+  pointer-events: none;
+  /* Centered in the gap the content leaves as it comes down. */
+  translate: 0 calc((var(--mb-pull, 0px) - var(--mb-activity-indicator-size)) / 2);
+  transition:
+    translate var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    opacity var(--mb-duration-base) var(--mb-ease-out);
+}
+
+.mb-pull-to-refresh[data-pulling] > .mb-pull-to-refresh-content,
+.mb-pull-to-refresh[data-pulling] > .mb-pull-to-refresh-indicator {
+  transition: none;
+}
+
+.mb-pull-to-refresh[data-refreshing] > .mb-pull-to-refresh-indicator {
+  opacity: 1;
+}
+
+/* While pulling, each spoke lights in turn from the top, clockwise, as the pull nears the threshold. */
+.mb-pull-to-refresh[data-pulling]:not([data-refreshing]) .mb-pull-to-refresh-indicator rect {
+  animation: none;
+  opacity: clamp(0, calc(var(--mb-pull-progress, 0) * 8 - var(--mb-spoke)), 1);
+}
+
+.mb-pull-to-refresh-indicator rect:nth-child(1) { --mb-spoke: 0; }
+.mb-pull-to-refresh-indicator rect:nth-child(2) { --mb-spoke: 1; }
+.mb-pull-to-refresh-indicator rect:nth-child(3) { --mb-spoke: 2; }
+.mb-pull-to-refresh-indicator rect:nth-child(4) { --mb-spoke: 3; }
+.mb-pull-to-refresh-indicator rect:nth-child(5) { --mb-spoke: 4; }
+.mb-pull-to-refresh-indicator rect:nth-child(6) { --mb-spoke: 5; }
+.mb-pull-to-refresh-indicator rect:nth-child(7) { --mb-spoke: 6; }
+.mb-pull-to-refresh-indicator rect:nth-child(8) { --mb-spoke: 7; }

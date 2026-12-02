@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, test, vi } from "vitest"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../src/components/menu"
@@ -8,6 +8,7 @@ import {
   WindowBody,
   WindowSidebar,
   WindowSidebarHeader,
+  WindowSidebarToggle,
   WindowTitle,
   WindowTitlebar,
   WindowTitlebarLeading,
@@ -144,4 +145,166 @@ test("a sidebar runs edge to edge unless it's asked to float", () => {
   const [edge, floating] = Array.from(container.querySelectorAll<HTMLElement>(".mb-window-sidebar"))
   expect(edge?.dataset.variant).toBe("edge")
   expect(floating?.dataset.variant).toBe("floating")
+})
+
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+
+function Resizable(props: React.ComponentProps<typeof WindowSidebar>) {
+  return (
+    <Window aria-label="Mail">
+      <WindowSidebar resizable aria-label="Mailboxes" {...props}>
+        Mailboxes
+      </WindowSidebar>
+      <WindowTitlebar>
+        <WindowSidebarToggle />
+      </WindowTitlebar>
+      <WindowBody>
+        <button type="button">Message</button>
+      </WindowBody>
+    </Window>
+  )
+}
+
+test("a resizable sidebar gets a named divider that points at it and states its width", async () => {
+  const { container } = render(<Resizable defaultWidth={240} />)
+  await settle()
+  const sidebar = container.querySelector(".mb-window-sidebar") as HTMLElement
+  expect(sidebar.style.getPropertyValue("--mb-window-sidebar-width")).toBe("240px")
+  const divider = screen.getByRole("separator", { name: "Resize sidebar" })
+  expect(divider.className).toContain("mb-window-resizer-handle")
+  expect(divider.getAttribute("aria-orientation")).toBe("vertical")
+  expect(divider.getAttribute("aria-controls")).toBe(sidebar.id)
+  expect(divider.getAttribute("aria-valuetext")).toBe("240 pixels")
+  expect(divider.hasAttribute("aria-valuenow")).toBe(true)
+})
+
+test("a sidebar that isn't resizable renders as before, with no divider or width of its own", () => {
+  const { container } = render(
+    <Window aria-label="Notes">
+      <WindowSidebar>Folders</WindowSidebar>
+      <WindowBody />
+    </Window>
+  )
+  expect(screen.queryByRole("separator")).toBeNull()
+  expect((container.querySelector(".mb-window-sidebar") as HTMLElement).getAttribute("style")).toBeNull()
+})
+
+function Collapsible(props: React.ComponentProps<typeof WindowSidebar>) {
+  return (
+    <Window aria-label="Mail">
+      <WindowSidebar {...props}>Mailboxes</WindowSidebar>
+      <WindowTitlebar>
+        <WindowSidebarToggle />
+      </WindowTitlebar>
+      <WindowBody>
+        <button type="button">Message</button>
+      </WindowBody>
+    </Window>
+  )
+}
+
+test("the toggle hides and shows the sidebar, names itself for what it will do, and reports the change", async () => {
+  const user = userEvent.setup()
+  const onCollapsedChange = vi.fn()
+  const { container } = render(<Collapsible onCollapsedChange={onCollapsedChange} />)
+  await settle()
+  const sidebar = container.querySelector(".mb-window-sidebar") as HTMLElement
+  const toggle = screen.getByRole("button", { name: "Hide Sidebar" })
+  expect(toggle.className).toContain("mb-window-pane-toggle")
+  expect(toggle.getAttribute("aria-expanded")).toBe("true")
+  expect(toggle.getAttribute("aria-controls")).toBe(sidebar.id)
+  expect(toggle.getAttribute("aria-keyshortcuts")).toBe("Control+Meta+S")
+
+  await user.click(toggle)
+  expect(onCollapsedChange).toHaveBeenLastCalledWith(true)
+  expect(sidebar.hasAttribute("data-collapsed")).toBe(true)
+  const show = screen.getByRole("button", { name: "Show Sidebar" })
+  expect(show.getAttribute("aria-expanded")).toBe("false")
+
+  show.focus()
+  await user.keyboard("{Enter}")
+  expect(onCollapsedChange).toHaveBeenLastCalledWith(false)
+  expect(sidebar.hasAttribute("data-collapsed")).toBe(false)
+})
+
+test("Control-Command-S toggles the sidebar while focus is in the window, unless turned off", async () => {
+  const user = userEvent.setup()
+  const { container, unmount } = render(<Collapsible />)
+  await settle()
+  screen.getByRole("button", { name: "Message" }).focus()
+  await user.keyboard("{Control>}{Meta>}s{/Meta}{/Control}")
+  expect(container.querySelector(".mb-window-sidebar")?.hasAttribute("data-collapsed")).toBe(true)
+  unmount()
+
+  render(
+    <Window aria-label="Notes">
+      <WindowSidebar>Folders</WindowSidebar>
+      <WindowTitlebar>
+        <WindowSidebarToggle shortcut={false} />
+      </WindowTitlebar>
+      <WindowBody>
+        <button type="button">Note</button>
+      </WindowBody>
+    </Window>
+  )
+  await settle()
+  screen.getByRole("button", { name: "Note" }).focus()
+  await user.keyboard("{Control>}{Meta>}s{/Meta}{/Control}")
+  expect(screen.getByRole("button", { name: "Hide Sidebar" }).hasAttribute("aria-keyshortcuts")).toBe(false)
+})
+
+test("a controlled sidebar asks before it collapses and follows its prop", async () => {
+  const user = userEvent.setup()
+  const onCollapsedChange = vi.fn()
+  const { container, rerender } = render(
+    <Window aria-label="Mail">
+      <WindowSidebar collapsed={false} onCollapsedChange={onCollapsedChange}>
+        Mailboxes
+      </WindowSidebar>
+      <WindowTitlebar>
+        <WindowSidebarToggle />
+      </WindowTitlebar>
+    </Window>
+  )
+  await settle()
+  await user.click(screen.getByRole("button", { name: "Hide Sidebar" }))
+  expect(onCollapsedChange).toHaveBeenCalledWith(true)
+  const sidebar = container.querySelector(".mb-window-sidebar") as HTMLElement
+  expect(sidebar.hasAttribute("data-collapsed")).toBe(false)
+
+  rerender(
+    <Window aria-label="Mail">
+      <WindowSidebar collapsed onCollapsedChange={onCollapsedChange}>
+        Mailboxes
+      </WindowSidebar>
+      <WindowTitlebar>
+        <WindowSidebarToggle />
+      </WindowTitlebar>
+    </Window>
+  )
+  await settle()
+  expect(sidebar.hasAttribute("data-collapsed")).toBe(true)
+  expect(screen.getByRole("button", { name: "Show Sidebar" })).toBeTruthy()
+})
+
+test("autoSaveId restores the saved width and collapsed state", async () => {
+  const saved = new Map<string, string>()
+  Object.defineProperty(window, "localStorage", {
+    configurable: true,
+    value: {
+      getItem: (key: string) => saved.get(key) ?? null,
+      setItem: (key: string, value: string) => saved.set(key, value),
+      clear: () => saved.clear(),
+    },
+  })
+  window.localStorage.setItem("macbetter:window-pane:mail-sidebar", JSON.stringify({ width: 300, collapsed: true }))
+  const { container } = render(<Collapsible defaultWidth={220} autoSaveId="mail-sidebar" />)
+  await settle()
+  const sidebar = container.querySelector(".mb-window-sidebar") as HTMLElement
+  expect(sidebar.style.getPropertyValue("--mb-window-sidebar-width")).toBe("300px")
+  expect(sidebar.hasAttribute("data-collapsed")).toBe(true)
+  fireEvent.click(screen.getByRole("button", { name: "Show Sidebar" }))
+  await settle()
+  expect(JSON.parse(window.localStorage.getItem("macbetter:window-pane:mail-sidebar") ?? "{}").collapsed).toBe(false)
+  window.localStorage.clear()
 })

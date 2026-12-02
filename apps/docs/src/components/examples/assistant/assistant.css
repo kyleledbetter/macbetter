@@ -556,22 +556,11 @@
   background: var(--mb-bg);
 }
 
-/* Outside a NavigationStack the bar has no scroll to reveal its material, so it shows it from the start. */
+/* The bar floats over the thread, which scrolls on its own. */
 .ex-ai-phone-bar.mb-navigation-bar {
   position: absolute;
   inset-inline: 0;
   top: 0;
-}
-
-.ex-ai-phone-bar.mb-navigation-bar::before {
-  opacity: 1;
-  animation: none;
-}
-
-.ex-ai-phone-bar .mb-navigation-bar-title {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .ex-ai-phone-thread.mb-chat {

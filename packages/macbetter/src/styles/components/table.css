@@ -1,6 +1,7 @@
 /* Table — the macOS table view: compact rows, sortable headers and accent-filled selection. */
 
 :where(:root, [data-platform="macos"]) {
+  --mb-table-stack-padding-block: 6px;
   --mb-table-row-height: 24px;
   --mb-table-header-height: 28px;
   --mb-table-cell-padding: 8px;
@@ -14,6 +15,7 @@
 }
 
 :where([data-platform="ios"], [data-platform="ipados"]) {
+  --mb-table-stack-padding-block: 11px;
   --mb-table-row-height: 44px;
   --mb-table-header-height: 34px;
   --mb-table-cell-padding: 16px;
@@ -310,4 +312,214 @@
 
 :where([dir="rtl"]) .mb-table-row {
   --mb-table-ring-start: calc(var(--mb-table-ring) * -1);
+}
+
+/* ── Compact width: rows stack into blocks ────────────────────────────────── */
+
+/*
+ * The table answers to its own container, so it stacks in a narrow pane as well as on a phone.
+ * Rows stack below 560px of the table's own width. That's deliberately narrower than the size-class
+ * line (--mb-breakpoint-regular, 744px), which measures a window: a 600px Mac pane still has room
+ * for columns. It's written as the one container query below (and its copy for compact="stack"),
+ * because a container query can't read a CSS variable.
+ */
+.mb-table-container {
+  container: mb-table / inline-size;
+}
+
+.mb-table-compact-bar {
+  display: none;
+}
+
+@container mb-table (width < 560px) {
+  .mb-table-container[data-compact="auto"] {
+    .mb-table {
+      display: block;
+    }
+
+    .mb-table-header {
+      display: none;
+    }
+
+    .mb-table-body {
+      display: block;
+    }
+
+    .mb-table-row {
+      position: relative;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: var(--mb-space-3);
+      margin-inline: var(--mb-table-inset);
+      padding: var(--mb-table-stack-padding-block) var(--mb-table-cell-padding);
+      border-radius: var(--mb-table-row-radius);
+      background: var(--mb-table-row-bg, transparent);
+      box-shadow: inset 0 calc(var(--mb-hairline) * -1) 0 var(--mb-table-row-divider);
+    }
+
+    .mb-table-row:last-child,
+    .mb-table-row[data-selected] {
+      box-shadow: none;
+    }
+
+    .mb-table-row:focus-visible {
+      outline: var(--mb-focus-ring-width) solid var(--mb-table-ring-color);
+      outline-offset: calc(var(--mb-focus-ring-width) * -1);
+    }
+
+    .mb-table-cell,
+    .mb-table-cell:is(:first-child, :last-child),
+    .mb-table-row:focus-visible > .mb-table-cell:is(*, :first-child, :last-child) {
+      grid-column: 1 / -1;
+      height: auto;
+      padding: 0;
+      border: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+      text-align: start;
+      white-space: normal;
+    }
+
+    .mb-table-cell[data-priority="primary"] {
+      color: inherit;
+      font-weight: 500;
+    }
+
+    .mb-table-cell:is([data-priority="secondary"], [data-priority="detail"]) {
+      margin-block-start: 2px;
+      font: var(--mb-text-subheadline);
+      letter-spacing: var(--mb-tracking-caption);
+    }
+
+    .mb-table-cell[data-priority="secondary"] {
+      color: var(--mb-label-secondary);
+    }
+
+    /* A detail line: the column's name at the start, its value at the end. */
+    .mb-table-cell[data-priority="detail"] {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--mb-space-3);
+      color: inherit;
+    }
+
+    .mb-table-cell[data-priority="detail"][data-label]::before {
+      content: attr(data-label);
+      flex: none;
+      color: var(--mb-label-secondary);
+    }
+
+    .mb-table-row[data-selected] .mb-table-cell[data-priority="detail"]::before,
+    .mb-table-row[data-selected] .mb-table-cell[data-priority="secondary"] {
+      color: var(--mb-table-on-selected-secondary);
+    }
+
+    .mb-table-cell[data-priority="hidden"] {
+      display: none;
+    }
+
+    .mb-table-compact-bar {
+      display: flex;
+      justify-content: flex-end;
+      padding: 2px calc(var(--mb-table-inset) + var(--mb-table-cell-padding) - 8px) 4px;
+      box-shadow: inset 0 calc(var(--mb-hairline) * -1) 0 var(--mb-separator);
+    }
+  }
+}
+
+/* compact="stack": the same rules at every width. */
+.mb-table-container[data-compact="stack"] {
+  .mb-table {
+    display: block;
+  }
+
+  .mb-table-header {
+    display: none;
+  }
+
+  .mb-table-body {
+    display: block;
+  }
+
+  .mb-table-row {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: var(--mb-space-3);
+    margin-inline: var(--mb-table-inset);
+    padding: var(--mb-table-stack-padding-block) var(--mb-table-cell-padding);
+    border-radius: var(--mb-table-row-radius);
+    background: var(--mb-table-row-bg, transparent);
+    box-shadow: inset 0 calc(var(--mb-hairline) * -1) 0 var(--mb-table-row-divider);
+  }
+
+  .mb-table-row:last-child,
+  .mb-table-row[data-selected] {
+    box-shadow: none;
+  }
+
+  .mb-table-row:focus-visible {
+    outline: var(--mb-focus-ring-width) solid var(--mb-table-ring-color);
+    outline-offset: calc(var(--mb-focus-ring-width) * -1);
+  }
+
+  .mb-table-cell,
+  .mb-table-cell:is(:first-child, :last-child),
+  .mb-table-row:focus-visible > .mb-table-cell:is(*, :first-child, :last-child) {
+    grid-column: 1 / -1;
+    height: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .mb-table-cell[data-priority="primary"] {
+    color: inherit;
+    font-weight: 500;
+  }
+
+  .mb-table-cell:is([data-priority="secondary"], [data-priority="detail"]) {
+    margin-block-start: 2px;
+    font: var(--mb-text-subheadline);
+    letter-spacing: var(--mb-tracking-caption);
+  }
+
+  .mb-table-cell[data-priority="secondary"] {
+    color: var(--mb-label-secondary);
+  }
+
+  /* A detail line: the column's name at the start, its value at the end. */
+  .mb-table-cell[data-priority="detail"] {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--mb-space-3);
+    color: inherit;
+  }
+
+  .mb-table-cell[data-priority="detail"][data-label]::before {
+    content: attr(data-label);
+    flex: none;
+    color: var(--mb-label-secondary);
+  }
+
+  .mb-table-row[data-selected] .mb-table-cell[data-priority="detail"]::before,
+  .mb-table-row[data-selected] .mb-table-cell[data-priority="secondary"] {
+    color: var(--mb-table-on-selected-secondary);
+  }
+
+  .mb-table-cell[data-priority="hidden"] {
+    display: none;
+  }
+
+  .mb-table-compact-bar {
+    display: flex;
+    justify-content: flex-end;
+    padding: 2px calc(var(--mb-table-inset) + var(--mb-table-cell-padding) - 8px) 4px;
+    box-shadow: inset 0 calc(var(--mb-hairline) * -1) 0 var(--mb-separator);
+  }
 }

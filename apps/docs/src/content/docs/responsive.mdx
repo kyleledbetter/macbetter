@@ -1,0 +1,235 @@
+export const metadata = {
+  title: "Responsive layout",
+  description: "Size classes, breakpoints, the platform hooks, container queries and safe areas for layouts that work from an iPhone to a wide Mac window.",
+}
+
+# Responsive layout
+
+<Lead>macbetter adapts in two separate ways: the platform decides how controls look and feel, and the size class decides how much fits. This page covers both, and how to test them.</Lead>
+
+<Demo name="responsive/devices" platforms={["ipados"]} wallpaper />
+
+The same inbox in two size-class boundaries: on the iPad it's regular and shows the message beside the list; on the iPhone it's compact and shows the list alone.
+
+## Platform and width are separate
+
+The **platform** (`data-platform`: `macos`, `ipados` or `ios`) sets the metrics and idioms: text size, control height, hover, capsule buttons. It's chosen once, from the pointer type and the screen, and doesn't change when someone resizes a window. [Platforms](/docs/platforms) explains how it's picked.
+
+The **size class** says how much room a view has, like SwiftUI's `horizontalSizeClass` and `verticalSizeClass`. It changes as a window resizes, as an iPad enters Split View, or as a phone rotates, and it can differ between panes in the same window.
+
+Keep the two apart. A Mac window dragged narrow is still macOS, with 13-point text and hover, but its layout should be compact: one column, a back button instead of a sidebar. An iPhone in landscape is iOS, and its height is compact.
+
+## Size classes and breakpoints
+
+There are two classes in each direction, `compact` and `regular`.
+
+| Token | JavaScript | Value | Meaning |
+| --- | --- | --- | --- |
+| `--mb-breakpoint-regular` | `breakpoints.regular` | 744px | Width is regular from here. |
+| `--mb-breakpoint-wide` | `breakpoints.wide` | 1080px | Room for three columns. |
+| `--mb-breakpoint-regular-height` | `breakpoints.regularHeight` | 480px | Height is regular from here. |
+
+The numbers come from Apple's devices:
+
+- **744** is the narrowest full-screen iPad, an iPad mini in portrait, and the line macbetter already uses to tell iPadOS from iOS. Every iPhone in portrait (320 to 440 points) and every narrow iPad Split View or Slide Over pane is narrower, so it's compact. Every full-screen iPad and most Mac windows are wider, so they're regular.
+- **1080** is the narrowest iPad in landscape. iPads in landscape and most Mac windows have room for a sidebar, a list and a detail column side by side; a portrait iPad usually shows two.
+- **480** sits between the tallest iPhone in landscape (440 points) and the shortest iPad (744), with room for browser chrome. A phone on its side is vertically compact; an iPad never is.
+
+UIKit also looks at the device, so it calls most iPhones compact in landscape even when they're wider than 744 points. A web page only sees its own size: an iPhone in landscape here is usually regular in width and compact in height. Check `vertical` too when a layout shouldn't spread out on a phone on its side.
+
+## The hooks
+
+```tsx
+import { breakpoints, useSizeClass } from "macbetter/size-class"
+import { usePlatform } from "macbetter/platform"
+```
+
+### useSizeClass
+
+`useSizeClass()` returns `{ horizontal, vertical }`, each `"compact"` or `"regular"`. It reads the nearest size-class boundary, or the viewport when there's none, and updates when either changes.
+
+```tsx
+"use client"
+
+function Mailbox() {
+  const { horizontal } = useSizeClass()
+  return horizontal === "compact" ? <MessageList /> : <SplitMailbox />
+}
+```
+
+On the server, and while React hydrates the page, it returns `regular` in both directions, so the server's markup and the first client render always match. It updates straight after hydration. That means a phone briefly has the regular layout until JavaScript runs. When the first paint matters, branch with CSS instead (below), or render both and hide one with CSS.
+
+`useSizeClassState()` returns `{ sizeClass, resolved }`, where `resolved` is false until the size class has been measured. Use it for a default that should only apply once the real value is known, as `Disclosure` does.
+
+### Size-class boundaries
+
+A pane can be compact inside a wide window. `SizeClassBoundary` measures its own width with a `ResizeObserver` and gives that size class to everything inside it:
+
+```tsx
+import { SizeClassBoundary } from "macbetter/size-class-boundary"
+
+<SplitView>
+  <SplitViewPane>…</SplitViewPane>
+  <SplitViewPane>
+    <SizeClassBoundary>
+      <Inspector />
+    </SizeClassBoundary>
+  </SplitViewPane>
+</SplitView>
+```
+
+It renders a `div` (pass `render` for another element) and measures before it paints, so content mounted on the client never shows the wrong layout. By default it measures only its width and takes the vertical class from above. Pass `axis="both"` for a box with a fixed height, such as a device screen, to measure its height too.
+
+To make one of your own components a boundary without the extra `div`, use the hook on its element:
+
+```tsx
+"use client"
+
+import { SizeClassProvider, useSizeClassBoundary } from "macbetter/size-class"
+
+function Pane({ children }) {
+  const ref = useRef(null)
+  const sizeClass = useSizeClassBoundary(ref, { axis: "horizontal" })
+  return (
+    <section ref={ref} className="pane">
+      <SizeClassProvider value={sizeClass}>{children}</SizeClassProvider>
+    </section>
+  )
+}
+```
+
+### usePlatform
+
+`usePlatform()` returns `"macos"`, `"ipados"` or `"ios"` and updates when the attribute changes. Pass a ref to read the nearest `data-platform` above that element, so a component inside an iPhone preview on a Mac page gets `ios`:
+
+<Demo name="responsive/use-platform" />
+
+Without a ref it reads the nearest `PlatformProvider`, then `<html>`. On the server it's `macos`, or the provider's platform. Prefer CSS and the platform tokens for anything visual; reach for the hook when behavior differs, such as choosing a share sheet over a menu.
+
+## Branch in CSS
+
+CSS sees the size class before any JavaScript runs.
+
+### Media queries for the window
+
+Custom properties can't be used inside `@media` or `@container`, and CSS custom media (`@custom-media`) isn't in browsers yet, so write the numbers out and keep them in step with the tokens:
+
+```css
+/* Compact width: below --mb-breakpoint-regular. */
+@media (width < 744px) {
+  .mailbox { grid-template-columns: 1fr; }
+}
+
+/* Compact height: below --mb-breakpoint-regular-height. */
+@media (height < 480px) {
+  .player { flex-direction: row; }
+}
+```
+
+If you use PostCSS, `postcss-custom-media` lets you name them once:
+
+```css
+@custom-media --mb-compact (width < 744px);
+@custom-media --mb-compact-height (height < 480px);
+@custom-media --mb-wide (width >= 1080px);
+```
+
+### Container queries for a pane
+
+`SizeClassBoundary` is a CSS container named `mb-size-class`, so the same numbers work for a pane:
+
+```css
+@container mb-size-class (width < 744px) {
+  .inspector-grid { grid-template-columns: 1fr; }
+}
+```
+
+These work on the server-rendered page, before hydration. A container query looks for the nearest boundary; with none above, it doesn't match, so pair it with the media query when a component can be used both ways.
+
+Because a boundary uses inline-size containment, its width comes from its parent, never from its content. Give it a width (a block in normal flow, `flex: 1`, a grid track) rather than putting it somewhere that sizes to fit its content.
+
+### Data attributes
+
+Once measured, a boundary also carries `data-size-class` and `data-vertical-size-class`. Boundaries can nest, so scope rules with a lower boundary, as for `data-platform`:
+
+```css
+@scope ([data-size-class="compact"]) to (:scope [data-size-class]) {
+  .toolbar-label { display: none; }
+}
+```
+
+Prefer container queries for the first paint: the attributes appear only after JavaScript measures.
+
+## Safe areas
+
+On a phone, content has to stay clear of the Dynamic Island, the home indicator and the rounded corners. Set `viewport-fit=cover` so the page draws edge to edge and the browser reports the insets:
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+```
+
+In Next.js, export it from your root layout:
+
+```tsx
+export const viewport = { viewportFit: "cover" }
+```
+
+Then wrap edge-to-edge content in [SafeArea](/docs/components/safe-area), or use the `--mb-safe-top`, `--mb-safe-bottom`, `--mb-safe-left` and `--mb-safe-right` tokens in your own CSS. Inside a `DeviceFrame` the tokens hold the frame's insets, so the same code lays out correctly in a preview and on a phone.
+
+## Testing
+
+### Force a platform
+
+Set the attribute on `<html>` or any element to render that subtree as another platform. In the browser console:
+
+```js
+document.documentElement.dataset.platform = "ios"
+```
+
+Or pass it to the script for the whole app: `<MacbetterScript platform="ios" />`. A forced platform changes metrics only; the size class still follows the width.
+
+### Preview iOS metrics in a desktop browser
+
+Open your browser's device toolbar (Responsive Design Mode in Safari), pick an iPhone, and reload. Device emulation reports a coarse pointer and a phone-sized viewport, so `platform="auto"` picks `ios` and the size class is compact. Resizing the window alone keeps `macos`, because the pointer is still fine; that's how a narrow Mac window behaves, which is worth testing too.
+
+### Playwright
+
+Playwright's device descriptors set the viewport, touch and the pointer type together:
+
+```ts
+import { devices, expect, test } from "@playwright/test"
+
+test.use({ ...devices["iPhone 15"] })
+
+test("a phone gets iOS metrics and one column", async ({ page }) => {
+  await page.goto("/inbox")
+  await expect(page.locator("html")).toHaveAttribute("data-platform", "ios")
+  await expect(page.getByRole("list", { name: "Messages" })).toBeVisible()
+  await expect(page.getByRole("article")).toBeHidden()
+
+  // On its side: regular width, compact height.
+  await page.setViewportSize({ width: 852, height: 393 })
+})
+```
+
+To test a narrow Mac window instead, keep the desktop device and set a small viewport with `page.setViewportSize({ width: 600, height: 800 })`.
+
+### Screenshots of this site
+
+`scripts/shot.mjs` in the macbetter repository takes a screenshot of a docs page. `--mobile` uses a real phone viewport with touch, and clicking a preview's platform picker shows the iOS metrics:
+
+```bash
+node scripts/shot.mjs /docs/responsive /tmp/responsive.png --mobile
+node scripts/shot.mjs /docs/components/disclosure /tmp/ios.png --click '.docs-stage [role=radio]:has-text("iOS")'
+```
+
+## Components that adapt
+
+What each component does in compact width on its own, and what's left to your code. Each component's page has a "Compact width" section with the details.
+
+{/* Add one line per component as compact-width behavior lands. Keep the list alphabetical. */}
+
+- **Disclosure.** `defaultOpen="regular"` opens it in regular width and closes it in compact width, without a flash on first paint. [Disclosure](/docs/components/disclosure#compact-width)
+- **SafeArea.** Pads content clear of the notch and home indicator, inside a `DeviceFrame` or on a phone. [SafeArea](/docs/components/safe-area)
+- **SizeClassBoundary.** Gives a pane its own size class and a container to query. [Above](#size-class-boundaries)
+- **ViewThatFits.** Shows the first of its options that fits the width, such as labeled buttons that become icon buttons. [ViewThatFits](/docs/components/view-that-fits)

@@ -52,6 +52,51 @@
   box-shadow: inset var(--mb-hairline) 0 0 var(--mb-separator);
 }
 
+/*
+ * Collapsed: the column closes with the smooth spring and the content leaves with its leading edge.
+ * Only Show and Hide animate; a drag or a key moves the column at once.
+ */
+.mb-window > .mb-inspector[data-variant="edge"][data-collapsed] {
+  width: 0;
+  visibility: hidden;
+}
+
+.mb-window > .mb-inspector[data-variant="edge"][data-animating] {
+  transition:
+    width var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    visibility 0s;
+}
+
+.mb-window > .mb-inspector[data-variant="edge"][data-animating][data-collapsed] {
+  transition:
+    width var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    visibility 0s linear var(--mb-spring-smooth-duration);
+}
+
+.mb-window > .mb-inspector[data-variant="edge"]:is([data-collapsed], [data-animating]) > * {
+  flex: none;
+  align-self: flex-start;
+  width: var(--mb-inspector-width);
+}
+
+.mb-window > .mb-inspector[data-variant="edge"][data-collapsed] > * {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="full"])) .mb-window > .mb-inspector[data-variant="edge"][data-animating] {
+    transition:
+      width 0s,
+      visibility 0s;
+  }
+
+  :where(:root:not([data-motion="full"])) .mb-window > .mb-inspector[data-variant="edge"][data-animating][data-collapsed] {
+    transition:
+      width 0s linear 150ms,
+      visibility 0s linear 150ms;
+  }
+}
+
 :where([dir="rtl"]) .mb-window > .mb-inspector[data-variant="edge"] {
   box-shadow: inset calc(-1 * var(--mb-hairline)) 0 0 var(--mb-separator);
 }

@@ -23,6 +23,7 @@ writeFileSync(
     'export * from "./lib/cx"',
     'export * from "./lib/derive"',
     'export * from "./lib/platform"',
+    'export * from "./lib/size-class"',
     'export * from "./lib/theme"',
     "",
   ].join("\n")

@@ -1,0 +1,11 @@
+/* Size Class Boundary — a region with its own size class. Its width (and, with
+   data-axis="both", its height) is a container that CSS can query by name. */
+
+.mb-size-class-boundary {
+  container: mb-size-class / inline-size;
+  min-width: 0;
+}
+
+.mb-size-class-boundary[data-axis="both"] {
+  container-type: size;
+}

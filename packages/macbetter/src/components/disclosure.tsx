@@ -1,3 +1,5 @@
+"use client"
+
 import {
   Accordion,
   AccordionHeader,
@@ -6,8 +8,9 @@ import {
   AccordionTrigger,
 } from "@ui-sdk/react/accordion"
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
-import type * as React from "react"
+import * as React from "react"
 import { cx } from "../lib/cx"
+import { useSizeClassState } from "../lib/size-class-hooks"
 
 type DisclosureVariant = "grouped" | "plain"
 
@@ -55,13 +58,54 @@ function DisclosurePanel({ className, children, ...props }: Omit<React.Component
   )
 }
 
-type DisclosureProps = React.ComponentProps<typeof Collapsible> & {
+type DisclosureProps = Omit<React.ComponentProps<typeof Collapsible>, "defaultOpen"> & {
   variant?: DisclosureVariant
+  /**
+   * Whether it starts open. `"regular"` opens it in regular width and closes it in compact width,
+   * following the size class until someone opens or closes it.
+   */
+  defaultOpen?: boolean | "regular"
 }
 
 /** One disclosure on its own, like "Advanced" under a form. */
-function Disclosure({ variant = "plain", className, ...props }: DisclosureProps) {
-  return <Collapsible data-variant={variant} className={cx("mb-disclosure", className)} {...props} />
+function Disclosure({ variant = "plain", className, defaultOpen, ...props }: DisclosureProps) {
+  if (defaultOpen === "regular" && props.open === undefined) {
+    return <AdaptiveDisclosure variant={variant} className={className} {...props} />
+  }
+  return (
+    <Collapsible
+      data-variant={variant}
+      className={cx("mb-disclosure", className)}
+      defaultOpen={defaultOpen === "regular" ? undefined : defaultOpen}
+      {...props}
+    />
+  )
+}
+
+/**
+ * Open in regular width, closed in compact. The server renders it open so the content is in the
+ * page; CSS hides it in compact width until the size class is measured, and nothing animates
+ * while it follows the size class.
+ */
+function AdaptiveDisclosure({ variant, className, onOpenChange, ...props }: Omit<DisclosureProps, "defaultOpen">) {
+  const { sizeClass, resolved } = useSizeClassState()
+  const [chosen, setChosen] = React.useState<boolean | null>(null)
+  const open = chosen ?? (resolved ? sizeClass.horizontal === "regular" : true)
+  return (
+    <Collapsible
+      {...props}
+      data-variant={variant}
+      data-default-open="regular"
+      data-resolved={resolved ? "" : undefined}
+      data-following={chosen === null ? "" : undefined}
+      className={cx("mb-disclosure", className)}
+      open={open}
+      onOpenChange={(next, details) => {
+        onOpenChange?.(next, details)
+        if (!details.canceled) setChosen(next)
+      }}
+    />
+  )
 }
 
 function DisclosureButton({ className, children, ...props }: Omit<React.ComponentProps<typeof CollapsibleTrigger>, "children"> & { children?: React.ReactNode }) {

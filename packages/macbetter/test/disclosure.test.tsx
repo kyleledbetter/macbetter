@@ -71,3 +71,66 @@ test("a single disclosure opens with Space", async () => {
   expect(button.getAttribute("aria-expanded")).toBe("true")
   expect(screen.getByText("Use hardware acceleration").className).toBe("mb-disclosure-content")
 })
+
+test('defaultOpen="regular" opens in regular width, closes in compact, and then follows the user', async () => {
+  const { act } = await import("@testing-library/react")
+  const original = window.matchMedia
+  let wide = false
+  const listeners = new Set<() => void>()
+  window.matchMedia = ((query: string) => ({
+    get matches() {
+      return query.includes("min-width") ? wide : true
+    },
+    media: query,
+    addEventListener: (_: string, fn: () => void) => listeners.add(fn),
+    removeEventListener: (_: string, fn: () => void) => listeners.delete(fn),
+  })) as unknown as typeof window.matchMedia
+
+  try {
+    const user = userEvent.setup()
+    const { container } = render(
+      <Disclosure defaultOpen="regular">
+        <DisclosureButton>Legend</DisclosureButton>
+        <DisclosureContent>Solar, grid and battery.</DisclosureContent>
+      </Disclosure>
+    )
+    const root = container.firstElementChild as HTMLElement
+    const button = screen.getByRole("button", { name: "Legend" })
+    expect(root.dataset.defaultOpen).toBe("regular")
+    expect(root.hasAttribute("data-resolved")).toBe(true)
+    expect(root.hasAttribute("data-following")).toBe(true)
+    expect(button.getAttribute("aria-expanded")).toBe("false")
+
+    wide = true
+    act(() => {
+      for (const fn of listeners) fn()
+    })
+    expect(button.getAttribute("aria-expanded")).toBe("true")
+
+    button.focus()
+    await user.keyboard("{Enter}")
+    expect(button.getAttribute("aria-expanded")).toBe("false")
+    expect(root.hasAttribute("data-following")).toBe(false)
+
+    wide = false
+    act(() => {
+      for (const fn of listeners) fn()
+    })
+    expect(button.getAttribute("aria-expanded")).toBe("false")
+  } finally {
+    window.matchMedia = original
+  }
+})
+
+test('defaultOpen="regular" renders open on the server so the content is in the page', async () => {
+  const { renderToString } = await import("react-dom/server")
+  const html = renderToString(
+    <Disclosure defaultOpen="regular">
+      <DisclosureButton>Legend</DisclosureButton>
+      <DisclosureContent>Solar, grid and battery.</DisclosureContent>
+    </Disclosure>
+  )
+  expect(html).toContain('data-default-open="regular"')
+  expect(html).not.toContain("data-resolved")
+  expect(html).toContain("Solar, grid and battery.")
+})

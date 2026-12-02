@@ -100,14 +100,30 @@ Leave enough space between neighbouring controls that their hit areas don't over
 
 ## Safe areas
 
-macbetter doesn't add safe area padding for you. On devices with a notch, rounded corners or a home indicator, set `viewport-fit=cover` in the viewport meta tag and pad edge-to-edge bars with the browser's `env()` insets:
+On devices with a notch, rounded corners or a home indicator, set `viewport-fit=cover` in the viewport meta tag so the page draws edge to edge and the browser reports the insets:
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+```
+
+Without it the browser keeps the page inside the safe area, and the insets are zero.
+
+Wrap edge-to-edge content in [SafeArea](/docs/components/safe-area), which pads the sides you pick. For your own CSS, use the inset tokens rather than `env()` directly:
+
+| Token | Value |
+| --- | --- |
+| `--mb-safe-top`, `--mb-safe-bottom`, `--mb-safe-left`, `--mb-safe-right` | `env(safe-area-inset-*)`, or a `DeviceFrame`'s own insets inside one |
 
 ```css
 .bottom-bar {
-  padding-bottom: max(var(--mb-space-4), env(safe-area-inset-bottom));
-  padding-left: max(var(--mb-content-padding), env(safe-area-inset-left));
-  padding-right: max(var(--mb-content-padding), env(safe-area-inset-right));
+  padding-bottom: max(var(--mb-space-4), var(--mb-safe-bottom));
+  padding-left: max(var(--mb-content-padding), var(--mb-safe-left));
+  padding-right: max(var(--mb-content-padding), var(--mb-safe-right));
 }
 ```
 
-Without `viewport-fit=cover` the browser keeps the page inside the safe area, and the insets are zero.
+The tokens make the same CSS correct on a phone and inside a device preview. `NavigationBar` and `TabBar` already pad for them.
+
+## Breakpoints
+
+Layout changes with the size class, `compact` or `regular`, not with the platform. The lines are tokens: `--mb-breakpoint-regular` (744px), `--mb-breakpoint-wide` (1080px) and `--mb-breakpoint-regular-height` (480px). [Responsive layout](/docs/responsive) explains where they come from, the `useSizeClass()` hook, and the media and container queries that use the same numbers.

@@ -33,6 +33,12 @@ Put an icon in `MenuItemIcon` so screen readers and typeahead skip it. On the Ma
 
 <Demo name="menu/settings" wallpaper height={380} />
 
+### Icon-only triggers
+
+With `indicator={false}` and a single icon, the trigger is an icon button: square on the Mac, round on touch. Name it with `aria-label`. Or give the trigger an icon and a label and set `labelVisibility`: `never` hides the label, which still names the trigger and shows as a tooltip, and `auto` hides it only in compact width, as [Button](/docs/components/button) does. The chevron stays unless you turn it off.
+
+<Demo name="menu/icon-only" />
+
 ### Presentation
 
 Menus open as a popover on every platform, which is how pull-down menus look on iOS too. `presentation="sheet"` slides the menu up from the bottom of the screen instead, and `presentation="auto"` does that only on small touch screens. Reach for it when a menu is long; a short action list reads better as a popover next to its button. In a sheet, a submenu replaces the list, and Escape or a swipe down goes back.
@@ -46,6 +52,10 @@ Open this page on a phone to see the sheet; on a larger screen the same menu ope
 - **macOS**: 24-point rows in a translucent menu material with 5 points of padding. The material is denser than a popover's, so text stays legible over any window. The highlighted row is a solid accent fill with the on-accent color for its text, icon and shortcut. The menu fades and scales in slightly from the trigger; submenus appear in place.
 - **iOS and iPadOS**: the pull-down menu. Rows are 44 points tall with 17-point text, flush to the edges, with hairlines between rows and a thick band between groups. Icons trail the label, a pressed row turns gray instead of accent, and the menu grows out of its button without bouncing. iOS hides shortcuts; iPadOS keeps them for hardware keyboards.
 - **As a sheet**: the menu rises from the bottom edge with a grabber and dims the page. A submenu expands in place under its row, and its chevron turns to point down.
+
+## Compact width
+
+On iPhone the menu is the touch pull-down menu: 44 point rows, trailing icons, no shortcuts. Set `presentation="auto"` on `Menu` to show it as a bottom sheet on small touch screens. For the trigger, `labelVisibility="auto"` drops its label to its icon in compact width; `indicator={false}` drops the chevron. Known gap: a menu taller than the screen scrolls inside its popover rather than becoming a sheet unless you set `presentation`.
 
 ## Accessibility
 
@@ -64,6 +74,7 @@ Every part takes the props of its ui-sdk part. macbetter adds the following.
     { name: "size", type: '"sm" | "md" | "lg"', default: '"md"', description: "The button's size." },
     { name: "shape", type: '"auto" | "capsule" | "circle"', default: '"auto"', description: "Rounded rectangle on the Mac, capsule on touch." },
     { name: "indicator", type: "boolean", default: "true", description: "Shows the pull-down chevron after the label." },
+    { name: "labelVisibility", type: '"always" | "auto" | "never"', description: "Whether a trigger with an icon shows its text label. auto hides it in compact width. A hidden label still names it and shows as a tooltip." },
   ]}
 />
 
@@ -89,6 +100,8 @@ Every part takes the props of its ui-sdk part. macbetter adds the following.
     { name: "data-destructive", type: "item", description: "Set by `destructive`." },
     { name: "data-has-icons", type: "content", description: "Some item has an icon; the rest line up with it." },
     { name: "data-presentation", type: "content", description: "`popover` or `sheet`: how the menu is showing this time." },
+    { name: "data-icon-only", type: "trigger", description: "A single icon and no chevron: the trigger is as wide as it is tall." },
+    { name: "data-label-visibility", type: "trigger", description: "`auto` or `never`, on a trigger with an icon and a label." },
     { name: "--mb-menu-row-padding", type: "length", default: "9px · 16px", description: "Row inset on the Mac · on touch." },
     { name: "--mb-menu-gutter", type: "length", default: "13px · 24px", description: "Width of the check column." },
     { name: "--mb-menu-highlight", type: "color", default: "accent · gray", description: "The highlighted row's fill." },

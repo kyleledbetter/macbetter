@@ -195,3 +195,31 @@
     border-radius: calc(var(--mb-disclosure-radius) * var(--mb-corner-factor));
   }
 }
+
+/* defaultOpen="regular": nothing animates while the size class decides open or closed. */
+.mb-disclosure[data-following] .mb-disclosure-panel,
+.mb-disclosure[data-following] .mb-disclosure-chevron {
+  transition: none;
+}
+
+/* The server renders it open. In compact width, hide the panel until the size class is measured,
+   by the viewport or by the nearest SizeClassBoundary. 744px is --mb-breakpoint-regular. */
+@media (width < 744px) {
+  .mb-disclosure[data-default-open="regular"]:not([data-resolved]) .mb-disclosure-panel {
+    display: none;
+  }
+
+  .mb-disclosure[data-default-open="regular"]:not([data-resolved]) .mb-disclosure-chevron {
+    rotate: 0deg;
+  }
+}
+
+@container mb-size-class (width < 744px) {
+  .mb-disclosure[data-default-open="regular"]:not([data-resolved]) .mb-disclosure-panel {
+    display: none;
+  }
+
+  .mb-disclosure[data-default-open="regular"]:not([data-resolved]) .mb-disclosure-chevron {
+    rotate: 0deg;
+  }
+}

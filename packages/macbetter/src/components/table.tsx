@@ -8,8 +8,9 @@ import {
   definePrimitive,
 } from "@ui-sdk/core"
 import { createParts, type PartProps } from "@ui-sdk/react/primitive"
-import type * as React from "react"
+import * as React from "react"
 import { cx, join } from "../lib/cx"
+import { Menu, MenuContent, MenuRadioGroup, MenuRadioItem, MenuSeparator, MenuTrigger } from "./menu"
 
 type TableSelectionMode = "none" | "single" | "multiple"
 type TableSortDirection = "ascending" | "descending"
@@ -176,27 +177,174 @@ const parts = createParts(table, {
   sort: "button",
 })
 
+type TableCompact = "auto" | "stack" | "scroll"
+type TableColumnPriority = "primary" | "secondary" | "detail" | "hidden"
+
 // Written out, not inferred from the primitive: its inferred type uses ui-sdk types that have no public name,
 // so it can't appear in a declaration file.
 type TableProps = PartProps<"table"> & TableOptions & {
   /** Shades every other row, like Finder's list view. */
   alternating?: boolean
+  /**
+   * What the table does in a narrow container. `auto` stacks each row into a block below
+   * 560 points of container width, `stack` always does, and `scroll` keeps the columns.
+   */
+  compact?: TableCompact
+  /** The label of the sort menu that replaces the headers while rows are stacked. */
+  sortLabel?: string
+  /** The direction names in that menu, in your language. */
+  sortDirectionLabels?: { ascending: string; descending: string }
 }
 
-function Table({ alternating, className, ...props }: TableProps) {
+type ColumnInfo = { value?: string; label: string; priority: TableColumnPriority }
+type TableContextValue = { columns: ColumnInfo[]; grid: boolean }
+const TableContext = React.createContext<TableContextValue>({ columns: [], grid: false })
+const CellIndex = React.createContext(-1)
+
+function textOf(node: React.ReactNode): string {
+  if (typeof node === "string" || typeof node === "number") return String(node)
+  if (Array.isArray(node)) return node.map(textOf).join("")
+  if (React.isValidElement<{ children?: React.ReactNode }>(node)) return textOf(node.props.children)
+  return ""
+}
+
+function elementsOf(children: React.ReactNode): React.ReactElement[] {
+  const out: React.ReactElement[] = []
+  React.Children.forEach(children, (child) => {
+    if (!React.isValidElement<{ children?: React.ReactNode }>(child)) return
+    if (child.type === React.Fragment) out.push(...elementsOf(child.props.children))
+    else out.push(child)
+  })
+  return out
+}
+
+/** Reads the header's columns, so each cell can carry its column's name and priority. */
+function columnsOf(children: React.ReactNode): ColumnInfo[] {
+  const header = elementsOf(children).find((child) => child.type === TableHeader) as
+    | React.ReactElement<{ children?: React.ReactNode }>
+    | undefined
+  if (!header) return []
+  return elementsOf(header.props.children).map((column, index) => {
+    const props = column.props as TableColumnProps
+    return {
+      value: props.value,
+      label: props.label ?? textOf(props.children),
+      priority: props.priority ?? (index === 0 ? "primary" : "detail"),
+    }
+  })
+}
+
+/**
+ * The macOS table view. In a narrow container (an iPhone, or a slim pane) it
+ * stacks each row into a block: the primary column as its title, the others
+ * as label and value lines, with a Sort menu standing in for the headers.
+ */
+function Table({
+  alternating,
+  compact = "auto",
+  sortLabel = "Sort by",
+  sortDirectionLabels = { ascending: "Ascending", descending: "Descending" },
+  sort,
+  defaultSort,
+  onSortChange,
+  selectionMode,
+  className,
+  children,
+  role,
+  ...props
+}: TableProps) {
+  const columns = columnsOf(children as React.ReactNode)
+  const grid = selectionMode !== undefined && selectionMode !== "none"
+  const context = React.useMemo(() => ({ columns, grid }), [JSON.stringify(columns), grid])
+  const ref = React.useRef<HTMLTableElement>(null)
+  // The sort menu needs the current sort, so the wrapper follows it even when it's uncontrolled.
+  const [ownSort, setOwnSort] = React.useState<TableSort | null>(defaultSort ?? null)
+  const current = sort !== undefined ? sort : ownSort
+  const sortable = columns.filter((column) => column.value)
+
+  const table = (
+    <TableContext.Provider value={context}>
+      <parts.Root
+        ref={ref}
+        role={role ?? (grid ? undefined : "table")}
+        selectionMode={selectionMode}
+        sort={current}
+        onSortChange={(next, details) => {
+          onSortChange?.(next, details)
+          if (sort === undefined) setOwnSort(next)
+        }}
+        data-alternating={alternating ? "" : undefined}
+        data-compact={compact}
+        className={cx("mb-table", className)}
+        {...props}
+      >
+        {children}
+      </parts.Root>
+    </TableContext.Provider>
+  )
+  if (compact === "scroll") return table
+
+  // Choosing in the menu presses the hidden header's sort button, so the change goes through the table's own sort.
+  const press = (column: string) =>
+    [...(ref.current?.querySelectorAll<HTMLButtonElement>(".mb-table-sort") ?? [])]
+      .find((button) => button.dataset.column === column)
+      ?.click()
+
   return (
-    <parts.Root
-      data-alternating={alternating ? "" : undefined}
-      className={cx("mb-table", className)}
-      {...props}
-    />
+    <div className="mb-table-container" data-compact={compact}>
+      {sortable.length > 0 ? (
+        <div className="mb-table-compact-bar">
+          <Menu>
+            <MenuTrigger variant="plain" size="sm" className="mb-table-sort-menu">
+              {current ? `${sortLabel} ${columns.find((column) => column.value === current.column)?.label ?? ""}` : sortLabel}
+            </MenuTrigger>
+            <MenuContent align="end">
+              <MenuRadioGroup
+                aria-label={sortLabel}
+                value={current?.column ?? ""}
+                onValueChange={(column) => {
+                  if (column !== current?.column) press(column)
+                }}
+              >
+                {sortable.map((column) => (
+                  <MenuRadioItem key={column.value} value={column.value!} closeOnSelect>
+                    {column.label}
+                  </MenuRadioItem>
+                ))}
+              </MenuRadioGroup>
+              {current ? (
+                <>
+                  <MenuSeparator />
+                  <MenuRadioGroup
+                    value={current.direction}
+                    onValueChange={(direction) => {
+                      if (direction !== current.direction) press(current.column)
+                    }}
+                  >
+                    <MenuRadioItem value="ascending" closeOnSelect>
+                      {sortDirectionLabels.ascending}
+                    </MenuRadioItem>
+                    <MenuRadioItem value="descending" closeOnSelect>
+                      {sortDirectionLabels.descending}
+                    </MenuRadioItem>
+                  </MenuRadioGroup>
+                </>
+              ) : null}
+            </MenuContent>
+          </Menu>
+        </div>
+      ) : null}
+      {table}
+    </div>
   )
 }
 
 function TableHeader({ className, children, ...props }: React.ComponentProps<"thead">) {
   return (
-    <thead className={join("mb-table-header", className)} {...props}>
-      <tr className="mb-table-header-row">{children}</tr>
+    <thead role="rowgroup" className={join("mb-table-header", className)} {...props}>
+      <tr role="row" className="mb-table-header-row">
+        {children}
+      </tr>
     </thead>
   )
 }
@@ -206,21 +354,29 @@ type TableColumnProps = Omit<PartProps<"th">, "align" | "children"> & {
   /** Identifies the column in the table's `sort`. Set it to make the column sortable. */
   value?: string
   align?: "start" | "center" | "end"
+  /**
+   * How the column shows when rows stack in compact width: `primary` is the row's title (the first
+   * column by default), `secondary` a line under it, `detail` a label and value line, and `hidden` is left out.
+   */
+  priority?: TableColumnPriority
+  /** The name each cell shows beside its value when rows stack. Defaults to the header's text. */
+  label?: string
 }
 
-function TableColumn({ value, align = "start", className, children, ...props }: TableColumnProps) {
+function TableColumn({ value, align = "start", priority: _priority, label: _label, className, children, ...props }: TableColumnProps) {
   const sortable = value !== undefined
   return (
     <parts.Column
       value={value ?? ""}
       sortable={sortable}
       scope="col"
+      role="columnheader"
       data-align={align}
       className={cx("mb-table-column", className)}
       {...props}
     >
       {sortable ? (
-        <parts.Sort value={value} className="mb-table-sort">
+        <parts.Sort value={value} data-column={value} className="mb-table-sort">
           <span className="mb-table-sort-label">{children}</span>
           <svg className="mb-table-sort-indicator" viewBox="0 0 10 6" aria-hidden="true">
             <path d="M1 1.25 5 4.75l4-3.5" />
@@ -234,7 +390,7 @@ function TableColumn({ value, align = "start", className, children, ...props }: 
 }
 
 function TableBody({ className, ...props }: React.ComponentProps<"tbody">) {
-  return <tbody className={join("mb-table-body", className)} {...props} />
+  return <tbody role="rowgroup" className={join("mb-table-body", className)} {...props} />
 }
 
 type TableRowProps = PartProps<"tr", { selected: boolean }> & {
@@ -242,8 +398,21 @@ type TableRowProps = PartProps<"tr", { selected: boolean }> & {
   value: string
 }
 
-function TableRow({ className, ...props }: TableRowProps) {
-  return <parts.Row className={cx("mb-table-row", className)} {...props} />
+/** Tells each cell its column, so it can carry the column's name and priority. */
+function indexCells(children: React.ReactNode) {
+  let index = 0
+  return React.Children.map(children, (child) =>
+    React.isValidElement(child) ? <CellIndex.Provider value={index++}>{child}</CellIndex.Provider> : child
+  )
+}
+
+function TableRow({ className, children, ...props }: TableRowProps) {
+  // Explicit roles keep the table a table to assistive technology once stacked rows change its display.
+  return (
+    <parts.Row role="row" className={cx("mb-table-row", className)} {...props}>
+      {typeof children === "function" ? (state: { selected: boolean }) => indexCells(children(state)) : indexCells(children)}
+    </parts.Row>
+  )
 }
 
 type TableCellProps = Omit<React.ComponentProps<"td">, "align"> & {
@@ -253,10 +422,16 @@ type TableCellProps = Omit<React.ComponentProps<"td">, "align"> & {
 }
 
 function TableCell({ align = "start", secondary, className, ...props }: TableCellProps) {
+  const { columns, grid } = React.useContext(TableContext)
+  const index = React.useContext(CellIndex)
+  const column = columns[index]
   return (
     <td
+      role={grid ? "gridcell" : "cell"}
       data-align={align}
       data-secondary={secondary ? "" : undefined}
+      data-label={column?.label || undefined}
+      data-priority={column?.priority ?? (index === 0 ? "primary" : "detail")}
       className={join("mb-table-cell", className)}
       {...props}
     />
@@ -266,7 +441,9 @@ function TableCell({ align = "start", secondary, className, ...props }: TableCel
 export { Table, TableBody, TableCell, TableColumn, TableHeader, TableRow }
 export type {
   TableCellProps,
+  TableColumnPriority,
   TableColumnProps,
+  TableCompact,
   TableOptions,
   TableProps,
   TableRowProps,

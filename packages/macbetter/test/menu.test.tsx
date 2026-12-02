@@ -122,6 +122,48 @@ test("a trigger can drop the chevron and keep a caller's class", () => {
   const trigger = screen.getByRole("button", { name: "More" })
   expect(trigger.className).toBe("mb-button mb-menu-trigger mine")
   expect(trigger.querySelector(".mb-menu-trigger-indicator")).toBeNull()
+  // A lone icon and no chevron: an icon button, square on the Mac and round on touch.
+  expect(trigger.hasAttribute("data-icon-only")).toBe(true)
+})
+
+test("an icon trigger can hide its label, which still names it, and keep or drop its chevron", async () => {
+  const user = userEvent.setup()
+  render(
+    <>
+      <Menu>
+        <MenuTrigger labelVisibility="never">
+          <svg aria-hidden="true" />
+          Share
+        </MenuTrigger>
+        <MenuContent>
+          <MenuItem value="copy">Copy Link</MenuItem>
+        </MenuContent>
+      </Menu>
+      <Menu>
+        <MenuTrigger labelVisibility="never" indicator={false}>
+          <svg aria-hidden="true" />
+          Sort By
+        </MenuTrigger>
+        <MenuContent />
+      </Menu>
+      <Menu>
+        <MenuTrigger>Note</MenuTrigger>
+        <MenuContent />
+      </Menu>
+    </>
+  )
+  const share = screen.getByRole("button", { name: "Share" })
+  expect(share.dataset.labelVisibility).toBe("never")
+  expect(share.querySelector(".mb-menu-trigger-indicator")).not.toBeNull()
+  const sort = screen.getByRole("button", { name: "Sort By" })
+  expect(sort.dataset.indicator).toBe("none")
+  expect(screen.getByRole("button", { name: "Note" }).hasAttribute("data-icon-only")).toBe(false)
+
+  share.focus()
+  await user.keyboard("{Enter}")
+  expect(screen.getByRole("menuitem", { name: "Copy Link" })).toBeTruthy()
+  await user.keyboard("{Escape}")
+  expect(screen.queryByRole("menu")).toBeNull()
 })
 
 // jsdom has no Web Animations; the sheet dims the page with one.

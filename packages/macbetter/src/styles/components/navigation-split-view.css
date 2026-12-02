@@ -1,0 +1,614 @@
+/* Navigation Split View — sidebar, content and detail columns side by side, collapsing into a push
+   stack in compact width, like SwiftUI's NavigationSplitView. */
+
+:where(:root, [data-platform="macos"]) {
+  --mb-navigation-split-view-sidebar-width: 220px;
+  --mb-navigation-split-view-content-width: 300px;
+  --mb-navigation-split-view-bar-padding: var(--mb-space-4);
+  --mb-navigation-split-view-title-font: 700 15px/18px var(--mb-font);
+}
+
+/* UISplitViewController's default column widths. */
+:where([data-platform="ios"], [data-platform="ipados"]) {
+  --mb-navigation-split-view-sidebar-width: 320px;
+  --mb-navigation-split-view-content-width: 320px;
+  --mb-navigation-split-view-bar-padding: var(--mb-space-5);
+  --mb-navigation-split-view-title-font: 600 17px/22px var(--mb-font);
+}
+
+.mb-navigation-split-view {
+  /* A size-class boundary: content inside follows this view's width, not the window's. */
+  container: mb-size-class / inline-size;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--mb-bg);
+  color: var(--mb-label);
+  font: var(--mb-text-body);
+  letter-spacing: var(--mb-tracking-body);
+}
+
+/* In a Window it takes the whole window: the sidebar runs full height and each column's bar is the toolbar. */
+:where(.mb-window) > .mb-navigation-split-view {
+  grid-row: 1 / -1;
+  grid-column: 1 / -1;
+  border-radius: inherit;
+}
+
+.mb-navigation-split-view-columns {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.mb-navigation-split-view-stack {
+  flex: 1 1 auto;
+}
+
+/* Columns */
+.mb-navigation-split-view-column {
+  --mb-navigation-split-view-column-width: 100%;
+
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  flex: none;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--mb-bg);
+  outline: none;
+}
+
+/* The hairline on a column's trailing edge, above whatever the column's content paints. */
+.mb-navigation-split-view-column::after {
+  content: "";
+  position: absolute;
+  z-index: 2;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: var(--mb-hairline);
+  background: var(--mb-separator);
+  pointer-events: none;
+}
+
+.mb-navigation-split-view-column[data-column="sidebar"] {
+  --mb-navigation-split-view-column-width: var(
+    --mb-navigation-split-view-sidebar-live,
+    var(--mb-navigation-split-view-sidebar-width)
+  );
+  /* The column draws the material, so a Sidebar inside never puts glass on glass. */
+  --mb-sidebar-bg: transparent;
+  --mb-sidebar-filter: none;
+  z-index: 2;
+  width: var(--mb-navigation-split-view-column-width);
+  background: var(--mb-material-sidebar);
+  -webkit-backdrop-filter: var(--mb-material-filter);
+  backdrop-filter: var(--mb-material-filter);
+}
+
+.mb-navigation-split-view-column[data-column="content"] {
+  --mb-navigation-split-view-column-width: var(
+    --mb-navigation-split-view-content-live,
+    var(--mb-navigation-split-view-content-width)
+  );
+  z-index: 1;
+  width: var(--mb-navigation-split-view-column-width);
+}
+
+.mb-navigation-split-view-column[data-column="detail"] {
+  flex: 1 1 0;
+}
+
+.mb-navigation-split-view-column[data-column="detail"]::after,
+.mb-navigation-split-view-column[data-placement="inline"][data-hidden]::after {
+  content: none;
+}
+
+/* The inside keeps its open width, so a column that closes slides out under its trailing edge. */
+.mb-navigation-split-view-column-inner {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: var(--mb-navigation-split-view-column-width);
+  min-width: 0;
+  min-height: 0;
+}
+
+.mb-navigation-split-view-column[data-column="detail"] > .mb-navigation-split-view-column-inner {
+  flex: 1 1 auto;
+}
+
+.mb-navigation-split-view-column-body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.mb-navigation-split-view-column-body > * {
+  flex: none;
+}
+
+/* A Sidebar fills its column and leaves the scrolling to it. */
+.mb-navigation-split-view-column-body > .mb-sidebar {
+  --mb-sidebar-padding-top: 0px;
+  flex: 1 0 auto;
+  overflow: visible;
+}
+
+/* A List in the sidebar sits on the sidebar's material rather than painting over it. */
+.mb-navigation-split-view-column[data-column="sidebar"] .mb-list {
+  --mb-list-bg: transparent;
+  flex: 1 0 auto;
+}
+
+/* A column hidden by its visibility closes to nothing. */
+.mb-navigation-split-view-column[data-placement="inline"][data-hidden] {
+  width: 0;
+  visibility: hidden;
+}
+
+/* Only a column that shows or hides animates; a window that's resized moves its columns at once. */
+.mb-navigation-split-view[data-animating] .mb-navigation-split-view-column[data-placement="inline"] {
+  transition:
+    width var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    visibility 0s;
+}
+
+.mb-navigation-split-view[data-animating] .mb-navigation-split-view-column[data-placement="inline"][data-hidden] {
+  transition:
+    width var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    visibility 0s linear var(--mb-spring-smooth-duration);
+}
+
+/* Between regular and wide, a three-column view's sidebar opens over the content, as on an iPad in portrait. */
+.mb-navigation-split-view-column[data-column="sidebar"][data-placement="overlay"] {
+  position: absolute;
+  z-index: 3;
+  inset-block: 0;
+  inset-inline-start: 0;
+  width: min(var(--mb-navigation-split-view-column-width), calc(100% - 64px));
+  /* Over busy content the sidebar needs more body than it has against the desktop. */
+  background: color-mix(in oklch, var(--mb-bg-sidebar) 94%, transparent);
+  box-shadow: var(--mb-shadow-3);
+  translate: 0 0;
+  transition:
+    translate var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    visibility 0s;
+}
+
+.mb-navigation-split-view-column[data-column="sidebar"][data-placement="overlay"] > .mb-navigation-split-view-column-inner {
+  width: 100%;
+}
+
+.mb-navigation-split-view-column[data-column="sidebar"][data-placement="overlay"][data-hidden] {
+  visibility: hidden;
+  translate: -100% 0;
+  box-shadow: none;
+  transition:
+    translate var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    box-shadow 0s linear var(--mb-spring-smooth-duration),
+    visibility 0s linear var(--mb-spring-smooth-duration);
+}
+
+:where([dir="rtl"]) .mb-navigation-split-view-column[data-column="sidebar"][data-placement="overlay"][data-hidden] {
+  translate: 100% 0;
+}
+
+/* Under Reduce Motion the overlay fades instead of sliding. */
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="full"])) .mb-navigation-split-view-column[data-column="sidebar"][data-placement="overlay"] {
+    transition:
+      opacity 150ms var(--mb-ease-out),
+      visibility 0s;
+  }
+
+  :where(:root:not([data-motion="full"])) .mb-navigation-split-view-column[data-column="sidebar"][data-placement="overlay"][data-hidden] {
+    opacity: 0;
+    translate: 0 0;
+    transition:
+      opacity 150ms var(--mb-ease-out),
+      visibility 0s linear 150ms;
+  }
+}
+
+/* Inside a Window the sidebar's leading corners follow the window's, since blur escapes a parent's clip. */
+:where(.mb-window) > .mb-navigation-split-view .mb-navigation-split-view-column[data-column="sidebar"] {
+  border-start-start-radius: var(--mb-window-radius);
+  border-end-start-radius: var(--mb-window-radius);
+}
+
+/* Bars: on the Mac each column's bar is its part of the window's unified toolbar; on iPad it's a navigation bar. */
+.mb-navigation-split-view-bar {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--mb-space-3);
+  min-width: 0;
+  /* On a device the bars sit below the status bar; a window has no safe area. */
+  height: calc(var(--mb-safe-top, 0px) + var(--mb-window-titlebar-height, var(--mb-bar-height)));
+  padding-top: var(--mb-safe-top, 0px);
+  padding-inline: var(--mb-navigation-split-view-bar-padding);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mb-navigation-split-view-column:is([data-column="content"], [data-column="detail"]) .mb-navigation-split-view-bar {
+  box-shadow: inset 0 calc(-1 * var(--mb-hairline)) 0 var(--mb-separator);
+}
+
+.mb-navigation-split-view-bar-leading,
+.mb-navigation-split-view-bar-trailing {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--mb-toolbar-gap, var(--mb-space-2));
+}
+
+.mb-navigation-split-view-bar-trailing {
+  margin-inline-start: auto;
+}
+
+.mb-navigation-split-view-bar-leading > .mb-window-traffic-lights {
+  margin-inline: calc(var(--mb-space-6) - var(--mb-navigation-split-view-bar-padding)) var(--mb-space-3);
+}
+
+.mb-navigation-split-view-bar-title {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding-inline: var(--mb-space-2);
+}
+
+.mb-navigation-split-view-bar-title-text {
+  margin: 0;
+  overflow: hidden;
+  color: var(--mb-label);
+  font: var(--mb-navigation-split-view-title-font);
+  letter-spacing: var(--mb-tracking-title);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mb-navigation-split-view-bar-subtitle {
+  margin: 0;
+  overflow: hidden;
+  color: var(--mb-label-secondary);
+  font: var(--mb-text-subheadline);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+:where(.mb-window[data-inactive]) :is(.mb-navigation-split-view-bar-title-text, .mb-navigation-split-view-bar-subtitle) {
+  color: var(--mb-label-tertiary);
+}
+
+/* A Mac sidebar has no title in its toolbar; the title still names the column. */
+.mb-navigation-split-view-column[data-column="sidebar"] .mb-navigation-split-view-bar-title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The Show and Hide Sidebar button, sized like a toolbar button. */
+.mb-navigation-split-view-toggle {
+  --mb-button-height: var(--mb-toolbar-item-height, 28px);
+  --mb-button-padding: 0px;
+  --mb-button-radius: var(--mb-toolbar-item-radius, var(--mb-radius-md));
+  min-width: var(--mb-toolbar-item-min-width, 32px);
+  color: var(--mb-label-secondary);
+}
+
+.mb-navigation-split-view-toggle-glyph {
+  width: calc(var(--mb-toolbar-icon-size, 16px) * 1.25);
+  height: var(--mb-toolbar-icon-size, 16px);
+}
+
+:where([dir="rtl"]) .mb-navigation-split-view-toggle-glyph {
+  scale: -1 1;
+}
+
+@scope ([data-platform="ios"], [data-platform="ipados"]) to (:scope [data-platform]) {
+  /* iPadOS centers each column's title between its buttons, as UINavigationBar does. */
+  .mb-navigation-split-view-bar {
+    display: grid;
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr);
+    padding-inline: var(--mb-space-4);
+  }
+
+  .mb-navigation-split-view-bar-leading {
+    grid-column: 1;
+    justify-self: start;
+  }
+
+  .mb-navigation-split-view-bar-title {
+    grid-column: 2;
+    align-items: center;
+    text-align: center;
+  }
+
+  .mb-navigation-split-view-bar-trailing {
+    grid-column: 3;
+    justify-self: end;
+  }
+
+  .mb-navigation-split-view-column:is([data-column="content"], [data-column="detail"]) .mb-navigation-split-view-bar {
+    box-shadow: none;
+  }
+
+  .mb-navigation-split-view-bar-subtitle {
+    font: var(--mb-text-caption);
+  }
+
+  /* An iPad sidebar shows its title, large, the way the Mail and Files sidebars do. */
+  .mb-navigation-split-view-column[data-column="sidebar"] .mb-navigation-split-view-bar-title {
+    position: static;
+    grid-column: 1 / 3;
+    grid-row: 1;
+    align-items: flex-start;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+
+  .mb-navigation-split-view-column[data-column="sidebar"] .mb-navigation-split-view-bar-title-text {
+    font: var(--mb-text-title-2);
+    font-weight: 700;
+  }
+
+  .mb-navigation-split-view-toggle {
+    color: var(--mb-accent-text);
+  }
+
+  .mb-navigation-split-view-toggle-glyph {
+    width: 25px;
+    height: 20px;
+  }
+
+  /* No dividers to drag on iPad; columns keep their widths. */
+  .mb-navigation-split-view-resizer {
+    display: none;
+  }
+}
+
+/* Selection: the chosen row stays filled in regular width, as a Mac source list and message list do. */
+/* Secondary text inside it, from the List parts or the label classes, turns to the fill's own color. */
+.mb-navigation-split-view-column .mb-list-row:is([aria-current="true"], [aria-current="page"], [aria-current="location"]) {
+  --mb-label: var(--mb-on-accent);
+  --mb-label-secondary: color-mix(in oklch, var(--mb-on-accent) 90%, transparent);
+  --mb-label-tertiary: color-mix(in oklch, var(--mb-on-accent) 80%, transparent);
+  background: var(--mb-accent);
+  color: var(--mb-on-accent);
+}
+
+/* The hairlines on either side of a filled row step aside. */
+.mb-navigation-split-view-column .mb-list-item > .mb-list-row[aria-current]:not([aria-current="false"])::before,
+.mb-navigation-split-view-column .mb-list-item > .mb-list-row[aria-current]:not([aria-current="false"]) > .mb-list-row-title::before,
+.mb-navigation-split-view-column .mb-list-item:has(> .mb-list-row[aria-current]:not([aria-current="false"])) + .mb-list-item > .mb-list-row::before,
+.mb-navigation-split-view-column
+  .mb-list-item:has(> .mb-list-row[aria-current]:not([aria-current="false"]))
+  + .mb-list-item
+  > .mb-list-row
+  > .mb-list-row-title::before {
+  opacity: 0;
+}
+
+/* A plain list in a column insets its rows so the selection is a rounded fill, as in Mail. */
+.mb-navigation-split-view-column .mb-list[data-variant="plain"] > .mb-list-section > .mb-list-group {
+  padding: var(--mb-space-2) var(--mb-space-3);
+}
+
+.mb-navigation-split-view-column .mb-list[data-variant="plain"] .mb-list-row {
+  border-radius: var(--mb-row-radius);
+}
+
+/*
+ * Resizing. ui-sdk's Resizable group lies over the columns with an empty panel as wide as each
+ * resizable column; only its handles, straddling the hairlines, catch the pointer.
+ */
+.mb-navigation-split-view-resizer {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  pointer-events: none;
+}
+
+.mb-navigation-split-view-resizer[data-offset="sidebar"] {
+  inset-inline-start: var(--mb-navigation-split-view-sidebar-live, var(--mb-navigation-split-view-sidebar-width));
+}
+
+.mb-navigation-split-view-divider {
+  position: relative;
+  width: 8px;
+  margin-inline: -4px;
+  outline: none;
+  pointer-events: auto;
+}
+
+/* Nothing shows at rest or while dragging, as on macOS; keyboard focus shows where the divider is. */
+.mb-navigation-split-view-divider:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  width: 2px;
+  translate: -50% 0;
+  background: var(--mb-focus-ring);
+}
+
+/* A divider that's dragged moves its columns with the pointer, with no spring behind them. */
+.mb-navigation-split-view:has(.mb-navigation-split-view-resizer[data-dragging]) .mb-navigation-split-view-column {
+  transition: none;
+}
+
+/*
+ * Compact width: a push stack. Rows are plain navigation rows with a disclosure chevron and no
+ * lasting highlight, since going back always clears the selection.
+ */
+.mb-navigation-split-view-screen:is([data-column="sidebar"], [data-column="content"]) {
+  --mb-navigation-split-view-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 14'%3E%3Cpath d='M1.5 1.5 6.5 7l-5 5.5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+.mb-navigation-split-view-screen:is([data-column="sidebar"], [data-column="content"])
+  .mb-list-row[data-interactive]:not(:has(> .mb-list-row-accessory)),
+.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar-item {
+  padding-inline-end: calc(var(--mb-list-row-padding-inline, 16px) + var(--mb-list-chevron-width, 7px) + var(--mb-space-3));
+}
+
+.mb-navigation-split-view-screen:is([data-column="sidebar"], [data-column="content"])
+  .mb-list-row[data-interactive]:not(:has(> .mb-list-row-accessory))::after,
+.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar-item::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: var(--mb-list-row-padding-inline, 16px);
+  width: var(--mb-list-chevron-width, 7px);
+  height: var(--mb-list-chevron-height, 12.5px);
+  translate: 0 -50%;
+  background: var(--mb-label-tertiary);
+  -webkit-mask: var(--mb-navigation-split-view-chevron) center / contain no-repeat;
+  mask: var(--mb-navigation-split-view-chevron) center / contain no-repeat;
+}
+
+:where([dir="rtl"]) .mb-navigation-split-view-screen .mb-list-row::after,
+:where([dir="rtl"]) .mb-navigation-split-view-screen .mb-sidebar-item::after {
+  scale: -1 1;
+}
+
+/* No lasting highlight in a stack. */
+.mb-navigation-split-view-screen .mb-list-row[aria-current]:not([aria-current="false"]) {
+  background: transparent;
+  color: inherit;
+}
+
+.mb-navigation-split-view-screen .mb-list-row[aria-current]:not([aria-current="false"]) :is(.mb-list-row-subtitle, .mb-list-row-value) {
+  color: var(--mb-label-secondary);
+}
+
+.mb-navigation-split-view-screen .mb-list-row[aria-current]:not([aria-current="false"]):active {
+  background: var(--mb-list-pressed);
+}
+
+.mb-navigation-split-view-screen .mb-list[data-variant="plain"] > .mb-list-section > .mb-list-group {
+  padding-inline: 0;
+}
+
+.mb-navigation-split-view-screen .mb-list[data-variant="plain"] .mb-list-row {
+  border-radius: 0;
+}
+
+/* The sidebar becomes the root list of the stack: an inset grouped list, as on iPhone. */
+.mb-navigation-split-view-screen[data-column="sidebar"] {
+  background: var(--mb-bg-grouped);
+}
+
+.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar {
+  --mb-sidebar-bg: transparent;
+  --mb-sidebar-filter: none;
+  --mb-sidebar-header-font: var(--mb-list-header-font, var(--mb-text-footnote));
+  --mb-sidebar-header-color: var(--mb-label-secondary);
+  overflow: visible;
+  padding-block: var(--mb-space-3) var(--mb-space-8);
+  gap: var(--mb-space-7);
+}
+
+.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar-section-header {
+  min-height: 0;
+  padding-block: 0 var(--mb-space-2);
+  padding-inline: var(--mb-list-row-padding-inline, 16px);
+  text-transform: none;
+}
+
+.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar-list {
+  gap: 0;
+  overflow: hidden;
+  border-radius: var(--mb-group-radius);
+  background: var(--mb-bg-grouped-secondary);
+}
+
+.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar-item {
+  min-height: var(--mb-list-row-height-icon, 48px);
+  padding-inline-start: var(--mb-list-row-padding-inline, 16px);
+  border-radius: 0;
+}
+
+.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar-list-item + .mb-sidebar-list-item > .mb-sidebar-item::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: calc(var(--mb-list-row-padding-inline, 16px) + var(--mb-sidebar-icon-size) + 4px + var(--mb-space-3)) 0;
+  height: var(--mb-hairline);
+  background: var(--mb-separator);
+}
+
+.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar-item[data-current] {
+  background: transparent;
+  color: var(--mb-label);
+}
+
+.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar-item[data-current] .mb-sidebar-item-icon {
+  color: var(--mb-sidebar-icon-color, var(--mb-accent-text));
+}
+
+.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar-item[data-current] .mb-sidebar-item-badge {
+  color: var(--mb-label-secondary);
+}
+
+.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar-item:active {
+  background: var(--mb-list-pressed, var(--mb-fill));
+}
+
+/*
+ * Before the view has measured itself (server markup, the frame before hydration) the stylesheet
+ * lays it out from its container's width, so a phone never paints three columns.
+ */
+@container mb-size-class (width < 744px) {
+  .mb-navigation-split-view:not([data-layout]) .mb-navigation-split-view-column:not([data-compact-current]) {
+    display: none;
+  }
+
+  .mb-navigation-split-view:not([data-layout]) .mb-navigation-split-view-column[data-compact-current] {
+    --mb-navigation-split-view-column-width: 100%;
+    flex: 1 1 0;
+    width: auto;
+    visibility: visible;
+  }
+
+  .mb-navigation-split-view:not([data-layout]) .mb-navigation-split-view-resizer {
+    display: none;
+  }
+}
+
+/* On iPad a three-column view below the wide breakpoint starts with its sidebar tucked away; a Mac keeps it. */
+@scope ([data-platform="ios"], [data-platform="ipados"]) to (:scope [data-platform]) {
+  @container mb-size-class (744px <= width < 1080px) {
+    .mb-navigation-split-view:not([data-layout])[data-columns="3"]:is([data-visibility="automatic"], [data-visibility="all"])
+      .mb-navigation-split-view-column[data-column="sidebar"] {
+      display: none;
+    }
+  }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :where(:root:not([data-transparency="full"])) .mb-navigation-split-view-column[data-column="sidebar"][data-placement="overlay"] {
+    background: var(--mb-bg-sidebar);
+  }
+}

@@ -1,0 +1,83 @@
+export const metadata = {
+  title: "View That Fits",
+  description: "Show the first of several layouts that fits the width, like SwiftUI's ViewThatFits.",
+}
+
+# View That Fits
+
+<Lead>Show the first of several layouts that fits the width, like SwiftUI's ViewThatFits.</Lead>
+
+<Demo name="view-that-fits/basic" />
+
+Drag the toolbar's corner. When the labeled buttons no longer fit beside the title, they become icon buttons.
+
+## When to use it
+
+Use it when the same controls have a roomy and a tight form, and the choice depends on the space a view gets rather than on the window: labeled buttons that become icon buttons, a row of filter chips that becomes one filter button, a full date that becomes a short one.
+
+- Order the options from widest to narrowest. The last one is the fallback, and it's shown even when nothing fits.
+- Give every option the same meaning. An icon button needs an `aria-label` that matches the labeled one, so people using a screen reader hear the same control.
+- For layouts that change at a known width, such as one column or two, use the [size class](/docs/responsive) instead.
+
+## Usage
+
+```tsx
+import { ViewThatFits } from "macbetter/view-that-fits"
+
+<ViewThatFits align="end">
+  <Button>
+    <ShareIcon aria-hidden="true" />
+    Share Album
+  </Button>
+  <Button aria-label="Share Album">
+    <ShareIcon aria-hidden="true" />
+  </Button>
+</ViewThatFits>
+```
+
+### Filters as chips or one button
+
+<Demo name="view-that-fits/filters" />
+
+### Give it a width
+
+`ViewThatFits` takes the width its parent gives it and never grows to fit its content, so measuring can't change the layout it measures. In a flex row it fills the space that's left (`flex: 1 1 0`); in a block it fills the line. Use `align` to place the option it shows within that width. Don't put it in a parent that sizes to fit its content, such as an `inline-flex` box with no width: it would get no room and show the last option.
+
+### How it measures
+
+Every option is rendered. The hidden ones are laid out at their natural width out of sight, and a `ResizeObserver` watches the container and each option. The choice is made before the browser paints, and it doesn't depend on which option is showing, so it can't flip back and forth.
+
+On the server, and until the page hydrates, it shows the first option.
+
+## Platform behavior
+
+It works the same on every platform. Because control sizes come from the platform tokens, the same options switch at a wider point on iOS, where buttons and text are larger, than on macOS.
+
+## Compact width
+
+Nothing here depends on the size class: it switches when its own content doesn't fit, which also covers a narrow pane in a wide window. On an iPhone, the narrowest option usually shows.
+
+## Accessibility
+
+- Hidden options have `aria-hidden` and `inert`, so screen readers and the keyboard only reach the option that's showing.
+- Every option is mounted, so effects in each one run. Avoid giving two options the same `id`.
+- If focus is inside an option when it's swapped out, focus moves to the page. Swaps happen on resize, rarely while someone is using the control.
+
+## API
+
+### ViewThatFits
+
+Takes every prop of a `div`. Each child is one option.
+
+<PropsTable
+  rows={[
+    { name: "align", type: '"start" | "center" | "end"', default: '"start"', description: "Where the shown option sits in the width it has." },
+  ]}
+/>
+
+### Data attributes
+
+| Attribute | On | Meaning |
+| --- | --- | --- |
+| `data-align` | `.mb-view-that-fits` | `start`, `center` or `end`. |
+| `data-active` | `.mb-view-that-fits-option` | Present on the option that's showing. |

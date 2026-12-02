@@ -1,0 +1,267 @@
+export const metadata = {
+  title: "Navigation Split View",
+  description: "Show a sidebar, a list and a detail side by side, and a push stack on a phone, from one selection.",
+}
+
+# Navigation Split View
+
+<Lead>Show a sidebar, a list and a detail side by side, and the same columns as a push stack on a phone, from one selection.</Lead>
+
+<Demo name="navigation-split-view/mail" platforms={["macos"]} wallpaper fill height={560} />
+
+## When to use it
+
+Use a navigation split view when people move down a hierarchy and want to keep their place: mailboxes, then the messages in one, then a message. Each column narrows the one after it. It's SwiftUI's `NavigationSplitView`, and the layout Mail, Notes and Settings use on the Mac, iPad and iPhone.
+
+- Use three columns (sidebar, content and detail) when the sidebar chooses a list and the list chooses an item. Use two (sidebar and detail) when the sidebar chooses the item directly, as Settings does.
+- Keep the sidebar to the app's top-level places. Don't put actions in it.
+- Give every column a title. It names the column for assistive technology, and in compact width it's the title of the screen and the label of the back button that returns to it.
+- For side-by-side panes that aren't a hierarchy, like an editor beside a preview, use [Split View](/docs/components/split-view) instead.
+
+## Usage
+
+```tsx
+import {
+  NavigationSplitView,
+  NavigationSplitViewContent,
+  NavigationSplitViewDetail,
+  NavigationSplitViewSidebar,
+  useNavigationSplitView,
+} from "macbetter/navigation-split-view"
+```
+
+Put a `NavigationSplitViewSidebar`, an optional `NavigationSplitViewContent` and a `NavigationSplitViewDetail` inside a `NavigationSplitView`, and give it the selection of each column. The view decides what shows from the selection and its own width; your rows just set the selection.
+
+```tsx
+const [mailbox, setMailbox] = useState<string | null>("inbox")
+const [messageId, setMessageId] = useState<string | null>(null)
+
+<NavigationSplitView
+  sidebarSelection={mailbox}
+  onSidebarSelectionChange={(id) => {
+    setMailbox(id)
+    setMessageId(null)
+  }}
+  contentSelection={messageId}
+  onContentSelectionChange={setMessageId}
+>
+  <NavigationSplitViewSidebar title="Mailboxes">
+    <Sidebar aria-label="Mailboxes">
+      <SidebarSection>
+        <SidebarItem current={mailbox === "inbox"} onClick={() => setMailbox("inbox")}>
+          Inbox
+        </SidebarItem>
+      </SidebarSection>
+    </Sidebar>
+  </NavigationSplitViewSidebar>
+  <NavigationSplitViewContent title="Inbox" subtitle="2 unread">
+    <List variant="plain" aria-label="Messages">
+      <ListSection>
+        {messages.map((m) => (
+          <ListRow key={m.id} aria-current={m.id === messageId || undefined} onClick={() => setMessageId(m.id)}>
+            <ListRowTitle>{m.subject}</ListRowTitle>
+          </ListRow>
+        ))}
+      </ListSection>
+    </List>
+  </NavigationSplitViewContent>
+  <NavigationSplitViewDetail title={message?.subject}>
+    {message ? <Message message={message} /> : <ContentUnavailable>…</ContentUnavailable>}
+  </NavigationSplitViewDetail>
+</NavigationSplitView>
+```
+
+Mark the selected row with `current` on a `SidebarItem` or `aria-current` on a `ListRow`. In regular width the view fills that row with the accent color; in compact width it draws every row as a navigation row with a chevron and no lasting highlight. You don't style either.
+
+### In a Mac window
+
+Put the view straight inside a `Window`, with no `WindowTitlebar`. It takes the whole window: the sidebar runs full height with the traffic lights in its bar (pass `<WindowTrafficLights />` as the sidebar's `toolbarLeading`), and each column's bar is that column's part of the unified toolbar, with its title, subtitle and `toolbar` items above the column they act on. The demo above is this composition.
+
+```tsx
+<Window aria-label="Mail">
+  <NavigationSplitView …>
+    <NavigationSplitViewSidebar title="Mailboxes" toolbarLeading={<WindowTrafficLights />}>…</NavigationSplitViewSidebar>
+    <NavigationSplitViewContent title="Inbox" subtitle="2 unread" toolbar={<NewMessageButton />}>…</NavigationSplitViewContent>
+    <NavigationSplitViewDetail title={message?.subject} toolbar={<ReplyButtons />}>…</NavigationSplitViewDetail>
+  </NavigationSplitView>
+</Window>
+```
+
+The view works without a `Window` too: anywhere with a height, such as a full-page layout or a pane.
+
+### Two columns
+
+Leave out the content column for a sidebar and a detail. Here the sidebar is an inset grouped [List](/docs/components/list), as System Settings and iPad Settings draw it.
+
+<Demo name="navigation-split-view/settings" platforms={["macos", "ipados"]} fill height={500} />
+
+### Column widths
+
+The sidebar and content columns take `minWidth`, `idealWidth` and `maxWidth` in pixels, like SwiftUI's `navigationSplitViewColumnWidth(min:ideal:max:)`. On the Mac people drag the hairline between columns to resize them; the columns keep their widths in pixels as the window resizes, and the detail takes what's left. Set `autoSaveId` to save the widths people choose and restore them on the next visit.
+
+| Column | Minimum | Ideal (macOS) | Ideal (iPadOS) | Maximum |
+| --- | --- | --- | --- | --- |
+| Sidebar | 180 | 220 | 320 | 320 |
+| Content | 240 | 300 | 320 | 480 |
+| Detail | 320 | the rest | the rest | — |
+
+When the window is too narrow for every column at its ideal width, the content column gives way first, then the sidebar, down to their minimums.
+
+### Column visibility
+
+`columnVisibility` is SwiftUI's `NavigationSplitViewVisibility`: `"all"`, `"doubleColumn"` (content and detail, or sidebar and detail in a two-column view), `"detailOnly"`, or `"automatic"`, the default. Leave it uncontrolled, or pass it with `onColumnVisibilityChange` to keep it in your state.
+
+The view puts a Show and Hide Sidebar button in the column bars: in the sidebar's bar while it shows, and at the leading end of the next column's bar while it's hidden. Control-Command-S does the same from the keyboard. Set `sidebarToggle={false}` to place your own button and call `toggleSidebar()` from `useNavigationSplitView()`. On the Mac, dragging the sidebar's hairline past half its minimum width hides it too.
+
+| Width of the view | Three columns on macOS | Three columns on iPadOS | Two columns |
+| --- | --- | --- | --- |
+| 1080px and wider | `automatic` and `all` show all three side by side | Same as macOS | `automatic`, `all` and `doubleColumn` show both |
+| 744 to 1079px | All three side by side, squeezed toward their minimums | `automatic` shows content and detail; `all` opens the sidebar over them | Both side by side |
+| Under 744px | A push stack (see [Compact width](#compact-width)) | A push stack | A push stack |
+
+The two platforms differ in the middle row because their apps do. A Mac window keeps its sidebar as it narrows, giving up column width first, as Mail does, and hides the sidebar only when you ask. An iPad in portrait shows the content and detail with the sidebar a button away; the overlaid sidebar closes when you choose something in it, press outside it, or press Escape, and focus moves to the column you chose.
+
+When the sidebar is hidden or overlaid, its `toolbarLeading` items move to the leading end of the first visible column's bar, so a window's traffic lights stay in its corner.
+
+## Compact width
+
+Below 744px the view is a push stack, the way an iPhone shows Mail. The width is measured on the view's own box, not the screen, so it collapses inside a narrow Mac window or pane as well as on a phone. Each column becomes a [Navigation Stack](/docs/components/navigation-bar#a-stack-of-screens-with-swipe-back) screen with its own navigation bar: the sidebar is the root, choosing a mailbox pushes the content column, and choosing a message pushes the detail. Each pushed screen has a back button labeled with the previous column's title, and you go back with it, an edge swipe on iOS and iPadOS, Escape or Command-[.
+
+The stack comes from the same selection as the columns:
+
+| Selection | What compact width shows |
+| --- | --- |
+| No sidebar selection | The sidebar |
+| A sidebar selection, no content selection | The content column, over the sidebar |
+| Both selected | The detail, over the content column |
+| A sidebar selection, in a two-column view | The detail, over the sidebar |
+
+Going back clears the selection of the column you leave: back from a message sets `contentSelection` to `null`, back from a mailbox sets `sidebarSelection` to `null`. So when the view goes from regular to compact with a message selected, it opens on the message, as SwiftUI does, and when it goes back to regular nothing is lost. Drag the slider to watch it: select a message, narrow the view past 744px, and widen it again.
+
+<Demo name="navigation-split-view/resizable" platforms={["macos", "ipados", "ios"]} fill height={560} />
+
+On the server, and in the frame before the view measures itself, it renders the columns; a container query hides every column but the one compact width will show, so a phone never paints three columns. The column titles, subtitles and `toolbar` items move into each screen's navigation bar. `largeTitle` on a column (on by default for the sidebar and content) shows its title large in compact width. `toolbarLeading` shows only on the root screen, since a pushed screen's leading end holds its back button.
+
+The same `MailApp` component from the first demo, on an iPad in landscape and on an iPhone:
+
+<Demo name="navigation-split-view/devices" platforms={["ipados", "ios"]} height={560} />
+
+### Replacing a hand-built list and detail
+
+Before, an app built its own collapse with a width hook, a "show detail" flag and a back link, and kept the flag in step with the selection by hand:
+
+```tsx
+// Before
+const narrow = useNarrow(743)
+const [showDetail, setShowDetail] = useState(false)
+
+return narrow ? (
+  showDetail ? (
+    <>
+      <button onClick={() => setShowDetail(false)}>‹ Inbox</button>
+      <Message id={messageId} />
+    </>
+  ) : (
+    <Inbox onSelect={(id) => { setMessageId(id); setShowDetail(true) }} />
+  )
+) : (
+  <SplitView>
+    <SplitViewPane><Inbox onSelect={setMessageId} /></SplitViewPane>
+    <SplitViewDivider />
+    <SplitViewPane><Message id={messageId} /></SplitViewPane>
+  </SplitView>
+)
+```
+
+Now the selection is the only state. The view measures itself, pushes and pops with the stack's transition and swipe, names the back button, moves focus, and clears the selection on the way back:
+
+```tsx
+// After
+<NavigationSplitView sidebarSelection={mailbox} onSidebarSelectionChange={setMailbox}
+  contentSelection={messageId} onContentSelectionChange={setMessageId}>
+  <NavigationSplitViewSidebar title="Mailboxes"><Mailboxes /></NavigationSplitViewSidebar>
+  <NavigationSplitViewContent title="Inbox"><Inbox /></NavigationSplitViewContent>
+  <NavigationSplitViewDetail title={message?.subject}><Message id={messageId} /></NavigationSplitViewDetail>
+</NavigationSplitView>
+```
+
+### Known gaps
+
+- Compact width always starts from the selection. There's no separate "preferred compact column" like SwiftUI's `preferredCompactColumn`; to open a phone on the sidebar, start with no sidebar selection there.
+- Columns remount when the view crosses 744px, because the stack and the columns are different elements. Keep state that must survive in the app, not in the column's components.
+- On a pushed screen the column's `toolbarLeading` items are hidden behind the back button.
+- A narrow Mac window that turns compact loses its traffic lights once a column is pushed, for the same reason. Keep a Mac window at least 744px wide, or put the lights elsewhere.
+
+## Platform behavior
+
+- **macOS**: the sidebar is full height in the sidebar material, each column's bar is its part of the unified toolbar with a leading title, and hairline dividers between columns can be dragged. A Mac sidebar shows no title in its bar. Three columns stay side by side at any regular width.
+- **iPadOS**: each column has its own navigation bar with a centered title, and the sidebar shows its title large. Columns keep their widths: there are no dividers to drag. Between 744 and 1079px, as in portrait, a three-column view shows the content and detail with the sidebar a button away.
+- **iOS**: an iPhone in portrait is always compact width, so the view is a push stack with an edge swipe to go back. In landscape the larger iPhones pass 744px and show two columns, as SwiftUI does on them.
+- The selected row is filled with the accent color in regular width and plain in compact width, where it's the row you came back from.
+
+## Accessibility
+
+- Each column is a `section` named by its title, so it's a region landmark: "Mailboxes", "Inbox", the message subject.
+- The Show and Hide Sidebar button has `aria-expanded`, `aria-controls` pointing at the sidebar, and `aria-keyshortcuts="Control+Meta+S"`. Focus follows it when it moves between bars. Opening the overlaid sidebar from the keyboard moves focus into it, and Escape closes it and returns focus to the button.
+- A hidden column is `inert`, so its rows leave the tab order and the accessibility tree.
+- In compact width, a push moves focus to the new screen's title and a pop returns it to the row you chose. The back button's accessible name is "Back to" and the previous column's title.
+- Escape and Command-[ go back in compact width. Escape is ignored while focus is in a text field.
+- Each divider is a ui-sdk resize handle: a focusable `separator` named "Resize sidebar" or "Resize content column", moved with the arrow keys 10 pixels at a time, or 50 with Shift.
+
+## API
+
+### NavigationSplitView
+
+<PropsTable
+  rows={[
+    { name: "sidebarSelection", type: "string | null", description: "The selected sidebar item. In compact width a selection pushes the next column." },
+    { name: "defaultSidebarSelection", type: "string | null", default: "null", description: "The sidebar selection at first, when uncontrolled." },
+    { name: "onSidebarSelectionChange", type: "(value: string | null) => void", description: "Called when the selection changes, including with `null` when compact width goes back to the sidebar." },
+    { name: "contentSelection", type: "string | null", description: "The selected item in the content column of a three-column view." },
+    { name: "defaultContentSelection", type: "string | null", default: "null", description: "The content selection at first, when uncontrolled." },
+    { name: "onContentSelectionChange", type: "(value: string | null) => void", description: "Called when the content selection changes, including with `null` on the way back from the detail." },
+    { name: "columnVisibility", type: '"automatic" | "all" | "doubleColumn" | "detailOnly"', description: "Which columns show in regular width. Compact width ignores it." },
+    { name: "defaultColumnVisibility", type: "NavigationSplitViewVisibility", default: '"automatic"', description: "The visibility at first, when uncontrolled." },
+    { name: "onColumnVisibilityChange", type: "(visibility) => void", description: "Called when the sidebar button, Control-Command-S, a drag or the overlay changes the visibility." },
+    { name: "autoSaveId", type: "string", description: "Saves dragged column widths in localStorage and restores them on the next visit." },
+    { name: "sidebarToggle", type: "boolean", default: "true", description: "Shows the Show and Hide Sidebar button in the column bars." },
+  ]}
+/>
+
+### NavigationSplitViewSidebar, NavigationSplitViewContent, NavigationSplitViewDetail
+
+Each renders a `section`. They take the same props, and the sidebar and content columns also take widths.
+
+<PropsTable
+  rows={[
+    { name: "title", type: "ReactNode", description: "The column's bar title and accessible name, and the label of the back button that returns to it." },
+    { name: "subtitle", type: "ReactNode", description: "A second line under the title." },
+    { name: "toolbar", type: "ReactNode", description: "Items at the trailing end of the column's bar." },
+    { name: "toolbarLeading", type: "ReactNode", description: "Items at the leading end of the bar, like `<WindowTrafficLights />`. Not shown on a pushed screen." },
+    { name: "largeTitle", type: "boolean", default: "true for sidebar and content", description: "Shows the title large in compact width." },
+    { name: "minWidth", type: "number", default: "180 / 240", description: "Sidebar and content only. The narrowest a drag makes the column." },
+    { name: "idealWidth", type: "number", default: "220 / 300 on macOS", description: "Sidebar and content only. The width until someone resizes it." },
+    { name: "maxWidth", type: "number", default: "320 / 480", description: "Sidebar and content only. The widest a drag makes the column." },
+  ]}
+/>
+
+### useNavigationSplitView()
+
+Returns the view's state for anything inside it: `layout` (`"compact" | "regular" | "wide"`), `resolved`, `columns` (`2 | 3`), `compactColumn`, `sidebarSelection`, `contentSelection`, `setSidebarSelection`, `setContentSelection`, `columnVisibility`, `setColumnVisibility` and `toggleSidebar`. Rows can call the setters directly, so an uncontrolled view needs no state of its own. `useSizeClass()` inside the view also follows its width.
+
+### Data attributes and CSS variables
+
+| Attribute or variable | On | Meaning |
+| --- | --- | --- |
+| `data-layout` | `.mb-navigation-split-view` | `compact` or `regular`, once the view has measured itself |
+| `data-width` | `.mb-navigation-split-view` | `compact`, `regular` or `wide` |
+| `data-columns` | `.mb-navigation-split-view` | `2` or `3` |
+| `data-visibility` | `.mb-navigation-split-view` | The column visibility asked for |
+| `data-size-class` | `.mb-navigation-split-view` | The view's horizontal size class; it's a `mb-size-class` container |
+| `data-animating` | `.mb-navigation-split-view` | A column is showing or hiding |
+| `data-column` | `.mb-navigation-split-view-column`, `.mb-navigation-split-view-screen` | `sidebar`, `content` or `detail` |
+| `data-placement` | `.mb-navigation-split-view-column` | `inline`, or `overlay` for a sidebar over the content |
+| `data-hidden` | `.mb-navigation-split-view-column` | The column is hidden by the visibility |
+| `data-compact-current` | `.mb-navigation-split-view-column` | The column compact width shows on top |
+| `--mb-navigation-split-view-sidebar-width` | any ancestor | The sidebar's width before it's resized |
+| `--mb-navigation-split-view-content-width` | any ancestor | The content column's width before it's resized |

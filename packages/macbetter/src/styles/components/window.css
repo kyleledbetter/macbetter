@@ -37,7 +37,7 @@
   container-type: inline-size;
 }
 
-.mb-window:has(> .mb-window-sidebar) > :not(.mb-window-sidebar) {
+.mb-window:has(> .mb-window-sidebar) > :not(.mb-window-sidebar, .mb-window-resizer) {
   grid-column: 2;
 }
 
@@ -61,6 +61,22 @@
   background: var(--mb-bg);
   user-select: none;
   -webkit-user-select: none;
+}
+
+/*
+ * A collapsed sidebar leaves its traffic lights where they were, over the title bar, and the
+ * title bar's content moves along to clear them, as a Mac window does with its sidebar hidden.
+ */
+.mb-window:has(
+    > .mb-window-sidebar[data-collapsed] > .mb-window-traffic-lights,
+    > .mb-window-sidebar[data-collapsed] > .mb-window-sidebar-header > .mb-window-traffic-lights
+  )
+  > .mb-window-titlebar {
+  --mb-window-titlebar-padding-start: calc(var(--mb-space-6) + 3 * 12px + 2 * 8px + var(--mb-space-6));
+}
+
+.mb-window:has(> .mb-window-sidebar[data-animating]) > .mb-window-titlebar {
+  transition: padding-inline-start var(--mb-spring-smooth-duration) var(--mb-spring-smooth);
 }
 
 .mb-window-titlebar[data-variant="compact"] {
@@ -290,6 +306,69 @@ button.mb-window-traffic-light:focus-visible {
   border-end-start-radius: var(--mb-window-radius);
 }
 
+/*
+ * Show and Hide Sidebar animate the column with the smooth spring. Only then: a drag, a key or a
+ * width set from outside moves it at once, so the column never trails the pointer.
+ */
+.mb-window-sidebar[data-animating] {
+  transition:
+    width var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    margin-inline-start var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    visibility 0s;
+}
+
+.mb-window-sidebar[data-animating][data-collapsed] {
+  transition:
+    width var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    margin-inline-start var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    visibility 0s linear var(--mb-spring-smooth-duration);
+}
+
+/*
+ * Collapsed: the column closes with the smooth spring and the content slides out with the sidebar's
+ * trailing edge (it keeps its open width, pinned to that edge, and the window clips what's past it).
+ * The content fades from script; see fadeContent in lib/window-pane.
+ */
+.mb-window-sidebar[data-collapsed] {
+  width: 0;
+  overflow: visible;
+  visibility: hidden;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.mb-window-sidebar[data-variant="floating"][data-collapsed] {
+  margin-inline-start: 0;
+}
+
+.mb-window-sidebar:is([data-collapsed], [data-animating]) > * {
+  flex: none;
+  align-self: flex-end;
+  width: calc(var(--mb-window-sidebar-width) - var(--mb-window-sidebar-inset));
+}
+
+.mb-window-sidebar[data-collapsed] > :not(.mb-window-traffic-lights, .mb-window-sidebar-header),
+.mb-window-sidebar[data-collapsed] > .mb-window-sidebar-header > :not(.mb-window-traffic-lights) {
+  opacity: 0;
+}
+
+/* The lights stay put while the rest of the sidebar goes. */
+.mb-window-sidebar:is([data-collapsed], [data-animating]) > .mb-window-traffic-lights,
+.mb-window-sidebar:is([data-collapsed], [data-animating]) > .mb-window-sidebar-header > .mb-window-traffic-lights {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(var(--mb-window-titlebar-height) / 2 - var(--mb-window-sidebar-inset) - 6px);
+  inset-inline-start: calc(var(--mb-space-6) - var(--mb-window-sidebar-inset));
+  height: 12px;
+  padding: 0;
+  visibility: visible;
+}
+
+.mb-window-sidebar[data-collapsed] > .mb-window-sidebar-header {
+  align-self: flex-end;
+}
+
+
 :where([dir="rtl"]) .mb-window-sidebar {
   box-shadow: inset var(--mb-hairline) 0 0 var(--mb-separator);
 }
@@ -392,10 +471,145 @@ button.mb-window-traffic-light:focus-visible {
   color: inherit;
 }
 
-/* A narrow window hides its sidebar, as a Mac window does when it's dragged small. */
+/*
+ * Resizing. ui-sdk's Resizable group lies over the window's leading (or, for an inspector, trailing)
+ * edge with an empty pane as wide as the real one; its handle is the divider. It catches no pointer
+ * events itself, so only the 8px divider straddling the hairline does.
+ */
+.mb-window-resizer {
+  position: absolute;
+  z-index: 3;
+  grid-row: 1 / -1;
+  grid-column: 1 / -1;
+  inset-block: 0;
+  inset-inline-start: 0;
+  max-width: 100%;
+  pointer-events: none;
+}
+
+.mb-window-resizer[data-pane="inspector"] {
+  grid-row: 2 / -1;
+  inset-inline: auto 0;
+}
+
+.mb-window-resizer-handle {
+  position: relative;
+  width: 8px;
+  margin-inline: -4px;
+  outline: none;
+  pointer-events: auto;
+}
+
+/* Nothing shows at rest or while dragging, as on macOS; keyboard focus shows where the divider is. */
+.mb-window-resizer-handle:focus-visible::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 50%;
+  width: 2px;
+  translate: -50% 0;
+  background: var(--mb-focus-ring);
+}
+
+/* Resizing is a Mac idiom. On iPadOS a window's sidebar and inspector keep their widths. The group
+   lays itself out with an inline style, so it's the divider that goes. */
+@scope ([data-platform="ios"], [data-platform="ipados"]) to (:scope [data-platform]) {
+  .mb-window-resizer-handle {
+    display: none;
+  }
+}
+
+/* The Show and Hide Sidebar and Inspector buttons, sized like the toolbar's buttons. */
+.mb-window-pane-toggle {
+  --mb-button-height: var(--mb-toolbar-item-height, 28px);
+  --mb-button-padding: 0px;
+  --mb-button-radius: var(--mb-toolbar-item-radius, var(--mb-radius-md));
+  min-width: var(--mb-toolbar-item-min-width, 32px);
+  color: var(--mb-label-secondary);
+}
+
+.mb-window-pane-toggle > .mb-window-pane-toggle-glyph {
+  width: calc(var(--mb-toolbar-icon-size, 16px) * 1.25);
+  height: var(--mb-toolbar-icon-size, 16px);
+}
+
+/*
+ * A narrow window hides its sidebar, as a Mac window does when it's dragged small. Show Sidebar
+ * then opens it over the content; Escape or a press outside closes it.
+ */
 @container (width < 540px) {
   .mb-window-sidebar {
     display: none;
+    position: absolute;
+    z-index: 4;
+    inset-block: 0;
+    inset-inline-start: 0;
+    width: min(calc(var(--mb-window-sidebar-width) - var(--mb-window-sidebar-inset)), calc(100cqw - 48px));
+    translate: -100% 0;
+    transition:
+      translate var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+      display var(--mb-spring-smooth-duration) allow-discrete;
+  }
+
+  :where([dir="rtl"]) .mb-window-sidebar {
+    translate: 100% 0;
+  }
+
+  .mb-window-sidebar[data-overlay] {
+    display: flex;
+    translate: 0 0;
+    /* Over the content the sidebar needs more body than the material gives it over the window's own fill. */
+    background: color-mix(in oklch, var(--mb-material-sidebar), var(--mb-bg-sidebar) 70%);
+    box-shadow:
+      inset calc(var(--mb-hairline) * -1) 0 0 var(--mb-separator),
+      var(--mb-shadow-3);
+
+    @starting-style {
+      translate: -100% 0;
+    }
+  }
+
+  :where([dir="rtl"]) .mb-window-sidebar[data-overlay] {
+    translate: 0 0;
+    box-shadow:
+      inset var(--mb-hairline) 0 0 var(--mb-separator),
+      var(--mb-shadow-3);
+
+    @starting-style {
+      translate: 100% 0;
+    }
+  }
+
+  /* ui-sdk lays the group out with an inline style, so the divider is what goes. */
+  .mb-window-resizer[data-pane="sidebar"] > .mb-window-resizer-handle {
+    display: none;
+  }
+}
+
+/* Under Reduce Motion the column moves at once and the content takes a short fade instead. */
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="full"])) .mb-window-sidebar[data-animating] {
+    transition:
+      width 0s,
+      margin-inline-start 0s,
+      visibility 0s;
+  }
+
+  :where(:root:not([data-motion="full"])) .mb-window-sidebar[data-animating][data-collapsed] {
+    transition:
+      width 0s linear 150ms,
+      margin-inline-start 0s linear 150ms,
+      visibility 0s linear 150ms;
+  }
+
+  :where(:root:not([data-motion="full"])) .mb-window:has(> .mb-window-sidebar[data-animating]) > .mb-window-titlebar {
+    transition: padding-inline-start 0s;
+  }
+
+  :where(:root:not([data-motion="full"]))
+    .mb-window:has(> .mb-window-sidebar[data-animating][data-collapsed])
+    > .mb-window-titlebar {
+    transition: padding-inline-start 0s linear 150ms;
   }
 }
 

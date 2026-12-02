@@ -33,6 +33,14 @@ Put a `SplitViewDivider` between each pair of panes and name it with `aria-label
 
 <Demo name="split-view/inspector" platforms={["macos", "ipados"]} wallpaper height={440} />
 
+### In a window
+
+A window's own sidebar and inspector resize on their own: set `resizable` on [`WindowSidebar`](/docs/components/window#resize-the-sidebar-and-inspector) and [`Inspector`](/docs/components/inspector#resize-show-and-hide) and keep the window's title bar and toolbar. Use a split view inside `WindowBody` for what sits between them, like a list of messages beside the message. The split view fills the body's height, so its dividers run from the title bar's hairline to the bottom of the window.
+
+Give the panes pixel bounds, as here, so the list keeps a sensible width whatever the window does, and give `WindowBody` a `min-width` that fits both panes' minimums: the window's own dividers stop there.
+
+<Demo name="window/resizable" platforms={["macos"]} wallpaper height={600} />
+
 ## Platform behavior
 
 - **macOS**: like `NSSplitView`, a 1px divider in the separator color, with a resize cursor while it's hovered or dragged.
@@ -46,6 +54,10 @@ Put a `SplitViewDivider` between each pair of panes and name it with `aria-label
 - Each divider is a focusable `separator` with `aria-valuenow`, following the WAI-ARIA window splitter pattern. Name it with `aria-label`, like "Resize mailboxes".
 - Arrow keys along the split move the divider, Shift moves it farther, and Home and End go as far as the panes allow.
 - Enter, or a double-click, collapses a `collapsible` pane and restores it. A pane collapsed to 0 leaves the tab order and the accessibility tree.
+
+## Compact width
+
+A split view keeps its panes side by side at every width, and pixel minimums hold, so at iPhone width the panes can run out of room. Collapse the panes you don't need with a `controller`, or switch to a [navigation stack](/docs/components/navigation-bar) at a compact size class, as SwiftUI's `NavigationSplitView` does. On iPadOS the divider has a 24-point touch area. Known gap: a split view doesn't collapse its columns into a stack on its own.
 
 ## API
 

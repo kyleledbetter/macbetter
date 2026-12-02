@@ -39,18 +39,30 @@ Content fades out at an edge while there's more to scroll that way, and the fade
 
 `variant="bordered"` draws a hairline frame with rounded corners, the bordered scroll view a macOS table or text view sits in.
 
+### Pull to refresh
+
+Give the view `onRefresh` to refresh its content by pulling down from the top, like SwiftUI's `.refreshable`. The content comes down with your finger and the spinner fills in spoke by spoke; past the threshold it starts turning and `onRefresh` runs. The content stays down until the promise it returns settles, then springs back. With a keyboard, Command-R (`refreshShortcut`) does the same while focus is in the view. A [List](/docs/components/list) takes the same props, and `PullToRefresh` from `macbetter/pull-to-refresh` wraps any other scrolling content.
+
+<Demo name="scroll-view/refresh" platforms={["ios", "ipados"]} />
+
 ## Platform behavior
 
 - **macOS.** The overlay scroll bar: a 7-point rounded thumb that appears while you scroll or point at the view, fades out once you stop, and widens on a faint track when the pointer is over it, ready to drag.
 - **iOS and iPadOS.** A 3-point thumb that shows only while the content moves, with no track and no hover. Scrolling is the browser's, with its momentum and rubber banding.
 - In right-to-left layouts the vertical scroll bar sits on the left, and horizontal fades follow the reading direction.
 - The thumb is a translucent black in light appearance and a translucent white in dark, so it reads on any content.
+- **Pull to refresh** is touch only, on iOS and iPadOS. The view holds the touch while you pull from the top, so the browser's own pull-to-refresh and bounce don't fight it; a pull that starts mid-scroll is left to the browser. macOS has no pull: `refreshShortcut` refreshes from the keyboard instead. Under Reduce Motion the content settles back at once.
 
 ## Accessibility
 
 - The viewport is the browser's own scroller, so the arrow keys, Page Up, Page Down, Space and the trackpad all work, and screen readers read the content in order.
 - A named scroll view is a region landmark. Make an unnamed one focusable with `viewportProps={{ tabIndex: 0 }}` if it holds no focusable content, so keyboard users can scroll it.
 - The scroll bars are pointer affordances and are hidden from screen readers.
+- While a refresh runs, the content has `aria-busy`, and `refreshLabel` ("Refreshing") is announced through a polite live region. The shortcut is exposed with `aria-keyshortcuts`.
+
+## Compact width
+
+A scroll view fills the space you give it, so it needs nothing extra on iPhone. Use `onRefresh` there for the pull-to-refresh people expect. Known gap: the refresh control can't be started from code; call your refresh function and show your own progress instead.
 
 ## API
 
@@ -65,8 +77,15 @@ Takes the props of ui-sdk's [Scroll Area](https://ui-sdk.dev/docs/react/componen
     { name: "variant", type: '"plain" | "bordered"', default: '"plain"', description: "Draws a hairline frame." },
     { name: "type", type: '"auto" | "always" | "scroll" | "hover"', default: '"hover"', description: "When the scroll bars show." },
     { name: "viewportProps", type: "ComponentProps<typeof ScrollAreaViewport>", description: "Props for the element that scrolls." },
+    { name: "onRefresh", type: "() => unknown", description: "Turns on pull to refresh. Return a promise; the spinner turns until it settles." },
+    { name: "refreshShortcut", type: "string | null", default: '"mod+r"', description: "Refreshes while focus is in the view. mod is Command on Apple platforms. null turns it off." },
+    { name: "refreshLabel", type: "string", default: '"Refreshing"', description: "What screen readers hear when a refresh starts." },
   ]}
 />
+
+### PullToRefresh
+
+Wraps scrolling content of your own; `ScrollView` and `List` use it for you. It finds the nearest scrolling ancestor and takes the props of a `div` plus `onRefresh`, `refreshShortcut` and `refreshLabel`, as above.
 
 ### Data attributes and CSS variables
 
@@ -76,3 +95,5 @@ Takes the props of ui-sdk's [Scroll Area](https://ui-sdk.dev/docs/react/componen
 | `data-visible`, `data-dragging` | `.mb-scroll-view-scrollbar` | The bar is showing, or its thumb is being dragged. |
 | `--mb-scroll-view-thumb`, `--mb-scroll-view-thumb-hover` | platform | The thumb's thickness, at rest and under the pointer. |
 | `--mb-scroll-view-fade` | platform | How long the edge fades grow. |
+| `data-pulling`, `data-pulled`, `data-refreshing`, `aria-busy` | `.mb-pull-to-refresh` | A finger is pulling; the content is moved down; a refresh is running. |
+| `--mb-pull`, `--mb-pull-progress` | `.mb-pull-to-refresh` | How far the content is down, in pixels, and how far to the threshold, 0 to 1. |

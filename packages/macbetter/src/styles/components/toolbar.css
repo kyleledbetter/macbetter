@@ -107,6 +107,103 @@
   opacity: 0.35;
 }
 
+/* Labels: an icon with its name beside it. Short of room, the name hides and still names the button. */
+.mb-toolbar-label {
+  min-width: 0;
+}
+
+.mb-toolbar-button[data-label-hidden] > .mb-toolbar-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mb-toolbar-button[data-label-hidden]:not(:has(> .mb-toolbar-menu-indicator)) {
+  padding: 0;
+}
+
+/* A pull-down in the toolbar: its chevron sits a little closer than the gap. */
+.mb-toolbar-menu-indicator {
+  display: inline-flex;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  margin-inline: calc(var(--mb-space-1) * -1) -2px;
+  opacity: 0.8;
+}
+
+.mb-toolbar-button > .mb-toolbar-menu-indicator svg {
+  width: 100%;
+  height: 100%;
+}
+
+.mb-toolbar-menu[data-open] {
+  background: var(--mb-fill-secondary);
+  color: var(--mb-label);
+}
+
+/* Any control wrapped so it can move to More. */
+.mb-toolbar-item {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+/*
+ * Overflow. An item in More stays in the page, out of sight, out of the arrow keys and out of
+ * the accessibility tree, so its own state and actions keep working; More's rows press it.
+ * While the bar measures, it lays out at its content's width for a moment that never paints.
+ */
+.mb-toolbar > [data-overflowed] {
+  display: none;
+}
+
+.mb-toolbar[data-measuring] {
+  flex: none;
+  width: max-content;
+}
+
+.mb-toolbar[data-measuring] > .mb-toolbar-title {
+  flex-basis: auto;
+}
+
+/* A separator beside an item in More goes with it. */
+.mb-toolbar:not([data-measuring]) > .mb-toolbar-separator:is(:has(+ [data-overflowed]), [data-overflowed] + *) {
+  display: none;
+}
+
+/* More: » in a Mac toolbar, … on iPhone and iPad. */
+:where(:root, [data-platform="macos"]) {
+  --mb-toolbar-more-chevrons: inline;
+  --mb-toolbar-more-ellipsis: none;
+}
+
+:where([data-platform="ios"], [data-platform="ipados"]) {
+  --mb-toolbar-more-chevrons: none;
+  --mb-toolbar-more-ellipsis: inline;
+}
+
+.mb-toolbar-more {
+  padding: 0;
+}
+
+.mb-toolbar-more-chevrons {
+  display: var(--mb-toolbar-more-chevrons);
+}
+
+.mb-toolbar-more-ellipsis {
+  display: var(--mb-toolbar-more-ellipsis);
+}
+
+.mb-toolbar-more[data-open] {
+  background: var(--mb-fill-secondary);
+  color: var(--mb-label);
+}
+
 /* Groups: a capsule that clusters related buttons. */
 .mb-toolbar-group {
   display: inline-flex;
@@ -173,11 +270,12 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  /* Shrinks only once the search field has folded to a magnifying glass. The factor is tiny, not 0,
-     so it can still give way then; a factor of 1 would shave a fraction of a pixel and ellipsize early. */
-  flex: 0 0.01 auto;
+  /* It starts from 40% and is capped at its text, rather than starting from its text and capped at
+     40%: flex shrinks from the starting size, so a long title would stop at 40% and push the trailing
+     items out of the bar. The search field shrinks a thousand times faster, so it folds first. */
+  flex: 0 1 40%;
   min-width: 3em;
-  max-width: 40%;
+  max-width: max-content;
   padding-inline: var(--mb-space-2) var(--mb-space-4);
 }
 

@@ -39,6 +39,8 @@
     "./styles/*": "./src/styles/*",
     "./theme": "./src/lib/theme.ts",
     "./derive": "./src/lib/derive.ts",
+    "./platform": "./src/lib/platform.tsx",
+    "./size-class": "./src/lib/size-class.ts",
     "./*": "./src/components/*.tsx"
   },
   "publishConfig": {
@@ -61,6 +63,14 @@
         "default": "./dist/lib/derive.js"
       },
       "./package.json": "./package.json",
+      "./platform": {
+        "types": "./dist/lib/platform.d.ts",
+        "default": "./dist/lib/platform.js"
+      },
+      "./size-class": {
+        "types": "./dist/lib/size-class.d.ts",
+        "default": "./dist/lib/size-class.js"
+      },
       "./*": {
         "types": "./dist/components/*.d.ts",
         "default": "./dist/components/*.js"

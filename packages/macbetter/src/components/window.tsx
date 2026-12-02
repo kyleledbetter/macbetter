@@ -1,20 +1,44 @@
+"use client"
+
 import { Button as ButtonPrimitive } from "@ui-sdk/react/button"
-import type * as React from "react"
+import * as React from "react"
 import { join } from "../lib/cx"
+import {
+  COMPACT_WIDTH,
+  createWindowStore,
+  usePaneToggle,
+  useWindowPane,
+  useWindowSelector,
+  WindowStoreContext,
+} from "../lib/window-pane"
+import type { ButtonProps } from "./button"
+import { PaneToggle } from "../lib/pane-toggle"
 
 type WindowProps = React.ComponentProps<"div"> & {
   /** Draws the window as it looks behind the key window: gray traffic lights, quieter chrome. */
   inactive?: boolean
 }
 
-function Window({ inactive, className, ...props }: WindowProps) {
+function Window({ inactive, className, ref, ...props }: WindowProps) {
+  const [store] = React.useState(createWindowStore)
+  const attach = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      store.attach(node)
+      if (typeof ref === "function") ref(node)
+      else if (ref) ref.current = node
+    },
+    [ref, store]
+  )
   return (
-    <div
-      role="group"
-      data-inactive={inactive ? "" : undefined}
-      className={join("mb-window", className)}
-      {...props}
-    />
+    <WindowStoreContext.Provider value={store}>
+      <div
+        ref={attach}
+        role="group"
+        data-inactive={inactive ? "" : undefined}
+        className={join("mb-window", className)}
+        {...props}
+      />
+    </WindowStoreContext.Provider>
   )
 }
 
@@ -30,6 +54,7 @@ function WindowTitlebar({ variant = "unified", bordered = true, className, ...pr
     <div
       data-variant={variant}
       data-bordered={bordered ? "" : undefined}
+      data-motion="essential"
       className={join("mb-window-titlebar", className)}
       {...props}
     />
@@ -128,16 +153,132 @@ function WindowTitlebarTrailing({ className, ...props }: React.ComponentProps<"d
   return <div className={join("mb-window-titlebar-trailing", className)} {...props} />
 }
 
-type WindowSidebarProps = React.ComponentProps<"div"> & {
-  /**
-   * `edge` runs the sidebar the full height of the window, edge to edge, as current macOS does.
-   * `floating` insets it as a pane of glass with its own shadow, as macOS 26 did.
-   */
-  variant?: "edge" | "floating"
+/** Width, collapse and saving, shared by `WindowSidebar` and an edge `Inspector`. */
+type WindowPaneProps = {
+  /** Adds a divider on the pane's inner edge that people can drag, with the keyboard too. macOS only. */
+  resizable?: boolean
+  /** The width at first, in pixels, and where a double-click on the divider returns it. */
+  defaultWidth?: number
+  minWidth?: number
+  maxWidth?: number
+  /** Lets the pane collapse: from a toggle button, Enter on the divider, or a drag well past `minWidth`. */
+  collapsible?: boolean
+  /** The width in pixels, to control it. */
+  width?: number
+  /** Runs on every frame of a drag and every key, with the width in pixels. */
+  onWidthChange?: (width: number) => void
+  collapsed?: boolean
+  defaultCollapsed?: boolean
+  onCollapsedChange?: (collapsed: boolean) => void
+  /** Saves the width and collapsed state in localStorage under this key and restores them on the next visit. */
+  autoSaveId?: string
+  /** Names the divider. */
+  dividerLabel?: string
 }
 
-function WindowSidebar({ variant = "edge", className, ...props }: WindowSidebarProps) {
-  return <div data-variant={variant} className={join("mb-window-sidebar", className)} {...props} />
+type WindowSidebarProps = React.ComponentProps<"div"> &
+  WindowPaneProps & {
+    /**
+     * `edge` runs the sidebar the full height of the window, edge to edge, as current macOS does.
+     * `floating` insets it as a pane of glass with its own shadow, as macOS 26 did.
+     */
+    variant?: "edge" | "floating"
+  }
+
+function WindowSidebar({
+  variant = "edge",
+  resizable = false,
+  defaultWidth,
+  minWidth = 180,
+  maxWidth = 400,
+  collapsible = true,
+  width,
+  onWidthChange,
+  collapsed,
+  defaultCollapsed = false,
+  onCollapsedChange,
+  autoSaveId,
+  dividerLabel = "Resize sidebar",
+  id: idProp,
+  className,
+  ref,
+  ...props
+}: WindowSidebarProps) {
+  const generated = React.useId()
+  const id = idProp ?? `mb-window-sidebar${generated.replace(/:/g, "")}`
+  const pane = useWindowPane({
+    side: "sidebar",
+    id,
+    property: "--mb-window-sidebar-width",
+    resizable,
+    defaultWidth: defaultWidth ?? 220,
+    explicitWidth: defaultWidth !== undefined || width !== undefined,
+    minWidth,
+    maxWidth,
+    collapsible,
+    width,
+    onWidthChange,
+    collapsed,
+    defaultCollapsed,
+    onCollapsedChange,
+    autoSaveId,
+    dividerLabel,
+    overlay: true,
+  })
+  const attach = React.useCallback(
+    (node: HTMLDivElement | null) => {
+      pane.ref(node)
+      if (typeof ref === "function") ref(node)
+      else if (ref) ref.current = node
+    },
+    [pane.ref, ref]
+  )
+  return (
+    <>
+      <div
+        ref={attach}
+        id={id}
+        data-variant={variant}
+        data-collapsed={pane.collapsed && !pane.compact ? "" : undefined}
+        data-overlay={pane.overlayOpen ? "" : undefined}
+        data-motion="essential"
+        className={join("mb-window-sidebar", className)}
+        {...props}
+        style={pane.style ? { ...pane.style, ...props.style } : props.style}
+      />
+      {pane.resizer}
+    </>
+  )
+}
+
+/** Whether the window's sidebar is shown, and a way to show or hide it, for controls of your own. */
+function useWindowSidebar() {
+  const { expanded, controls, toggle } = usePaneToggle("sidebar")
+  const compact = useWindowSelector((s) => s.width > 0 && s.width < COMPACT_WIDTH, false)
+  return { expanded: expanded ?? true, compact, sidebarId: controls, toggle }
+}
+
+type WindowSidebarToggleProps = Omit<ButtonProps, "children"> & {
+  /** Replaces the glyph. The button keeps its Show Sidebar and Hide Sidebar name. */
+  children?: React.ReactNode
+  /**
+   * The key combination that toggles the sidebar while focus is in the window, in `aria-keyshortcuts`
+   * form. ⌃⌘S by default, as on macOS. `false` turns it off.
+   */
+  shortcut?: string | false
+}
+
+/** Shows and hides the window's sidebar. Put it in the title bar, or in the sidebar's header. */
+function WindowSidebarToggle({ shortcut = "Control+Meta+S", ...props }: WindowSidebarToggleProps) {
+  return (
+    <PaneToggle
+      side="sidebar"
+      shortcut={shortcut || undefined}
+      showLabel="Show Sidebar"
+      hideLabel="Hide Sidebar"
+      {...props}
+    />
+  )
 }
 
 /**
@@ -172,11 +313,13 @@ function WindowBody({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 export {
+  useWindowSidebar,
   Window,
   WindowAppName,
   WindowBody,
   WindowSidebar,
   WindowSidebarHeader,
+  WindowSidebarToggle,
   WindowTitle,
   WindowTitlebar,
   WindowTitlebarCenter,
@@ -186,8 +329,10 @@ export {
 }
 export type {
   WindowAppNameProps,
+  WindowPaneProps,
   WindowProps,
   WindowSidebarProps,
+  WindowSidebarToggleProps,
   WindowTitlebarProps,
   WindowTitleProps,
   WindowTrafficLightsProps,
