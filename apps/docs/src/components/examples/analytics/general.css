@@ -19,7 +19,7 @@
 
 .ex-gen-intro p,
 .ex-gen-sub,
-.ex-gen-empty {
+.ex-gen-summary {
   margin: 0;
   color: var(--mb-label-secondary);
   font: var(--mb-text-footnote);
@@ -138,8 +138,17 @@
 }
 
 .ex-gen-table-card .ex-gen-head,
-.ex-gen-table-card .ex-gen-title {
+.ex-gen-table-card > .ex-gen-summary {
   padding-inline: 10px;
+}
+
+.ex-gen-table-card .ex-gen-head {
+  align-items: center;
+  min-height: 28px;
+}
+
+.ex-gen-empty.mb-content-unavailable {
+  min-height: 160px;
 }
 
 .ex-gen-table.mb-table {

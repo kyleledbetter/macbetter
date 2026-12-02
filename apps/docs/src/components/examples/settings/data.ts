@@ -87,6 +87,108 @@ function paneById(id: PaneId) {
   return id === "account" ? accountPane : (panes.find((pane) => pane.id === id) ?? panes[0])
 }
 
+/** Screens pushed from a pane: General → About, Accessibility → Display & Text Size → Larger Text. */
+type SubpageId = "about" | "software-update" | "language-region" | "date-time" | "display-text" | "larger-text"
+
+const subpageTitles: Record<SubpageId, string> = {
+  about: "About",
+  "software-update": "Software Update",
+  "language-region": "Language & Region",
+  "date-time": "Date & Time",
+  "display-text": "Display & Text Size",
+  "larger-text": "Larger Text",
+}
+
+/** Choices that are a pop-up button on the Mac and a pushed list on iPhone and iPad. */
+const pickers = {
+  askToJoin: {
+    title: "Ask to join networks",
+    options: [
+      { value: "off", label: "Off" },
+      { value: "notify", label: "Notify" },
+      { value: "ask", label: "Ask" },
+    ],
+    footer: "Known networks join automatically. If none are available, you’ll be notified of networks nearby.",
+  },
+  askHotspots: {
+    title: "Auto-join hotspot",
+    options: [
+      { value: "never", label: "Never" },
+      { value: "ask", label: "Ask to Join" },
+      { value: "auto", label: "Automatic" },
+    ],
+    footer: "Allow this device to discover nearby personal hotspots when no Wi-Fi network is available.",
+  },
+  previews: {
+    title: "Show previews",
+    options: [
+      { value: "always", label: "Always" },
+      { value: "unlocked", label: "When Unlocked" },
+      { value: "never", label: "Never" },
+    ],
+  },
+  alertSound: {
+    title: "Alert sound",
+    options: ["Boop", "Breeze", "Bubble", "Crystal", "Funky", "Jump", "Mezzo", "Pebble", "Pluck", "Pong", "Sonar", "Submerge"].map(
+      (name) => ({ value: name, label: name })
+    ),
+  },
+  sidebarIcons: {
+    title: "Sidebar icon size",
+    options: [
+      { value: "small", label: "Small" },
+      { value: "medium", label: "Medium" },
+      { value: "large", label: "Large" },
+    ],
+  },
+  scrollBars: {
+    title: "Show scroll bars",
+    options: [
+      { value: "auto", label: "Automatically" },
+      { value: "scrolling", label: "When Scrolling" },
+      { value: "always", label: "Always" },
+    ],
+  },
+  nightShift: {
+    title: "Night Shift",
+    options: [
+      { value: "off", label: "Off" },
+      { value: "sunset", label: "Sunset to Sunrise" },
+      { value: "custom", label: "Custom Schedule" },
+    ],
+  },
+  lowPower: {
+    title: "Low Power Mode",
+    options: [
+      { value: "never", label: "Never" },
+      { value: "always", label: "Always" },
+      { value: "battery", label: "Only on Battery" },
+      { value: "adapter", label: "Only on Power Adapter" },
+    ],
+    footer: "Low Power Mode reduces energy use by lowering screen brightness and pausing background tasks.",
+  },
+} as const
+
+type PickerKey = keyof typeof pickers
+type ScreenId = PaneId | SubpageId | `pick:${PickerKey}`
+
+const pickerKeys = Object.keys(pickers) as PickerKey[]
+
+/** Every screen a stack can push, so a screen that's leaving can stay on the page while it animates out. */
+const screenIds: ScreenId[] = [
+  "account",
+  ...panes.map((pane) => pane.id),
+  ...(Object.keys(subpageTitles) as SubpageId[]),
+  ...pickerKeys.map((key) => `pick:${key}` as const),
+]
+
+function screenTitle(id: ScreenId): string {
+  if (id.startsWith("pick:")) return pickers[id.slice(5) as PickerKey].title
+  if (id in subpageTitles) return subpageTitles[id as SubpageId]
+  if (id === "account") return "Apple Account"
+  return paneById(id as PaneId).label
+}
+
 function searchPanes(query: string) {
   const q = query.trim().toLowerCase()
   if (!q) return panes
@@ -95,7 +197,7 @@ function searchPanes(query: string) {
 
 const networks = {
   current: "macbetter HQ",
-  known: ["Harbor Cafe Guest", "Pine Street Loft", "Avery’s iPhone"],
+  known: ["Harbor Cafe Guest", "Pine Street Loft", "Avery’s iPhone", "Saltmarsh Studio 5G"],
   other: ["Hollis Studio", "Northwind 5G", "Library Public", "Saltmarsh Guest"],
 }
 
@@ -115,7 +217,12 @@ const apps = [
   { id: "reminders", name: "Reminders", color: "indigo" as const },
 ]
 
-const alertSounds = ["Boop", "Breeze", "Bubble", "Crystal", "Funky", "Jump", "Mezzo", "Pebble", "Pluck", "Pong", "Sonar", "Submerge"]
+const languages = [
+  { id: "en-US", name: "English (US)", native: "English (US)" },
+  { id: "es-MX", name: "Spanish (Mexico)", native: "Español (México)" },
+  { id: "ja", name: "Japanese", native: "日本語" },
+  { id: "fr-CA", name: "French (Canada)", native: "Français (Canada)" },
+]
 
 const outputs = [
   { id: "speakers", name: "MacBook Pro Speakers", kind: "Built-in" },
@@ -172,6 +279,18 @@ type SettingsState = {
   resolution: string
   lowPower: string
   optimizedCharging: boolean
+  knownNetworks: string[]
+  languages: string[]
+  boldText: boolean
+  buttonShapes: boolean
+  onOffLabels: boolean
+  reduceTransparency: boolean
+  increaseContrast: boolean
+  largerSizes: boolean
+  textSize: number
+  autoUpdate: boolean
+  autoTime: boolean
+  hour24: boolean
 }
 
 const initialSettings: SettingsState = {
@@ -211,20 +330,35 @@ const initialSettings: SettingsState = {
   resolution: "default",
   lowPower: "battery",
   optimizedCharging: true,
+  knownNetworks: networks.known,
+  languages: languages.map((language) => language.id),
+  boldText: false,
+  buttonShapes: false,
+  onOffLabels: false,
+  reduceTransparency: false,
+  increaseContrast: false,
+  largerSizes: false,
+  textSize: 3,
+  autoUpdate: true,
+  autoTime: true,
+  hour24: false,
 }
 
 export {
   accents,
   accountPane,
-  alertSounds,
   apps,
   devices,
   initialSettings,
+  languages,
   networks,
   outputs,
   paneById,
   paneGroups,
   panes,
+  pickers,
+  screenIds,
+  screenTitle,
   searchPanes,
 }
-export type { Pane, PaneId, SettingsState }
+export type { Pane, PaneId, PickerKey, ScreenId, SettingsState, SubpageId }

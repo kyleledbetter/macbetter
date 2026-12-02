@@ -61,6 +61,7 @@ import {
   Volume2Icon,
   WrenchIcon,
 } from "lucide-react"
+import { createScrollAreaController } from "@ui-sdk/react/scroll-area"
 import * as React from "react"
 import { Markdown } from "@/components/ai/markdown"
 import { ToolGlyph } from "./icons"
@@ -372,19 +373,19 @@ type ThreadProps = {
 /** The conversation: it follows the reply while you're at the end of it. */
 function Thread({ turns, title, busy, onShowSources, className, style, children }: ThreadProps) {
   const actions = React.useMemo(() => ({ onShowSources }), [onShowSources])
-  const viewport = React.useRef<HTMLDivElement>(null)
+  const [controller] = React.useState(createScrollAreaController)
   const lastSent = [...turns].reverse().find((turn) => turn.from === "user")?.id
   const seen = React.useRef(lastSent)
-  // Sending brings the thread to its end, even if you'd scrolled up to read; from there it follows the reply.
+  // Sending brings the thread to its end, even if you'd scrolled up to read, and it follows the reply from there.
   React.useEffect(() => {
     if (lastSent === seen.current) return
     seen.current = lastSent
-    viewport.current?.scrollTo({ top: viewport.current.scrollHeight, behavior: "smooth" })
-  }, [lastSent])
+    controller.scrollToEnd({ behavior: "smooth" })
+  }, [lastSent, controller])
   return (
     <ThreadContext.Provider value={actions}>
-      <Chat busy={busy} className={className} style={style}>
-        <ChatViewport ref={viewport} aria-label={title}>
+      <Chat busy={busy} controller={controller} className={className} style={style}>
+        <ChatViewport aria-label={title}>
           <ChatContent>
             {turns.map((turn, index) => {
               const latest = index === turns.length - 1

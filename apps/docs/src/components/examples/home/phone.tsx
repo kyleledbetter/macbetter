@@ -6,8 +6,8 @@ import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuSeparator, MenuTrigger }
 import {
   NavigationBar,
   NavigationBarBackButton,
-  NavigationBarLeading,
   NavigationBarTrailing,
+  NavigationScreen,
   NavigationStack,
 } from "macbetter/navigation-bar"
 import { TabBar, TabBarItem, TabBarList, TabBarPanel } from "macbetter/tab-bar"
@@ -134,7 +134,8 @@ function newAutomation() {
 function PhoneHome() {
   const { homeId } = useHome()
   const { frameless } = useStage()
-  const [room, setRoom] = React.useState<RoomId | null>(null)
+  // The rooms pushed on the Home tab: one at most, as in the Home app.
+  const [path, setPath] = React.useState<RoomId[]>([])
   const [control, setControl] = React.useState<string | null>(null)
   const [editing, setEditing] = React.useState<string | null>(null)
   const [adding, setAdding] = React.useState(false)
@@ -147,37 +148,37 @@ function PhoneHome() {
 
   return (
     <OpenerContext.Provider value={opener}>
-      <HomeBackdrop className="ex-app-root ex-home-phone" aspect={390 / 844} {...wallpaperFor(homeId, tab === "home" ? room : null)}>
+      <HomeBackdrop className="ex-app-root ex-home-phone" aspect={390 / 844} {...wallpaperFor(homeId, null)}>
         <TabBar value={tab} onValueChange={(value) => setTab(String(value))} className="ex-home-tabs">
           <TabBarPanel value="home">
-            {/* Keyed by screen, so a room opens at its top rather than at the Home tab's scroll position. */}
-            <NavigationStack key={room ?? "home"} className="ex-home-stack">
-              {room ? (
-                <>
-                  <NavigationBar title={roomName(room)} largeTitle>
-                    <NavigationBarLeading>
-                      <NavigationBarBackButton onClick={() => setRoom(null)}>{homeName}</NavigationBarBackButton>
-                    </NavigationBarLeading>
+            <NavigationStack path={path} onPathChange={(next) => setPath(next as RoomId[])} className="ex-home-stack">
+              <NavigationScreen title={homeName} className="ex-home-screen">
+                <NavigationBar largeTitle>
+                  <NavigationBarTrailing>
+                    <AddMenu
+                      onAccessory={() => setAdding(true)}
+                      onAutomation={() => {
+                        setTab("automation")
+                        setEditing(newAutomation())
+                      }}
+                    />
+                    <HomeMenu />
+                  </NavigationBarTrailing>
+                </NavigationBar>
+                <HomeOverview onRoom={(room) => setPath([room])} />
+              </NavigationScreen>
+              {path.map((room) => (
+                <NavigationScreen key={room} value={room} title={roomName(room)} className="ex-home-screen">
+                  {/* Each room has its own wallpaper, which slides in with it. */}
+                  <div className="ex-home-screen-wallpaper" aria-hidden="true">
+                    <HomeBackdrop aspect={390 / 844} {...wallpaperFor(homeId, room)} />
+                  </div>
+                  <NavigationBar largeTitle>
+                    <NavigationBarBackButton />
                   </NavigationBar>
                   <RoomView room={room} />
-                </>
-              ) : (
-                <>
-                  <NavigationBar title={homeName} largeTitle>
-                    <NavigationBarTrailing>
-                      <AddMenu
-                        onAccessory={() => setAdding(true)}
-                        onAutomation={() => {
-                          setTab("automation")
-                          setEditing(newAutomation())
-                        }}
-                      />
-                      <HomeMenu />
-                    </NavigationBarTrailing>
-                  </NavigationBar>
-                  <HomeOverview onRoom={setRoom} />
-                </>
-              )}
+                </NavigationScreen>
+              ))}
             </NavigationStack>
           </TabBarPanel>
           <TabBarPanel value="automation">
@@ -189,7 +190,7 @@ function PhoneHome() {
                   </Button>
                 </NavigationBarTrailing>
               </NavigationBar>
-              <AutomationList onOpen={setEditing} />
+              <AutomationList onOpen={setEditing} onAdd={() => setEditing(newAutomation())} />
             </NavigationStack>
           </TabBarPanel>
           <TabBarList aria-label="Home">
@@ -253,4 +254,5 @@ function PhoneApp() {
   )
 }
 
-export { PhoneApp }
+export { AddMenu, HomeMenu, InScreenConfirm, newAutomation, PhoneApp }
+export type { Pending }

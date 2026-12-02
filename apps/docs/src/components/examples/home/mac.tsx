@@ -15,7 +15,15 @@ import {
 } from "macbetter/menu"
 import { Sidebar, SidebarItem, SidebarSection } from "macbetter/sidebar"
 import { Toolbar, ToolbarSpacer, ToolbarTitle } from "macbetter/toolbar"
-import { Window, WindowAppName, WindowBody, WindowSidebar, WindowSidebarHeader, WindowTitlebar } from "macbetter/window"
+import {
+  Window,
+  WindowAppName,
+  WindowBody,
+  WindowSidebar,
+  WindowSidebarHeader,
+  WindowSidebarToggle,
+  WindowTitlebar,
+} from "macbetter/window"
 import { Armchair } from "@phosphor-icons/react/dist/ssr/Armchair"
 import { Bed } from "@phosphor-icons/react/dist/ssr/Bed"
 import { Car } from "@phosphor-icons/react/dist/ssr/Car"
@@ -83,7 +91,7 @@ function MacHome() {
     <OpenerContext.Provider value={popover}>
       <MacFrame>
         <Window aria-label="Home" className="ex-home-window">
-          <WindowSidebar>
+          <WindowSidebar resizable minWidth={180} defaultWidth={220} maxWidth={300} autoSaveId="home-example-sidebar">
             <WindowSidebarHeader>
               <Menu>
                 <MenuTrigger variant="plain" tone="neutral" aria-label={`Home: ${home.name}`}>
@@ -131,6 +139,7 @@ function MacHome() {
             </Sidebar>
           </WindowSidebar>
           <WindowTitlebar>
+            <WindowSidebarToggle />
             <Toolbar aria-label={title ?? "Home"}>
               <ToolbarTitle subtitle={subtitle}>{title}</ToolbarTitle>
               <ToolbarSpacer />
@@ -159,7 +168,7 @@ function MacHome() {
                   <RoomView room={place.room} />
                 ) : (
                   <div className="ex-home-mac-automation">
-                    <AutomationList onOpen={setEditing} />
+                    <AutomationList onOpen={setEditing} onAdd={add} />
                   </div>
                 )}
               </div>

@@ -1,0 +1,195 @@
+/*
+ * Changelog: apple.com release notes. One narrow column, each release a section with
+ * its version large, the date and links under it in secondary text, then its notes.
+ * Everything here is prefixed `changelog-`.
+ */
+
+.changelog .docs-eyebrow + h1 {
+  margin-top: 12px;
+}
+
+.changelog-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin: 24px 0 0;
+  font-size: var(--type-body-reduced);
+  letter-spacing: var(--type-body-reduced-track);
+}
+
+.changelog-sources a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 4px;
+  color: var(--site-link);
+}
+
+.changelog-sources svg {
+  width: 14px;
+  height: 14px;
+}
+
+.changelog-release {
+  margin-top: 72px;
+  padding-top: 56px;
+  border-top: 1px solid var(--site-hairline);
+  /* Clear of the fixed header when a version is linked to. */
+  scroll-margin-top: calc(var(--docs-header-height) + 24px);
+}
+
+.changelog-release:first-of-type {
+  margin-top: 40px;
+}
+
+.changelog-release-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.changelog .changelog-version {
+  margin: 0;
+  font-size: var(--type-callout);
+  letter-spacing: var(--type-callout-track);
+  scroll-margin-top: calc(var(--docs-header-height) + 24px);
+}
+
+.changelog-latest {
+  flex: none;
+}
+
+.changelog .changelog-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 8px 0 0;
+  color: var(--site-label-secondary);
+  font-size: var(--type-body-reduced);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--type-body-reduced-track);
+}
+
+.changelog .changelog-meta a {
+  color: var(--site-link);
+}
+
+.changelog .changelog-summary {
+  margin: 20px 0 0;
+  color: var(--site-label-secondary);
+  font-family: var(--font-display);
+  font-size: var(--type-intro);
+  line-height: var(--leading-read);
+  letter-spacing: var(--type-intro-track);
+}
+
+.changelog-summary :where(code) {
+  font-size: 0.8em;
+}
+
+/* In this release: chips to the pages it added. */
+.changelog-highlights {
+  margin-top: 28px;
+}
+
+.changelog-highlights-title {
+  margin: 0 0 10px;
+  color: var(--site-label-secondary);
+  font-family: var(--font-text);
+  font-size: var(--type-caption);
+  font-weight: 600;
+  line-height: var(--leading-tight);
+  letter-spacing: var(--type-caption-track);
+}
+
+.changelog-highlights ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.changelog-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 14px 5px 11px;
+  border-radius: 999px;
+  background: var(--site-tile);
+  box-shadow: inset 0 0 0 1px var(--site-hairline);
+  color: var(--site-label);
+  font-family: var(--font-text);
+  font-size: var(--type-body-reduced);
+  line-height: var(--leading-tight);
+  letter-spacing: var(--type-body-reduced-track);
+  transition: background-color var(--mb-duration-fast) var(--mb-ease-out);
+}
+
+.changelog-chip svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  color: var(--site-link);
+}
+
+.changelog-chip:active {
+  background: var(--mb-fill-secondary);
+}
+
+.changelog-chip:focus-visible,
+.changelog-sources a:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .changelog-chip:hover {
+    background: var(--mb-fill-tertiary);
+  }
+
+  .changelog-sources a:hover {
+    text-decoration: underline;
+    text-underline-offset: 0.14em;
+  }
+}
+
+/* The notes themselves, in the docs' reading type. */
+.changelog-entry {
+  margin-top: 28px;
+}
+
+.changelog-entry > :first-child {
+  margin-top: 0;
+}
+
+.changelog .changelog-entry h3 {
+  margin: 1.7em 0 0.4em;
+}
+
+.changelog-entry a :where(code, strong) {
+  color: var(--site-link);
+}
+
+.changelog-entry li {
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 734px) {
+  .changelog .changelog-version {
+    font-size: var(--type-eyebrow-elevated);
+  }
+
+  .changelog .changelog-summary {
+    font-size: var(--type-tout);
+  }
+
+  .changelog-release {
+    margin-top: 56px;
+    padding-top: 44px;
+  }
+}

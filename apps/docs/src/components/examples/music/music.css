@@ -5,13 +5,32 @@
   flex: none;
 }
 
-/* Album grid */
+/* Album grid: it reflows with the width it's given, not the window's. */
+
+.ex-music-scroll,
+.ex-music-screen {
+  container-type: inline-size;
+}
 
 .ex-album-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 22px 18px;
   padding: 20px 22px 120px;
+}
+
+@container (width < 640px) {
+  .ex-album-grid:not(.ex-album-grid-touch) {
+    grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+    gap: 18px 14px;
+    padding-inline: 16px;
+  }
+}
+
+@container (width >= 1000px) {
+  .ex-album-grid:not(.ex-album-grid-touch) {
+    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  }
 }
 
 .ex-album {
@@ -47,7 +66,7 @@
   color: var(--mb-label-secondary);
 }
 
-.ex-album-grid:not([data-titles]) :is(.ex-album-title, .ex-album-artist) {
+.ex-album-grid:not([data-titles]):not(.ex-album-grid-touch) :is(.ex-album-title, .ex-album-artist) {
   display: none;
 }
 
@@ -56,13 +75,32 @@
   display: block;
 }
 
+.ex-album-open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+}
+
+.ex-album-open .ex-art {
+  transition: filter var(--mb-duration-fast) var(--mb-ease-out);
+}
+
+.ex-album-open:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-focus-ring);
+  outline-offset: 3px;
+}
+
+/* The round play button sits on the cover's lower leading corner, as in Music on the Mac. */
 .ex-album-play {
   position: absolute;
-  inset: calc(50% - 22px - 3px) auto auto calc(50% - 22px);
+  inset: auto auto 16px 10px;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 32px;
+  height: 32px;
   border: 0;
   border-radius: 50%;
   background: rgb(0 0 0 / 0.55);
@@ -74,11 +112,24 @@
 }
 
 .ex-album-play svg {
-  width: 18px;
-  height: 18px;
+  width: 14px;
+  height: 14px;
 }
 
-.ex-album:hover .ex-album-play,
+@media (hover: hover) and (pointer: fine) {
+  .ex-album:hover .ex-album-play {
+    opacity: 1;
+  }
+
+  .ex-album:hover .ex-album-open .ex-art {
+    filter: brightness(0.86);
+  }
+
+  .ex-album-play:hover {
+    background: var(--mb-accent);
+  }
+}
+
 .ex-album[data-current] .ex-album-play,
 .ex-album-play:focus-visible {
   opacity: 1;
@@ -100,6 +151,273 @@ button.ex-album:focus-visible {
 
 button.ex-album:active .ex-art {
   scale: 0.97;
+}
+
+/* Album and playlist header */
+
+.ex-collection {
+  display: flex;
+  align-items: flex-end;
+  gap: 24px;
+  padding: 24px 28px 18px;
+}
+
+.ex-collection-art {
+  flex: none;
+  width: 200px;
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.12), var(--mb-shadow-3);
+}
+
+.ex-collection-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ex-collection-title {
+  margin: 0;
+  font: var(--mb-text-title-1);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.ex-collection-subtitle {
+  margin: 0;
+  color: var(--mb-accent-text);
+  font: var(--mb-text-title-3);
+  font-weight: 500;
+}
+
+.ex-collection-meta {
+  margin: 2px 0 0;
+  color: var(--mb-label-secondary);
+  font: var(--mb-text-footnote);
+}
+
+.ex-collection-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ex-collection-button svg {
+  width: 1em;
+  height: 1em;
+}
+
+@scope ([data-platform="ios"], [data-platform="ipados"]) to (:scope [data-platform]) {
+  .ex-collection {
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    padding: 4px 20px 10px;
+    text-align: center;
+  }
+
+  .ex-collection-art {
+    width: min(64%, 260px);
+  }
+
+  .ex-collection-text {
+    justify-items: center;
+    width: 100%;
+  }
+
+  .ex-collection-title {
+    font: 600 22px/28px var(--mb-font-display);
+    letter-spacing: -0.02em;
+  }
+
+  .ex-collection-subtitle {
+    font: 400 20px/25px var(--mb-font);
+  }
+
+  .ex-collection-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    max-width: 380px;
+  }
+
+  .ex-collection-button {
+    width: 100%;
+    font-weight: 600;
+  }
+}
+
+/* Song rows */
+
+.ex-track-lead {
+  grid-column: 1;
+  grid-row: 1 / -1;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  margin-inline-end: 12px;
+  color: var(--mb-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-song-art {
+  position: relative;
+  grid-column: 1;
+  grid-row: 1 / -1;
+  display: grid;
+  place-items: center;
+  margin-inline-end: 12px;
+}
+
+.ex-song-art > .ex-bars {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: rgb(0 0 0 / 0.45);
+  color: #fff;
+}
+
+.ex-song-art .ex-art {
+  box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 0.12);
+}
+
+.ex-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Music on iPhone leaves durations out of album and playlist rows. */
+@scope ([data-platform="ios"]) to (:scope [data-platform]) {
+  .ex-track-time {
+    display: none;
+  }
+}
+
+.ex-tracks [data-playing] .mb-list-row-title {
+  font-weight: 600;
+}
+
+/* The playing indicator: four bars that bounce while playing and rest while paused. */
+.ex-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+  height: 12px;
+  color: var(--mb-accent-text);
+}
+
+.ex-song-art > .ex-bars {
+  height: auto;
+  align-items: center;
+}
+
+.ex-bars > span {
+  width: 2.5px;
+  height: 12px;
+  border-radius: 1px;
+  background: currentColor;
+  transform-origin: bottom;
+  scale: 1 0.35;
+}
+
+.ex-bars[data-playing] > span {
+  animation: ex-bars 900ms ease-in-out infinite alternate;
+}
+
+.ex-bars > span:nth-child(2) {
+  animation-delay: -300ms;
+  scale: 1 0.7;
+}
+
+.ex-bars > span:nth-child(3) {
+  animation-delay: -600ms;
+  scale: 1 0.5;
+}
+
+.ex-bars > span:nth-child(4) {
+  animation-delay: -150ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ex-bars[data-playing] > span {
+    animation: none;
+  }
+}
+
+@keyframes ex-bars {
+  from {
+    scale: 1 0.25;
+  }
+  to {
+    scale: 1 1;
+  }
+}
+
+/* Mac tables */
+
+.ex-mac-detail {
+  padding-bottom: 110px;
+}
+
+.ex-mac-tracks {
+  margin-inline: 20px;
+  width: calc(100% - 40px);
+}
+
+.ex-mac-detail .ex-playlist-songs {
+  padding-inline: 20px;
+  background: transparent;
+}
+
+.ex-col-number {
+  position: relative;
+  width: 40px;
+  color: var(--mb-label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-col-time {
+  width: 72px;
+}
+
+.ex-row-play {
+  position: absolute;
+  inset: 0 4px 0 auto;
+  display: none;
+  place-items: center;
+  width: 24px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--mb-label);
+}
+
+.ex-row-play svg {
+  width: 12px;
+  height: 12px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .ex-mac-tracks .mb-table-row:hover .ex-row-play {
+    display: grid;
+  }
+
+  .ex-mac-tracks .mb-table-row:hover :is(.ex-track-number, .ex-bars) {
+    visibility: hidden;
+  }
+}
+
+.ex-mac-tracks [data-playing] {
+  font-weight: 600;
+}
+
+.ex-song-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.ex-music-empty.mb-content-unavailable {
+  flex: 1 1 auto;
+  min-height: 320px;
 }
 
 /* Mac window */
@@ -237,7 +555,11 @@ button.ex-album:active .ex-art {
   min-width: 0;
 }
 
-/* iPhone */
+/* iPhone and iPad */
+
+.ex-music-screen {
+  background: var(--mb-bg);
+}
 
 .ex-music-list .mb-list-row {
   color: var(--mb-label);
@@ -262,26 +584,99 @@ button.ex-album:active .ex-art {
   font-weight: 700;
 }
 
-.ex-album-grid-phone {
+.ex-album-grid-touch {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px 14px;
-  padding: 0 16px 170px;
+  padding: 4px 16px 24px;
 }
 
-.ex-album-grid-phone.ex-album-grid-shelf {
-  padding-bottom: 4px;
+@container (width >= 600px) {
+  .ex-album-grid-touch {
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 24px 20px;
+    padding-inline: 20px;
+  }
 }
 
-.ex-album-grid-phone .ex-album {
+.ex-album-grid-touch .ex-album {
   font: var(--mb-text-subheadline);
 }
 
-.ex-mini {
+.ex-genres {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  padding: 0 16px 24px;
+}
+
+.ex-genre {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  text-align: start;
+}
+
+.ex-genre-art {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+}
+
+.ex-genre-name {
   position: absolute;
-  z-index: 21;
-  inset-inline: 20px;
-  bottom: calc(var(--mb-tab-bar-margin) + var(--mb-tab-bar-height) + 8px);
+  inset: auto 10px 8px;
+  color: #fff;
+  font: var(--mb-text-headline);
+  text-shadow: 0 1px 6px rgb(0 0 0 / 0.35);
+}
+
+.ex-genre:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-focus-ring);
+  outline-offset: 2px;
+}
+
+.ex-genre:active {
+  scale: 0.97;
+}
+
+/*
+ * The mini player rides in the tab view's content, above the tab bar on iPhone and at the
+ * bottom of the content on iPad, and every tab's stack scrolls its last row clear of it.
+ */
+.ex-music-tabs > .mb-tab-view-content {
+  --ex-tab-inset: var(--mb-content-inset-bottom, var(--mb-safe-bottom, 0px));
+}
+
+.ex-music-tabs .mb-tab-view-panel {
+  --mb-content-inset-bottom: calc(var(--ex-tab-inset) + 64px);
+}
+
+.ex-music-tabs .mb-tab-view-outlet {
+  pointer-events: none;
+}
+
+.ex-mini-dock {
   display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  padding: 0 20px calc(var(--ex-tab-inset) - 4px);
+}
+
+.ex-music-tabs[data-layout="sidebar"] .ex-mini-dock {
+  padding-bottom: calc(var(--ex-tab-inset) + 14px);
+}
+
+.ex-mini-dock > .ex-mini {
+  pointer-events: auto;
+}
+
+.ex-mini {
+  display: flex;
+  width: 100%;
+  max-width: 460px;
   align-items: center;
   gap: 2px;
   height: 52px;
@@ -342,6 +737,7 @@ button.ex-album:active .ex-art {
 
 .ex-mini-button:active {
   background: var(--mb-fill-tertiary);
+  scale: 0.92;
 }
 
 :is(.ex-mini-open, .ex-mini-button, .ex-np-button):focus-visible {
@@ -522,4 +918,114 @@ button.ex-album:active .ex-art {
 .ex-np-small svg {
   width: 22px;
   height: 22px;
+}
+
+.ex-np-button[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.18);
+  color: #fff;
+}
+
+/* Up Next replaces the cover with the queue; the transport stays where it was. */
+.ex-np-compact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 6px;
+}
+
+.ex-np-compact-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ex-np-compact .ex-np-title {
+  overflow: hidden;
+  font-size: 17px;
+  line-height: 22px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.ex-np-queue {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-height: 0;
+  margin-inline: -16px;
+}
+
+.ex-np-queue-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 6px;
+}
+
+.ex-np-queue-head > div {
+  flex: 1;
+}
+
+.ex-np-queue-title {
+  margin: 0;
+  font: var(--mb-text-headline);
+}
+
+.ex-np-queue-from {
+  margin: 0;
+  color: rgb(255 255 255 / 0.6);
+  font: var(--mb-text-footnote);
+}
+
+.ex-np-chip {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 28px;
+  border: 0;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255 / 0.8);
+}
+
+.ex-np-chip svg {
+  width: 16px;
+  height: 16px;
+}
+
+.ex-np-chip[aria-pressed="true"] {
+  background: rgb(255 255 255 / 0.85);
+  color: #1b1b1d;
+}
+
+.ex-np-chip:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-focus-ring);
+}
+
+.ex-np-queue-list .mb-list-item {
+  --mb-list-row-swipe-bg: transparent;
+}
+
+.ex-np-queue-list.mb-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  background: transparent;
+}
+
+.ex-np-queue-list .mb-list-row-subtitle {
+  color: rgb(255 255 255 / 0.6);
+}
+
+.ex-np-queue-empty {
+  margin: 12px 16px;
+  color: rgb(255 255 255 / 0.6);
+  font: var(--mb-text-subheadline);
+}
+
+/*
+ * A stack's top screen sets visibility: visible, which beats the hidden it inherits from a tab
+ * view panel that isn't selected, so a later tab's screen would paint over the selected one.
+ */
+.ex-music-tabs .mb-tab-view-panel:not([data-selected]) .mb-navigation-screen {
+  visibility: hidden;
 }

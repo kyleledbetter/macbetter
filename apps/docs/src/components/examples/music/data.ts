@@ -45,19 +45,81 @@ const albums: Album[] = covers.map((cover, i) => ({
   tracks: titles[i].map((title, t) => ({ title, length: 168 + ((i * 37 + t * 53) % 110) })),
 }))
 
-type Playlist = { name: string; curator: string; art: { variant: ArtworkVariant; palette: ArtworkPalette } }
+/** A song is a track of an album: `"album-id:track-index"`. */
+type SongId = `${string}:${number}`
+
+type Playlist = {
+  id: string
+  name: string
+  curator: string
+  art: { variant: ArtworkVariant; palette: ArtworkPalette }
+  songs: SongId[]
+}
 
 const playlists: Playlist[] = [
-  { name: "Late Night Focus", curator: "Made for You", art: { variant: "aurora", palette: "dusk" } },
-  { name: "Sunday Run", curator: "Made for You", art: { variant: "mosaic", palette: "sunset" } },
-  { name: "Dinner Party", curator: "Maya Okafor", art: { variant: "bloom", palette: "ember" } },
-  { name: "Road Trip 2026", curator: "Theo Brandt", art: { variant: "mosaic", palette: "ocean" } },
+  {
+    id: "late-night-focus",
+    name: "Late Night Focus",
+    curator: "Made for You",
+    art: { variant: "aurora", palette: "dusk" },
+    songs: ["low-tide:0", "quiet-hours:1", "night-garden:3", "paper-moons:2", "low-tide:3", "quiet-hours:3"],
+  },
+  {
+    id: "sunday-run",
+    name: "Sunday Run",
+    curator: "Made for You",
+    art: { variant: "mosaic", palette: "sunset" },
+    songs: ["bright-static:0", "overland:1", "kiln:2", "bright-static:2", "golden-hour-tapes:4"],
+  },
+  {
+    id: "dinner-party",
+    name: "Dinner Party",
+    curator: "Maya Okafor",
+    art: { variant: "bloom", palette: "ember" },
+    songs: ["quiet-hours:0", "evergreen:1", "golden-hour-tapes:1", "fieldwork:2", "night-garden:0"],
+  },
+  {
+    id: "road-trip-2026",
+    name: "Road Trip 2026",
+    curator: "Theo Brandt",
+    art: { variant: "mosaic", palette: "ocean" },
+    songs: ["overland:0", "overland:3", "fieldwork:3", "golden-hour-tapes:0", "evergreen:4", "paper-moons:0"],
+  },
+  { id: "workout", name: "Workout", curator: "Avery Chen", art: { variant: "rays", palette: "citrus" }, songs: [] },
 ]
+
+const genres = [
+  { name: "Indie", palette: "sunset" },
+  { name: "Ambient", palette: "ocean" },
+  { name: "Folk", palette: "forest" },
+  { name: "Electronic", palette: "ember" },
+  { name: "Jazz", palette: "glacier" },
+  { name: "Dream Pop", palette: "berry" },
+] as const satisfies readonly { name: string; palette: ArtworkPalette }[]
+
+function songOf(id: SongId) {
+  const [albumId, index] = id.split(":")
+  const album = albums.find((item) => item.id === albumId) ?? albums[0]
+  return { id, album, index: Number(index), track: album.tracks[Number(index)] }
+}
+
+type Song = ReturnType<typeof songOf>
+
+/** Every song in the library, album by album. */
+const songs: Song[] = albums.flatMap((album) => album.tracks.map((_, index) => songOf(`${album.id}:${index}`)))
+
+function albumById(id: string) {
+  return albums.find((album) => album.id === id)
+}
+
+function minutes(album: Album) {
+  return Math.round(album.tracks.reduce((total, track) => total + track.length, 0) / 60)
+}
 
 function time(seconds: number) {
   const s = Math.max(0, Math.round(seconds))
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`
 }
 
-export { albums, playlists, time }
-export type { Album, Playlist }
+export { albumById, albums, genres, minutes, playlists, songOf, songs, time }
+export type { Album, Playlist, Song, SongId }

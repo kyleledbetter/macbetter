@@ -6,7 +6,7 @@ import * as React from "react"
 import { ExampleShell, MacFrame, Pad, Phone, useStage } from "../shell"
 import { App } from "./app"
 
-/** A Mac window you can narrow, to watch the same app go from three panes to a tab bar. */
+/** A Mac window you can narrow, to watch the same app go from sidebar, list and inspector to one pushed column. */
 function ResizableMac() {
   const { width: stage, preview } = useStage()
   const room = Math.min(stage, 1320)
@@ -14,9 +14,9 @@ function ResizableMac() {
   const width = Math.min(chosen ?? room, room)
   return (
     <MacFrame>
-      <div className="ex-inbox-stage">
+      <div className="ex-rem-stage">
         {preview ? null : (
-          <div className="ex-inbox-width mb-glass" data-shape="capsule">
+          <div className="ex-rem-width mb-glass" data-shape="capsule">
             <span aria-hidden="true">Window width</span>
             <Slider
               thumbLabel="Window width"
@@ -31,7 +31,7 @@ function ResizableMac() {
             </output>
           </div>
         )}
-        <div className="ex-inbox-window" style={{ width }}>
+        <div className="ex-rem-window" style={{ width }}>
           <App />
         </div>
       </div>
@@ -39,18 +39,18 @@ function ResizableMac() {
   )
 }
 
-function InboxApp() {
+function RemindersApp() {
   const { platform } = useStage()
   if (platform === "ios") {
     return (
-      <Phone label="Inbox on iPhone">
+      <Phone label="Reminders on iPhone">
         <App />
       </Phone>
     )
   }
   if (platform === "ipados") {
     return (
-      <Pad label="Inbox on iPad">
+      <Pad label="Reminders on iPad">
         <App />
       </Pad>
     )
@@ -62,12 +62,12 @@ function InboxApp() {
   )
 }
 
-function InboxExample() {
+function RemindersExample() {
   return (
-    <ExampleShell title="Inbox" platforms={["macos", "ipados", "ios"]}>
-      <InboxApp />
+    <ExampleShell title="Reminders" platforms={["macos", "ipados", "ios"]}>
+      <RemindersApp />
     </ExampleShell>
   )
 }
 
-export { InboxApp, InboxExample }
+export { RemindersApp, RemindersExample }

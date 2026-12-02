@@ -12,11 +12,21 @@ import {
 } from "macbetter/accessory-tile"
 import { Artwork, type ArtworkProps } from "macbetter/artwork"
 import { CameraTile } from "macbetter/camera-view"
+import {
+  ContentUnavailable,
+  ContentUnavailableDescription,
+  ContentUnavailableIcon,
+  ContentUnavailableTitle,
+} from "macbetter/content-unavailable"
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "macbetter/context-menu"
 import { EnergyReadout } from "macbetter/energy-readout"
 import { HomeSection, HomeSectionHeader, HomeSectionSummary, HomeSectionTitle } from "macbetter/home-section"
 import { HomeStatus, HomeStatusItem } from "macbetter/home-status"
+import { MenuItem, MenuItemIcon, MenuSeparator } from "macbetter/menu"
 import { Popover, PopoverContent, PopoverTitle, PopoverTrigger } from "macbetter/popover"
 import { SceneRow, SceneTile } from "macbetter/scene-tile"
+import { toast } from "macbetter/toast"
+import { PlugZapIcon, SettingsIcon, SlidersHorizontalIcon, StarIcon } from "lucide-react"
 import * as React from "react"
 import { AccessoryControls, ControlsHeader } from "./controls"
 import { forecast, homes, roomWallpapers, scenes, type Accessory, type RoomId } from "./data"
@@ -32,6 +42,7 @@ import {
   sceneActive,
   statusOf,
   toggle,
+  update,
   useHome,
   type CategoryId,
 } from "./store"
@@ -60,6 +71,7 @@ function toggleLabel(a: Accessory) {
 
 function Tile({ accessory, showRoom, large }: { accessory: Accessory; showRoom?: boolean; large?: boolean }) {
   const opener = React.useContext(OpenerContext)
+  const [controlsOpen, setControlsOpen] = React.useState(false)
   const unreachable = accessory.reachable === false
   const transitioning =
     (accessory.kind === "lock" && accessory.target !== accessory.state) ||
@@ -81,7 +93,7 @@ function Tile({ accessory, showRoom, large }: { accessory: Accessory; showRoom?:
     </AccessoryTileDetail>
   )
 
-  return (
+  const tile = (
     <AccessoryTile
       tint={tintOf(accessory)}
       size={large ? "lg" : "md"}
@@ -103,7 +115,7 @@ function Tile({ accessory, showRoom, large }: { accessory: Accessory; showRoom?:
         </AccessoryTileIcon>
       )}
       {opener.kind === "popover" ? (
-        <Popover>
+        <Popover open={controlsOpen} onOpenChange={setControlsOpen}>
           <PopoverTrigger render={detail} />
           <PopoverContent className="ex-home-popover" side="bottom">
             <PopoverTitle className="mb-visually-hidden">{accessory.name}</PopoverTitle>
@@ -115,6 +127,42 @@ function Tile({ accessory, showRoom, large }: { accessory: Accessory; showRoom?:
         detail
       )}
     </AccessoryTile>
+  )
+
+  // The Home app keeps a tile's other commands behind a long press, or a right-click on the Mac.
+  return (
+    <ContextMenu
+      onAction={(action) => {
+        if (action === "favorite") update(accessory.id, { favorite: !accessory.favorite })
+        else if (action === "details") {
+          if (opener.kind === "sheet") opener.open(accessory.id)
+          else setControlsOpen(true)
+        } else if (action === "room") toast(`${roomName(accessory.room)} settings`)
+      }}
+    >
+      <ContextMenuTrigger render={tile} />
+      <ContextMenuContent>
+        <MenuItem value="details">
+          <MenuItemIcon>
+            <SlidersHorizontalIcon />
+          </MenuItemIcon>
+          Accessory Details
+        </MenuItem>
+        <MenuItem value="favorite">
+          <MenuItemIcon>
+            <StarIcon />
+          </MenuItemIcon>
+          {accessory.favorite ? "Remove from Favorites" : "Add to Favorites"}
+        </MenuItem>
+        <MenuSeparator />
+        <MenuItem value="room">
+          <MenuItemIcon>
+            <SettingsIcon />
+          </MenuItemIcon>
+          {roomName(accessory.room)} Settings
+        </MenuItem>
+      </ContextMenuContent>
+    </ContextMenu>
   )
 }
 
@@ -307,6 +355,18 @@ function RoomView({ room }: { room: RoomId }) {
     { title: "Power", items: here.filter((a) => a.kind === "outlet") },
     { title: "Sensors", items: here.filter((a) => a.kind === "sensor") },
   ].filter((g) => g.items.length)
+
+  if (!here.length) {
+    return (
+      <ContentUnavailable className="ex-home-empty">
+        <ContentUnavailableIcon>
+          <PlugZapIcon aria-hidden="true" />
+        </ContentUnavailableIcon>
+        <ContentUnavailableTitle>No Accessories</ContentUnavailableTitle>
+        <ContentUnavailableDescription>Accessories you add to {roomName(room)} show here.</ContentUnavailableDescription>
+      </ContentUnavailable>
+    )
+  }
 
   return (
     <div className="ex-home-overview">

@@ -46,7 +46,7 @@ const columns = [
       { href: "/examples/music", label: "Music" },
       { href: "/examples/home", label: "Home" },
       { href: "/examples/assistant", label: "AI Assistant" },
-      { href: "/examples/inbox", label: "Inbox" },
+      { href: "/examples/reminders", label: "Reminders" },
       { href: "/themes", label: "Theme Studio" },
     ],
   },
@@ -54,6 +54,7 @@ const columns = [
     title: "Project",
     links: [
       { href: repo, label: "GitHub" },
+      { href: "/changelog", label: "Changelog" },
       { href: `${repo}/issues`, label: "Report an issue" },
       { href: `${repo}/blob/main/LICENSE`, label: "License" },
       { href: "https://ui-sdk.dev", label: "ui-sdk" },

@@ -48,11 +48,6 @@
   opacity: 0.72;
 }
 
-.ex-sidebar-empty {
-  margin: 12px 10px;
-  color: var(--mb-label-secondary);
-  font: var(--mb-text-callout);
-}
 
 .ex-settings-content {
   max-width: 640px;
@@ -171,13 +166,28 @@
 
 /* iPhone and iPad */
 
-
 .ex-pane-list {
   min-height: auto;
 }
 
-.ex-grouped-stack > .ex-pane-list {
+/* Every screen of the stack is a grouped table, like the Settings app. */
+.ex-settings-screen {
+  background: var(--mb-bg-grouped);
+}
+
+.ex-settings-screen > .ex-pane-list {
   padding-top: 8px;
+  padding-bottom: calc(var(--mb-safe-bottom, 0px) + 24px);
+  background: transparent;
+}
+
+.ex-settings-ios-search {
+  background: transparent;
+}
+
+.ex-settings-empty.mb-content-unavailable {
+  flex: 1 1 auto;
+  min-height: 240px;
 }
 
 .ex-profile-row.mb-list-row {
@@ -196,20 +206,109 @@
   font-weight: 600;
 }
 
-.ex-pad-split {
-  display: grid;
-  grid-template-columns: 400px minmax(0, 1fr);
+/* iPad: the detail column is a stack of its own, so each screen brings its own bar. */
+.ex-settings-split-detail > .mb-navigation-split-view-column-inner > .mb-navigation-split-view-bar {
+  display: none;
 }
 
-.ex-pad-primary {
-  box-shadow: inset calc(var(--mb-hairline) * -1) 0 0 var(--mb-separator);
+.ex-settings-split-detail .mb-navigation-split-view-column-body {
+  overflow: hidden;
 }
 
-.ex-pad-detail-inner {
-  max-width: 640px;
-  margin: 0 auto;
+.ex-settings-split-detail .mb-navigation-split-view-column-body > .ex-settings-stack {
+  flex: 1 1 auto;
 }
 
-.ex-pad-detail-inner .ex-pane-list {
+.ex-settings-split-detail .ex-settings-screen > .ex-pane-list {
+  width: 100%;
+  max-width: 680px;
+  margin-inline: auto;
+}
+
+.ex-settings-split-sidebar .ex-pane-list {
+  padding-bottom: calc(var(--mb-safe-bottom, 0px) + 16px);
   background: transparent;
+}
+
+/* Larger Text: a sample line that grows with the slider. */
+.ex-text-size-row.mb-list-row {
+  min-height: 88px;
+}
+
+.ex-text-size-sample {
+  font-size: calc(13px + var(--ex-text-step, 3) * 2.5px);
+  line-height: 1.25;
+}
+
+.ex-about-hero {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  padding: 12px 0 8px;
+  text-align: center;
+}
+
+.ex-about-device {
+  display: grid;
+  place-items: center;
+  width: 96px;
+  height: 72px;
+  margin-bottom: 6px;
+  color: var(--mb-label-secondary);
+}
+
+.ex-about-device svg {
+  width: 88px;
+  height: 88px;
+  stroke-width: 1;
+}
+
+.ex-selectable {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/*
+ * iPad sidebar: the large title sits in the list and the column's bar shows the small title only
+ * once it has scrolled away, as iPad Settings does. The split view draws a title-2 heading in the
+ * bar instead, so it's hidden until then.
+ */
+.ex-settings-split-sidebar .mb-navigation-split-view-bar-title {
+  grid-column: 2;
+  align-items: center;
+  text-align: center;
+}
+
+.ex-settings-split-sidebar .mb-navigation-split-view-bar-title-text {
+  font: var(--mb-text-headline);
+  opacity: 0;
+  transition: opacity var(--mb-duration-fast) var(--mb-ease-out);
+}
+
+.ex-settings-split-sidebar:has(.mb-navigation-split-view-column-body[data-title-collapsed]) .mb-navigation-split-view-bar-title-text {
+  opacity: 1;
+}
+
+.ex-settings-split-sidebar .ex-settings-large-title {
+  padding-inline: 16px;
+}
+
+/* In the Mac sidebar the empty state sits under the search field, not in the middle of the column. */
+.ex-settings-sidebar > .ex-settings-empty.mb-content-unavailable {
+  flex: none;
+  justify-content: flex-start;
+  min-height: 0;
+  padding-top: 32px;
+}
+
+/* Mac sidebar tiles: a 20pt tile with a 5pt continuous corner, like the ones in System Settings. */
+.ex-settings-tile.ex-tile {
+  border-radius: 5px;
+}
+
+@supports (corner-shape: squircle) {
+  .ex-settings-tile.ex-tile {
+    corner-shape: var(--mb-corner-shape);
+    border-radius: calc(5px * var(--mb-corner-smoothing, 1));
+  }
 }

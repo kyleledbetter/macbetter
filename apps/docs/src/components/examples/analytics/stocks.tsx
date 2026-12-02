@@ -1,9 +1,16 @@
 "use client"
 
-import { Listbox, ListboxItem } from "macbetter/listbox"
+import {
+  ContentUnavailable,
+  ContentUnavailableDescription,
+  ContentUnavailableIcon,
+  ContentUnavailableTitle,
+} from "macbetter/content-unavailable"
+import { List, ListRow, ListRowContent, ListRowSwipeAction, ListRowSwipeActions, ListSection } from "macbetter/list"
+import { NavigationSplitView, NavigationSplitViewContent, NavigationSplitViewDetail } from "macbetter/navigation-split-view"
 import { SegmentedControl, SegmentedControlItem } from "macbetter/segmented-control"
 import { Table, TableBody, TableCell, TableColumn, TableHeader, TableRow } from "macbetter/table"
-import { ChartCandlestickIcon, ChartLineIcon } from "lucide-react"
+import { ChartCandlestickIcon, ChartLineIcon, Trash2Icon } from "lucide-react"
 import * as React from "react"
 import { Sparkline } from "@/components/charts"
 import { Donut, RangeControl, type DonutPart } from "./charts"
@@ -43,33 +50,66 @@ function ChangeChip({ stock }: { stock: Stock }) {
   )
 }
 
-function Watchlist({ value, onValueChange, query }: { value: string; onValueChange: (symbol: string) => void; query: string }) {
+/** Waits as long as a quote refresh would take. */
+function refreshQuotes() {
+  return new Promise((resolve) => setTimeout(resolve, 900))
+}
+
+type WatchlistProps = {
+  symbols: string[]
+  value: string | null
+  onValueChange: (symbol: string) => void
+  onRemove: (symbol: string) => void
+  query: string
+}
+
+/** The symbols you follow. Swipe a row, or open its context menu, to remove it; pull down to refresh. */
+function Watchlist({ symbols, value, onValueChange, onRemove, query }: WatchlistProps) {
   const needle = query.trim().toLowerCase()
-  const shown = stocks.filter((s) => !needle || s.symbol.toLowerCase().includes(needle) || s.name.toLowerCase().includes(needle))
+  const shown = stocks.filter(
+    (s) => symbols.includes(s.symbol) && (!needle || s.symbol.toLowerCase().includes(needle) || s.name.toLowerCase().includes(needle))
+  )
   if (shown.length === 0) {
-    return <p className="ex-stocks-empty">No symbols match “{query.trim()}”.</p>
+    return (
+      <ContentUnavailable size="sm" className="ex-stocks-empty">
+        <ContentUnavailableTitle>{needle ? "No Results" : "No Symbols"}</ContentUnavailableTitle>
+        <ContentUnavailableDescription>
+          {needle ? `No symbols match “${query.trim()}”.` : "Symbols you follow show here."}
+        </ContentUnavailableDescription>
+      </ContentUnavailable>
+    )
   }
   return (
-    <Listbox
-      aria-label="Watchlist"
-      className="ex-watchlist"
-      value={value}
-      onValueChange={(next) => next && onValueChange(next as string)}
-    >
-      {shown.map((stock) => (
-        <ListboxItem key={stock.symbol} value={stock.symbol} className="ex-watch-row" aria-label={`${stock.symbol}, ${stock.name}, ${price.format(stock.last)}`}>
-          <span className="ex-watch-name">
-            <strong>{stock.symbol}</strong>
-            <span>{stock.name}</span>
-          </span>
-          <Sparkline values={sparkline(stock)} baseline={stock.previousClose} width={58} height={28} className="ex-watch-spark" />
-          <span className="ex-watch-price">
-            <span>{price.format(stock.last)}</span>
-            <ChangeChip stock={stock} />
-          </span>
-        </ListboxItem>
-      ))}
-    </Listbox>
+    <List variant="plain" aria-label="Watchlist" className="ex-watchlist" onRefresh={refreshQuotes}>
+      <ListSection>
+        {shown.map((stock) => (
+          <ListRow
+            key={stock.symbol}
+            className="ex-watch-row"
+            aria-current={stock.symbol === value || undefined}
+            aria-label={`${stock.symbol}, ${stock.name}, ${price.format(stock.last)}`}
+            onClick={() => onValueChange(stock.symbol)}
+          >
+            <ListRowContent className="ex-watch-content">
+              <span className="ex-watch-name">
+                <strong>{stock.symbol}</strong>
+                <span>{stock.name}</span>
+              </span>
+              <Sparkline values={sparkline(stock)} baseline={stock.previousClose} width={58} height={28} className="ex-watch-spark" />
+              <span className="ex-watch-price">
+                <span>{price.format(stock.last)}</span>
+                <ChangeChip stock={stock} />
+              </span>
+            </ListRowContent>
+            <ListRowSwipeActions side="trailing" allowsFullSwipe>
+              <ListRowSwipeAction role="destructive" icon={<Trash2Icon />} onAction={() => onRemove(stock.symbol)}>
+                Remove
+              </ListRowSwipeAction>
+            </ListRowSwipeActions>
+          </ListRow>
+        ))}
+      </ListSection>
+    </List>
   )
 }
 
@@ -176,11 +216,11 @@ function Portfolio({ compact: phone }: { compact?: boolean }) {
           <Table aria-label="Holdings" className="ex-holdings">
             <TableHeader>
               <TableColumn>Symbol</TableColumn>
-              <TableColumn align="end">Shares</TableColumn>
-              <TableColumn align="end">Price</TableColumn>
-              <TableColumn align="end">Value</TableColumn>
-              <TableColumn align="end">Today</TableColumn>
-              <TableColumn align="end">Total gain</TableColumn>
+              <TableColumn align="end" priority="detail">Shares</TableColumn>
+              <TableColumn align="end" priority="detail">Price</TableColumn>
+              <TableColumn align="end" priority="secondary">Value</TableColumn>
+              <TableColumn align="end" priority="detail">Today</TableColumn>
+              <TableColumn align="end" priority="detail">Total gain</TableColumn>
             </TableHeader>
             <TableBody>
               {portfolio.rows.map(({ stock, value, dayGain, totalGain }) => (
@@ -230,56 +270,68 @@ type StocksScreenProps = {
   range: StockRange
   onRangeChange: (range: StockRange) => void
   query: string
+  /** Stacks the detail into one column, for a phone. */
   compact?: boolean
+  /** Shows the range control in the detail rather than in the window's toolbar. */
+  inlineRange?: boolean
+  /** In a Mac window, whose toolbar already says Stocks: the list is titled My Symbols. */
+  inWindow?: boolean
 }
 
-function StocksScreen({ range, onRangeChange, query, compact: phone }: StocksScreenProps) {
-  const [symbol, setSymbol] = React.useState("MCBT")
+/**
+ * The watchlist beside the quote, as a list and its detail: side by side in a wide window or on an
+ * iPad, a push with swipe back on an iPhone.
+ */
+function StocksScreen({ range, onRangeChange, query, compact: phone, inlineRange = phone, inWindow }: StocksScreenProps) {
+  const [symbols, setSymbols] = React.useState(() => stocks.map((s) => s.symbol))
+  const [symbol, setSymbol] = React.useState<string | null>("MCBT")
   const [kind, setKind] = React.useState<ChartStyle>("line")
-  const stock = stocks.find((s) => s.symbol === symbol) ?? stocks[0]!
-  const watchId = React.useId()
-  const detail = (
-    <div className="ex-stocks-detail">
-      <Quote stock={stock} range={range} />
-      {phone ? (
-        <RangeControl ranges={stockRanges} value={range} onValueChange={onRangeChange} label="Chart range" block />
-      ) : null}
-      <div className="ex-quote-bar">
-        <span>At close · Nov 13, 4:00 PM EST</span>
-        <StyleToggle value={kind} onValueChange={setKind} />
-      </div>
-      <PriceChart stock={stock} range={range} kind={kind} height={phone ? 250 : 300} />
-      {/* On iPhone the watchlist sits right under the chart it drives. */}
-      {phone ? (
-        <section className="ex-stocks-watch" aria-labelledby={watchId}>
-          <h3 id={watchId} className="ex-stocks-heading">
-            Watchlist
-          </h3>
-          <Watchlist value={symbol} onValueChange={setSymbol} query={query} />
-        </section>
-      ) : null}
-      <KeyStatistics stock={stock} />
-      <Portfolio compact={phone} />
-    </div>
-  )
-  if (phone) {
-    return (
-      <div className="ex-stocks" data-compact="">
-        {detail}
-      </div>
-    )
+  const stock = stocks.find((s) => s.symbol === symbol)
+  const remove = (removed: string) => {
+    setSymbols((current) => current.filter((entry) => entry !== removed))
+    if (removed === symbol) setSymbol(null)
   }
+
   return (
-    <div className="ex-stocks">
-      <aside className="ex-stocks-list" aria-labelledby={watchId}>
-        <div className="ex-stocks-list-head">
-          <h2 id={watchId}>My symbols</h2>
-          <span>{stocks.length} symbols</span>
-        </div>
-        <Watchlist value={symbol} onValueChange={setSymbol} query={query} />
-      </aside>
-      {detail}
-    </div>
+    <NavigationSplitView
+      aria-label="Stocks"
+      className="ex-stocks"
+      autoSaveId="analytics-example-stocks"
+      sidebarSelection={stock ? symbol : null}
+      onSidebarSelectionChange={setSymbol}
+    >
+      <NavigationSplitViewContent
+        title={inWindow ? "My Symbols" : "Stocks"}
+        subtitle={inWindow ? `${symbols.length} symbols` : "Markets closed · Friday, November 13"}
+        minWidth={240}
+        idealWidth={290}
+        maxWidth={380}
+      >
+        <Watchlist symbols={symbols} value={symbol} onValueChange={setSymbol} onRemove={remove} query={query} />
+      </NavigationSplitViewContent>
+      <NavigationSplitViewDetail title={stock?.symbol ?? "Stocks"} toolbar={stock ? <StyleToggle value={kind} onValueChange={setKind} /> : undefined}>
+        {stock ? (
+          <div className="ex-stocks-detail" data-compact={phone ? "" : undefined}>
+            <Quote stock={stock} range={range} />
+            {inlineRange ? <RangeControl ranges={stockRanges} value={range} onValueChange={onRangeChange} label="Chart range" block /> : null}
+            <div className="ex-quote-bar">
+              <span>At close · Nov 13, 4:00 PM EST</span>
+            </div>
+            <PriceChart stock={stock} range={range} kind={kind} height={phone ? 250 : 300} />
+            <KeyStatistics stock={stock} />
+            <Portfolio compact={phone} />
+          </div>
+        ) : (
+          <ContentUnavailable className="ex-stocks-none">
+            <ContentUnavailableIcon>
+              <ChartCandlestickIcon aria-hidden="true" />
+            </ContentUnavailableIcon>
+            <ContentUnavailableTitle>No Symbol Selected</ContentUnavailableTitle>
+            <ContentUnavailableDescription>Choose a symbol in your watchlist to see its chart.</ContentUnavailableDescription>
+          </ContentUnavailable>
+        )}
+      </NavigationSplitViewDetail>
+    </NavigationSplitView>
   )
 }
 

@@ -4,82 +4,25 @@
  * straight on the window, divided by rules.
  */
 
-.ex-stocks {
-  container: ex-stocks / inline-size;
-  display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
+.ex-stocks.mb-navigation-split-view {
   height: 100%;
   min-height: 0;
 }
 
-.ex-stocks-list {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  overflow: auto;
-  border-inline-end: var(--mb-hairline) solid var(--mb-separator);
-}
-
-.ex-stocks-list-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  padding: 16px 16px 8px;
-}
-
-.ex-stocks-list-head h2 {
-  margin: 0;
-  font: var(--mb-text-title-3);
-  font-weight: 700;
-}
-
-.ex-stocks-list-head span,
-.ex-stocks-empty {
-  color: var(--mb-label-secondary);
-  font: var(--mb-text-footnote);
-}
-
-.ex-stocks-empty {
-  margin: 0;
-  padding: 12px 16px;
+.ex-stocks-empty.mb-content-unavailable,
+.ex-stocks-none.mb-content-unavailable {
+  min-height: 240px;
+  height: 100%;
 }
 
 /* ── Watchlist ─────────────────────────────────────────────────── */
 
-.ex-watchlist.mb-listbox {
-  min-width: 0;
-  max-height: none;
-  padding: 0 8px 12px;
-  overflow: visible;
-  background: transparent;
-  box-shadow: none;
-}
-
-.ex-watch-row.mb-listbox-item {
+.ex-watch-content {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
   gap: 10px;
-  min-height: 56px;
-  padding-inline: 8px;
-  border-radius: var(--mb-radius-md);
-  white-space: normal;
-}
-
-/* A hairline between rows, inset like a table's, hidden next to the selection. */
-.ex-watch-row.mb-listbox-item:not(:last-of-type)::after {
-  content: "";
-  position: absolute;
-  inset-inline: 8px;
-  bottom: 0;
-  border-bottom: var(--mb-hairline) solid var(--mb-separator);
-}
-
-.ex-watch-row.mb-listbox-item:is([data-selected], :has(+ [data-selected]))::after {
-  display: none;
-}
-
-.ex-watch-row .mb-listbox-item-indicator {
-  display: none;
+  min-height: 48px;
 }
 
 .ex-watch-name {
@@ -109,7 +52,7 @@
 }
 
 /* On the accent selection the secondary text keeps its contrast by following the row's color. */
-.ex-watch-row[data-selected] .ex-watch-name span {
+.ex-watch-row[aria-current] .ex-watch-name span {
   color: inherit;
   opacity: 0.78;
 }
@@ -134,12 +77,11 @@
 /* ── Detail ────────────────────────────────────────────────────── */
 
 .ex-stocks-detail {
+  container: ex-stocks / inline-size;
   display: grid;
   align-content: start;
   gap: 14px;
   min-width: 0;
-  min-height: 0;
-  overflow: auto;
   padding: 18px 24px 28px;
 }
 
@@ -175,7 +117,7 @@
 }
 
 .ex-quote-change,
-[data-direction="up"].ex-num,
+.ex-holdings [data-direction="up"].ex-num,
 .ex-portfolio-total [data-direction] {
   color: light-dark(oklch(from var(--mb-chart-up) min(l, 0.5) c h), var(--mb-chart-up));
   font: var(--mb-text-subheadline);
@@ -183,7 +125,7 @@
 }
 
 .ex-quote-change[data-direction="down"],
-[data-direction="down"].ex-num,
+.ex-holdings [data-direction="down"].ex-num,
 .ex-portfolio-total [data-direction="down"] {
   color: var(--mb-destructive-text);
 }
@@ -327,69 +269,29 @@
   }
 }
 
-/* ── iPhone: one column, the watchlist under the chart ─────────── */
+/* ── iPhone: one column ────────────────────────────────────────── */
 
-.ex-stocks[data-compact] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 22px;
-  height: auto;
-  padding: 0 16px 24px;
-}
-
-.ex-stocks[data-compact] .ex-stocks-detail {
+.ex-stocks-detail[data-compact] {
   gap: 16px;
-  padding: 0;
+  padding: 4px 16px 24px;
   overflow: visible;
 }
 
-.ex-stocks[data-compact] .ex-quote-name h2 {
+.ex-stocks-detail[data-compact] .ex-quote-name h2 {
   font: var(--mb-text-title-2);
   font-weight: 700;
 }
 
-.ex-stocks[data-compact] .ex-stats dl {
+.ex-stocks-detail[data-compact] .ex-stats dl {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 18px;
 }
 
-.ex-stocks[data-compact] .ex-stats dl > div {
+.ex-stocks-detail[data-compact] .ex-stats dl > div {
   font: var(--mb-text-subheadline);
 }
 
-.ex-stocks-watch {
-  display: grid;
-  gap: 6px;
-}
-
-.ex-stocks[data-compact] .ex-watchlist.mb-listbox {
-  padding: 0;
-  border-radius: 0;
-}
-
-.ex-stocks[data-compact] .ex-watch-row.mb-listbox-item {
-  min-height: 60px;
-  padding-inline: 8px;
-  border-radius: 12px;
-}
-
-/* The symbol the chart shows is a gray fill on iOS, not the Mac's accent. */
-.ex-stocks[data-compact] .ex-watch-row[data-selected] {
-  background: var(--mb-fill-secondary);
-  color: var(--mb-label);
-}
-
-.ex-stocks[data-compact] .ex-watch-row[data-selected] .ex-watch-name span {
-  color: var(--mb-label-secondary);
-  opacity: 1;
-}
-
-.ex-stocks[data-compact] .ex-portfolio-body {
+.ex-stocks-detail[data-compact] .ex-portfolio-body {
   grid-template-columns: minmax(0, 1fr);
   justify-items: center;
-}
-
-/* The watchlist draws its own inset rule; iOS's row separator would double it. */
-.ex-watch-row.mb-listbox-item::before {
-  display: none;
 }

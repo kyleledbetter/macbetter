@@ -1,0 +1,613 @@
+/* Reminders — one app on a Mac, an iPad and an iPhone. The split view does the adapting; what's
+   here is the app's own look: list colors, the completion circle, the smart-list tiles and rows. */
+
+/* ── The stage's width control (not part of the app) ───────────── */
+
+.ex-rem-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+}
+
+.ex-rem-width {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: min(100%, 440px);
+  min-height: 36px;
+  padding-inline: 16px;
+  font: var(--mb-text-subheadline);
+  color: var(--mb-label-secondary);
+}
+
+.ex-rem-width > span {
+  flex: none;
+  color: var(--mb-label);
+}
+
+.ex-rem-width > .mb-slider {
+  flex: 1 1 auto;
+}
+
+.ex-rem-width > output {
+  flex: none;
+  min-width: 112px;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-rem-window {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  max-width: 100%;
+}
+
+/* ── Metrics ───────────────────────────────────────────────────── */
+
+:where(:root, [data-platform="macos"]) {
+  --ex-rem-check-size: 18px;
+  --ex-rem-check-gap: 10px;
+  /* A Mac list insets its rows, so a selected row's rounded fill clears the window edge. */
+  --ex-rem-group-pad: 6px;
+  --ex-rem-tile-gap: 8px;
+  --ex-rem-tile-padding: 8px 10px 7px;
+  --ex-rem-tile-radius: var(--mb-radius-lg);
+  --ex-rem-tile-icon: 24px;
+  --ex-rem-tile-glyph: 13px;
+  --ex-rem-tile-count: 700 20px/24px var(--mb-font-rounded);
+  --ex-rem-tile-name: 600 12px/15px var(--mb-font);
+  --ex-rem-tile-bg: var(--mb-fill-tertiary);
+  --ex-rem-list-icon: 22px;
+  --ex-rem-header-count: block;
+  --ex-rem-section-font: 700 15px/20px var(--mb-font);
+  --ex-rem-new-font: 400 13px/16px var(--mb-font);
+}
+
+:where([data-platform="ios"], [data-platform="ipados"]) {
+  --ex-rem-check-size: 22px;
+  --ex-rem-check-gap: 12px;
+  --ex-rem-group-pad: 0px;
+  --ex-rem-tile-gap: 12px;
+  --ex-rem-tile-padding: 10px 12px 9px;
+  --ex-rem-tile-radius: var(--mb-radius-xl);
+  --ex-rem-tile-icon: 32px;
+  --ex-rem-tile-glyph: 18px;
+  --ex-rem-tile-count: 700 28px/32px var(--mb-font-rounded);
+  --ex-rem-tile-name: 600 15px/20px var(--mb-font);
+  --ex-rem-tile-bg: var(--mb-bg-grouped-secondary);
+  --ex-rem-list-icon: 30px;
+  --ex-rem-header-count: none;
+  --ex-rem-section-font: 700 20px/25px var(--mb-font-display);
+  --ex-rem-new-font: 600 17px/22px var(--mb-font);
+}
+
+/* ── List colors ───────────────────────────────────────────────── */
+
+/* Each list's color is a system color. Smart lists add a gray and a near-black. */
+[class*="ex-rem"][data-color="red"] { --ex-rem-color: var(--mb-red); }
+[class*="ex-rem"][data-color="orange"] { --ex-rem-color: var(--mb-orange); }
+[class*="ex-rem"][data-color="yellow"] { --ex-rem-color: var(--mb-yellow); }
+[class*="ex-rem"][data-color="green"] { --ex-rem-color: var(--mb-green); }
+[class*="ex-rem"][data-color="teal"] { --ex-rem-color: var(--mb-teal); }
+[class*="ex-rem"][data-color="blue"] { --ex-rem-color: var(--mb-blue); }
+[class*="ex-rem"][data-color="indigo"] { --ex-rem-color: var(--mb-indigo); }
+[class*="ex-rem"][data-color="purple"] { --ex-rem-color: var(--mb-purple); }
+[class*="ex-rem"][data-color="pink"] { --ex-rem-color: var(--mb-pink); }
+[class*="ex-rem"][data-color="brown"] { --ex-rem-color: var(--mb-brown); }
+[class*="ex-rem"][data-color="gray"] {
+  --ex-rem-color: light-dark(var(--mb-tint), oklch(from var(--mb-tint) calc(l - 0.14) calc(c * 0.8) h));
+}
+[class*="ex-rem"][data-color="ink"] {
+  --ex-rem-color: light-dark(color-mix(in oklch, var(--mb-ink) 82%, var(--mb-tint)), oklch(from var(--mb-tint) calc(l - 0.08) c h));
+}
+
+/* ── The shell ─────────────────────────────────────────────────── */
+
+.ex-rem {
+  flex: 1 1 auto;
+  height: 100%;
+  min-height: 0;
+}
+
+/* ── Sidebar: search, smart lists, my lists ────────────────────── */
+
+.ex-rem-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-space-5);
+  min-height: 100%;
+  padding-block-start: var(--mb-space-2);
+}
+
+.ex-rem-search {
+  flex: none;
+  width: auto;
+  margin-inline: var(--mb-sidebar-inset);
+}
+
+.ex-rem-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ex-rem-tile-gap);
+  margin: 0;
+  padding: 0 var(--mb-sidebar-inset);
+  list-style: none;
+}
+
+.ex-rem-tile {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  row-gap: 6px;
+  width: 100%;
+  margin: 0;
+  padding: var(--ex-rem-tile-padding);
+  border: 0;
+  border-radius: var(--ex-rem-tile-radius);
+  background: var(--ex-rem-tile-bg);
+  color: var(--mb-label);
+  font: inherit;
+  text-align: start;
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  transition: scale var(--mb-spring-snappy-duration) var(--mb-spring-snappy);
+}
+
+.ex-rem-tile-icon {
+  display: grid;
+  place-items: center;
+  width: var(--ex-rem-tile-icon);
+  height: var(--ex-rem-tile-icon);
+  border-radius: 50%;
+  background: var(--ex-rem-color);
+  color: #fff;
+}
+
+.ex-rem-tile-icon svg {
+  width: var(--ex-rem-tile-glyph);
+  height: var(--ex-rem-tile-glyph);
+  stroke-width: 2.4;
+}
+
+.ex-rem-tile-count {
+  justify-self: end;
+  font: var(--ex-rem-tile-count);
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-rem-tile-name {
+  grid-column: 1 / -1;
+  overflow: hidden;
+  color: var(--mb-label-secondary);
+  font: var(--ex-rem-tile-name);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The chosen smart list fills with its color, and its icon turns white on it. */
+.ex-rem-tile[aria-current] {
+  background: var(--ex-rem-color);
+  color: #fff;
+}
+
+.ex-rem-tile[aria-current] .ex-rem-tile-name {
+  color: #fff;
+}
+
+.ex-rem-tile[aria-current] .ex-rem-tile-icon {
+  background: #fff;
+  color: var(--ex-rem-color);
+}
+
+.ex-rem-tile:active {
+  scale: 0.97;
+  transition-duration: 0ms;
+}
+
+.ex-rem-tile:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-focus-ring);
+  outline-offset: 1px;
+}
+
+/* The sidebar's own list sits on the column's material. */
+.ex-rem-lists {
+  --mb-sidebar-bg: transparent;
+  --mb-sidebar-filter: none;
+  --mb-sidebar-padding-top: 0px;
+  flex: none;
+  overflow: visible;
+  padding-block-end: 0;
+}
+
+/* The sidebar's icon slot is narrower than a list's circle. */
+.mb-sidebar-item-icon:has(> .ex-rem-list-icon) {
+  width: var(--ex-rem-list-icon);
+  height: var(--ex-rem-list-icon);
+}
+
+.ex-rem-list-icon {
+  display: grid;
+  place-items: center;
+  width: var(--ex-rem-list-icon);
+  height: var(--ex-rem-list-icon);
+  border-radius: 50%;
+  background: var(--ex-rem-color);
+  color: #fff;
+}
+
+.ex-rem-list-icon svg {
+  width: 58%;
+  height: 58%;
+  stroke-width: 2.6;
+}
+
+/* "Add List" sits at the bottom of the sidebar, and at the bottom trailing corner of a phone's first screen. */
+.ex-rem-sidebar-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  margin-top: auto;
+  padding: var(--mb-space-3) var(--mb-sidebar-inset) var(--mb-space-4);
+}
+
+.ex-rem-add-list {
+  color: var(--mb-label-secondary);
+}
+
+@scope ([data-platform="ios"], [data-platform="ipados"]) to (:scope [data-platform]) {
+  .ex-rem-sidebar-bar {
+    justify-content: flex-end;
+    padding-block-end: max(var(--mb-space-4), var(--mb-safe-bottom, 0px));
+  }
+
+  .ex-rem-add-list {
+    color: var(--mb-accent-text);
+    font: var(--mb-text-body);
+  }
+
+  /* On a phone's first screen, "My Lists" is a bold heading over the group, as in the real app. */
+  .mb-navigation-split-view-screen .ex-rem-lists .mb-sidebar-section-header {
+    color: var(--mb-label);
+    font: var(--mb-text-title-3);
+    font-weight: 700;
+  }
+}
+
+/* ── A list's reminders ────────────────────────────────────────── */
+
+/* Fills the column below its bar, so "New Reminder" can sit at the bottom. */
+.ex-rem-detail {
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100% - var(--mb-content-inset-top, 0px));
+}
+
+.ex-rem-header {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--mb-space-4);
+  padding-inline-end: var(--mb-content-padding, 20px);
+}
+
+/* The title, section headers, rows and New Reminder share one leading edge: the circles'. */
+.ex-rem-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding-inline-start: calc(var(--ex-rem-group-pad) + var(--mb-list-row-padding-inline));
+}
+
+.ex-rem-list .mb-list-group {
+  padding-inline: var(--ex-rem-group-pad);
+}
+
+.ex-rem-title .mb-large-title-text {
+  color: var(--ex-rem-color, var(--mb-label));
+}
+
+.ex-rem-count {
+  display: var(--ex-rem-header-count);
+  flex: none;
+  padding-block-start: 6px;
+  color: var(--ex-rem-color, var(--mb-label));
+  font: var(--mb-text-large-title);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ex-rem-completed-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-space-2);
+  padding-inline: calc(var(--ex-rem-group-pad) + var(--mb-list-row-padding-inline));
+  color: var(--mb-label-secondary);
+  font: var(--mb-text-subheadline);
+}
+
+.ex-rem-list {
+  /* Hairlines start at the title, past the circle, as in the real app. */
+  --mb-list-separator-start: calc(var(--mb-list-row-padding-inline) + var(--ex-rem-check-size) + var(--ex-rem-check-gap));
+  flex: none;
+}
+
+.ex-rem-list .mb-list-section-header {
+  padding-block: var(--mb-space-6) var(--mb-space-2);
+  padding-inline: calc(var(--ex-rem-group-pad) + var(--mb-list-row-padding-inline));
+  background: var(--mb-list-bg);
+  font: var(--ex-rem-section-font);
+}
+
+.ex-rem-list .mb-list-section:first-child .mb-list-section-header {
+  padding-block-start: var(--mb-space-2);
+}
+
+.ex-rem-section-title[data-color] {
+  color: var(--ex-rem-color);
+}
+
+/* ── A reminder ────────────────────────────────────────────────── */
+
+.ex-rem-row-content {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ex-rem-check-gap);
+  min-width: 0;
+  padding-block: 2px;
+}
+
+.ex-rem-row[data-subtask] .ex-rem-row-content {
+  padding-inline-start: calc(var(--ex-rem-check-size) + var(--ex-rem-check-gap));
+}
+
+.ex-rem-row[data-selected] {
+  --ex-rem-selected: color-mix(in oklch, var(--mb-accent) 22%, transparent);
+}
+
+.mb-list-item[data-swipeable] > .ex-rem-row[data-selected] {
+  background: linear-gradient(var(--ex-rem-selected) 0 0), var(--mb-list-row-swipe-bg);
+}
+
+/* The completion circle: a ring that fills with the list's color, with a gap around the dot. */
+.ex-rem-check {
+  width: var(--ex-rem-check-size);
+  height: var(--ex-rem-check-size);
+  margin-block-start: calc((1lh - var(--ex-rem-check-size)) / 2);
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--mb-label-tertiary);
+}
+
+.ex-rem-check .mb-checkbox-indicator {
+  display: none;
+}
+
+.ex-rem-check[data-checked] {
+  background: radial-gradient(circle closest-side, var(--ex-rem-color, var(--mb-accent)) calc(100% - 4.5px), transparent calc(100% - 4px));
+  box-shadow: inset 0 0 0 1.5px var(--ex-rem-color, var(--mb-accent));
+}
+
+.ex-rem-check:active:not([data-disabled]) {
+  background: var(--mb-fill-tertiary);
+  scale: 0.9;
+}
+
+.ex-rem-check[data-checked]:active:not([data-disabled]) {
+  background: radial-gradient(circle closest-side, var(--ex-rem-color, var(--mb-accent)) calc(100% - 4.5px), transparent calc(100% - 4px));
+}
+
+.ex-rem-check:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-focus-ring);
+  outline-offset: 2px;
+}
+
+.ex-rem-check-placeholder {
+  flex: none;
+  box-shadow: inset 0 0 0 1.5px var(--mb-label-quaternary);
+}
+
+.ex-rem-row-text {
+  display: grid;
+  flex: 1 1 auto;
+  gap: 1px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: default;
+}
+
+.ex-rem-row-text:focus-visible {
+  outline: var(--mb-focus-ring-width) solid var(--mb-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--mb-radius-xs);
+}
+
+.ex-rem-row-title {
+  overflow-wrap: anywhere;
+}
+
+.ex-rem-row-priority {
+  color: var(--ex-rem-color, var(--mb-accent-text));
+  font-weight: 600;
+}
+
+.ex-rem-row-notes,
+.ex-rem-row-meta,
+.ex-rem-row-tags {
+  color: var(--mb-label-secondary);
+  font: var(--mb-text-subheadline);
+}
+
+.ex-rem-row-notes {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.ex-rem-row-meta {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.ex-rem-row-meta[data-overdue] {
+  color: var(--mb-destructive-text);
+}
+
+.ex-rem-row-repeat {
+  flex: none;
+  width: 0.9em;
+  height: 0.9em;
+}
+
+.ex-rem-row-flag {
+  flex: none;
+  display: grid;
+  place-items: center;
+  height: 1lh;
+  color: var(--mb-orange);
+}
+
+.ex-rem-row-flag svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.ex-rem-row-info {
+  flex: none;
+  margin-block: -2px;
+}
+
+/* A checked reminder dims, then leaves its list a moment later. */
+.ex-rem-row[data-checked] :is(.ex-rem-row-title, .ex-rem-row-notes, .ex-rem-row-meta, .ex-rem-row-tags) {
+  color: var(--mb-label-tertiary);
+}
+
+.ex-rem-row-title,
+.ex-rem-row-notes,
+.ex-rem-row-meta {
+  transition: color var(--mb-duration-base) var(--mb-ease-out);
+}
+
+.ex-rem-draft {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: none;
+  color: var(--mb-label);
+  font: inherit;
+}
+
+.ex-rem-draft::placeholder {
+  color: var(--mb-placeholder);
+}
+
+/* "New Reminder" at the bottom of the list, in the list's color. */
+.ex-rem-bottom-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  margin-top: auto;
+  padding: var(--mb-space-2) calc(var(--ex-rem-group-pad) + var(--mb-list-row-padding-inline)) var(--mb-space-3);
+  border-block-start: var(--mb-hairline) solid var(--mb-separator);
+  background: var(--mb-bg);
+}
+
+.ex-rem-new {
+  /* The glyph lines up with the circles above it. */
+  margin-inline-start: calc(var(--mb-control-padding) * -1);
+  color: var(--ex-rem-color, var(--mb-accent-text));
+  font: var(--ex-rem-new-font);
+}
+
+@scope ([data-platform="ios"], [data-platform="ipados"]) to (:scope [data-platform]) {
+  .ex-rem-bottom-bar {
+    padding-block-end: max(var(--mb-space-4), var(--mb-safe-bottom, 0px));
+  }
+
+  .ex-rem-new svg {
+    padding: 2px;
+    border-radius: 50%;
+    background: currentColor;
+    stroke: var(--mb-bg);
+    stroke-width: 3;
+  }
+}
+
+.ex-rem-empty {
+  flex: 1 1 auto;
+  padding-block: 48px;
+}
+
+/* ── Details ───────────────────────────────────────────────────── */
+
+.ex-rem-details {
+  --mb-list-bg: transparent;
+}
+
+.ex-rem-details-text {
+  display: grid;
+  gap: 2px;
+}
+
+.ex-rem-details-title {
+  width: 100%;
+  font: var(--mb-text-headline);
+}
+
+.ex-rem-details-notes {
+  width: 100%;
+}
+
+.ex-rem-details-indent {
+  color: var(--mb-label-secondary);
+}
+
+.ex-rem-details-tags {
+  width: 100%;
+}
+
+.ex-rem-details-subtask {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ex-rem-check-gap);
+}
+
+.ex-rem-sheet {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--mb-bg-grouped);
+}
+
+/* ── Compact width ─────────────────────────────────────────────── */
+
+/* A pushed stack has no lasting selection: a phone's rows don't stay filled. */
+.mb-navigation-split-view-screen .mb-list-item[data-swipeable] > .ex-rem-row[data-selected] {
+  background: var(--mb-list-row-swipe-bg);
+}
+
+/* Search results on a phone's first screen sit on its grouped background. */
+.mb-navigation-split-view-screen .ex-rem-sidebar .ex-rem-list {
+  --mb-list-bg: var(--mb-bg-grouped);
+}
+
+/* "Add List" stays over the lists as they scroll under it. */
+.mb-navigation-split-view-screen .ex-rem-sidebar-bar {
+  background: var(--mb-bg-grouped);
+}

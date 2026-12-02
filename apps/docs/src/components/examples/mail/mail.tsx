@@ -13,7 +13,12 @@ import {
   CommandPalette,
   CommandPaletteContent,
 } from "macbetter/command-palette"
-import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from "macbetter/context-menu"
+import {
+  ContentUnavailable,
+  ContentUnavailableDescription,
+  ContentUnavailableIcon,
+  ContentUnavailableTitle,
+} from "macbetter/content-unavailable"
 import {
   Dialog,
   DialogBody,
@@ -23,85 +28,106 @@ import {
   DialogHeader,
   DialogTitle,
 } from "macbetter/dialog"
+import { FilterMenu, summarizeFilters, type FilterMenuValue } from "macbetter/filter-menu"
+import { List, ListRow, ListRowContent, ListRowSwipeAction, ListRowSwipeActions, ListSection } from "macbetter/list"
+import { createMenuController, Menu, MenuContent, MenuItem, MenuItemIcon, MenuShortcut, MenuTrigger } from "macbetter/menu"
 import {
-  List,
-  ListRow,
-  ListRowAccessory,
-  ListRowTitle,
-  ListRowValue,
-  ListSection,
-} from "macbetter/list"
-import { Listbox, ListboxItem } from "macbetter/listbox"
-import { Menu, MenuContent, MenuItem, MenuItemIcon, MenuTrigger } from "macbetter/menu"
-import {
-  NavigationBar,
-  NavigationBarBackButton,
-  NavigationBarTrailing,
-  NavigationStack,
-} from "macbetter/navigation-bar"
+  NavigationSplitView,
+  NavigationSplitViewContent,
+  NavigationSplitViewDetail,
+  NavigationSplitViewSidebar,
+} from "macbetter/navigation-split-view"
+import { PlatformProvider, usePlatform } from "macbetter/platform"
 import { SearchField } from "macbetter/search-field"
 import { Sidebar, SidebarItem, SidebarSection } from "macbetter/sidebar"
-import { SplitView, SplitViewDivider, SplitViewPane } from "macbetter/split-view"
 import { toast } from "macbetter/toast"
 import {
   Toolbar,
   ToolbarButton,
   ToolbarGroup,
+  ToolbarMenu,
   ToolbarSearchField,
   ToolbarSpacer,
-  ToolbarTitle,
   ToolbarToggle,
 } from "macbetter/toolbar"
-import { Window, WindowBody, WindowSidebar, WindowTitlebar, WindowTrafficLights } from "macbetter/window"
+import { Window, WindowTrafficLights } from "macbetter/window"
 import {
   ArchiveIcon,
   ChevronDownIcon,
   ChevronUpIcon,
+  EllipsisIcon,
   FlagIcon,
   FolderInputIcon,
-  ListFilterIcon,
+  ForwardIcon,
+  InboxIcon,
   MailIcon,
+  MailOpenIcon,
   OctagonXIcon,
   ReplyAllIcon,
   ReplyIcon,
-  ForwardIcon,
+  SearchIcon,
   SquarePenIcon,
   Trash2Icon,
 } from "lucide-react"
 import * as React from "react"
 import { ScreenSheet } from "../screen-sheet"
 import { ExampleShell, MacFrame, Pad, Phone, useStage } from "../shell"
-import { favorites, folders, inMailbox, mailboxes, matches, type MailboxId, type Message } from "./data"
+import {
+  favorites,
+  filterGroups,
+  folders,
+  inMailbox,
+  mailboxes,
+  matches,
+  passes,
+  type MailboxId,
+  type Message,
+} from "./data"
 import { ComposeFields, composeTitle, MessageMenuItems, MessageSummary, Reader } from "./parts"
-import { useMailStore, type MailStore } from "./store"
+import { leavesMailbox, useMailStore, type MailStore } from "./store"
 import "./mail.css"
 
-function useMailView(store: MailStore, initial: MailboxId = "inbox") {
-  const [mailbox, setMailbox] = React.useState<MailboxId>(initial)
-  const [query, setQuery] = React.useState("")
-  const [unreadOnly, setUnreadOnly] = React.useState(false)
+function mailboxName(id: MailboxId | null) {
+  return mailboxes.find((m) => m.id === id)?.name ?? "Mailboxes"
+}
+
+/**
+ * What the app shows: a mailbox, a message, a search and filters. The split view reads the
+ * mailbox and the message as its two selections, side by side or as a push stack.
+ */
+function useMailView(store: MailStore, compact: boolean) {
+  const [mailbox, setMailbox] = React.useState<MailboxId | null>("inbox")
   const [selected, setSelected] = React.useState<string | null>("m1")
-  const list = inMailbox(store.messages, mailbox)
-    .filter((m) => matches(m, query))
-    .filter((m) => !unreadOnly || m.unread)
-  const message = store.messages.find((m) => m.id === selected && list.some((l) => l.id === m.id))
+  const [query, setQuery] = React.useState("")
+  const [filters, setFilters] = React.useState<FilterMenuValue>({})
+  const all = mailbox ? inMailbox(store.messages, mailbox) : []
+  // The open message stays in the list while you read it, even once it no longer matches the filter.
+  const list = all.filter((m) => matches(m, query) && (m.id === selected || passes(m, filters)))
+  const message = store.messages.find((m) => m.id === selected && all.some((l) => l.id === m.id))
+  const filtered = summarizeFilters(filterGroups, filters)
+
   const select = (id: string | null) => {
     setSelected(id)
     const target = store.messages.find((m) => m.id === id)
-    if (target?.unread) window.setTimeout(() => store.update(target.id, { unread: false }), 900)
+    if (target?.unread) window.setTimeout(() => store.update(target.id, { unread: false }), compact ? 0 : 900)
   }
-  const openMailbox = (id: MailboxId) => {
+  const openMailbox = (id: MailboxId | null) => {
     setMailbox(id)
-    setSelected(inMailbox(store.messages, id)[0]?.id ?? null)
+    // A Mac or iPad opens the first message beside the list; a phone shows the list.
+    setSelected(id && !compact ? (inMailbox(store.messages, id)[0]?.id ?? null) : null)
   }
-  return { mailbox, openMailbox, query, setQuery, unreadOnly, setUnreadOnly, list, message, select }
+  /** Runs an action, and moves the selection on when the open message leaves the mailbox. */
+  const run = (action: string, target: Message | undefined) => {
+    if (target && target.id === selected && leavesMailbox(action, target)) {
+      const index = list.findIndex((m) => m.id === target.id)
+      setSelected(compact ? null : (list[index + 1] ?? list[index - 1])?.id ?? null)
+    }
+    store.act(action, target)
+  }
+  return { mailbox, openMailbox, selected, select, message, list, all, query, setQuery, filters, setFilters, filtered, run }
 }
 
 type View = ReturnType<typeof useMailView>
-
-function mailboxName(id: MailboxId) {
-  return mailboxes.find((m) => m.id === id)?.name ?? "Inbox"
-}
 
 /* ── Compose ───────────────────────────────────────────────────── */
 
@@ -138,48 +164,54 @@ function ComposeDialog({ store }: { store: MailStore }) {
   )
 }
 
-/* ── Message list (Mac and iPad) ───────────────────────────────── */
-
-function MessageList({ store, view, label }: { store: MailStore; view: View; label: string }) {
-  const [menuFor, setMenuFor] = React.useState<Message | undefined>(view.message)
-  if (!view.list.length) {
-    return (
-      <div className="ex-empty">
-        <strong>{view.query ? "No results" : "No messages"}</strong>
-        <span>{view.query ? `Nothing matches “${view.query}”.` : `${mailboxName(view.mailbox)} is empty.`}</span>
-      </div>
-    )
-  }
+function PhoneCompose({ store }: { store: MailStore }) {
+  const [to, setTo] = React.useState("")
+  const { compose } = store
   return (
-    <ContextMenu onAction={(action) => store.act(action, menuFor)}>
-      <ContextMenuTrigger className="ex-mail-list-trigger">
-        <Listbox
-          aria-label={label}
-          className="ex-mail-list"
-          value={view.message?.id ?? null}
-          onValueChange={(value) => value && view.select(value as string)}
-        >
-          {view.list.map((message) => (
-            <ListboxItem
-              key={message.id}
-              value={message.id}
-              className="ex-mail-row"
-              onContextMenu={() => {
-                setMenuFor(message)
-                view.select(message.id)
+    <ScreenSheet
+      open={compose !== null}
+      onOpenChange={(open) => !open && store.setCompose(null)}
+      title={compose ? composeTitle(compose) : "New Message"}
+      className="ex-phone-compose"
+    >
+      {compose ? (
+        <>
+          <div className="ex-sheet-bar">
+            <Button variant="plain" onClick={() => store.setCompose(null)}>
+              Cancel
+            </Button>
+            <span className="ex-sheet-bar-title" aria-hidden="true">
+              {composeTitle(compose)}
+            </span>
+            <Button
+              variant="filled"
+              shape="circle"
+              size="sm"
+              aria-label="Send"
+              onClick={() => {
+                send(to || (compose.message?.from ?? ""))
+                store.setCompose(null)
               }}
             >
-              <MessageSummary message={message} />
-            </ListboxItem>
-          ))}
-        </Listbox>
-      </ContextMenuTrigger>
-      <ContextMenuContent>{menuFor ? <MessageMenuItems message={menuFor} /> : null}</ContextMenuContent>
-    </ContextMenu>
+              <SendGlyph />
+            </Button>
+          </div>
+          <ComposeFields key={`${compose.mode}-${compose.message?.id}`} compose={compose} onToChange={setTo} />
+        </>
+      ) : null}
+    </ScreenSheet>
   )
 }
 
-/* ── macOS ─────────────────────────────────────────────────────── */
+function SendGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 19V5M5 12l7-7 7 7" />
+    </svg>
+  )
+}
+
+/* ── Mailboxes ─────────────────────────────────────────────────── */
 
 function MailSidebar({ store, view }: { store: MailStore; view: View }) {
   const badge = (id: MailboxId) => {
@@ -187,77 +219,418 @@ function MailSidebar({ store, view }: { store: MailStore; view: View }) {
     if (id === "flagged") return store.messages.filter((m) => m.flagged && m.mailbox !== "trash").length || undefined
     return store.unreadIn(id) || undefined
   }
+  const label = (id: MailboxId, count: number | undefined) =>
+    count === undefined ? undefined : id === "drafts" ? `${count} drafts` : id === "flagged" ? `${count} flagged` : `${count} unread`
+  const item = (box: (typeof mailboxes)[number], tint?: string) => (
+    <SidebarItem
+      key={box.id}
+      icon={<box.icon />}
+      tint={tint}
+      badge={badge(box.id)}
+      badgeLabel={label(box.id, badge(box.id))}
+      current={view.mailbox === box.id}
+      onClick={() => view.openMailbox(box.id)}
+    >
+      {box.name}
+    </SidebarItem>
+  )
   return (
     <Sidebar aria-label="Mailboxes">
-      <SidebarSection title="Favorites">
-        {favorites.map((box) => (
-          <SidebarItem
-            key={box.id}
-            icon={<box.icon />}
-            tint={box.tint}
-            badge={badge(box.id)}
-            current={view.mailbox === box.id}
-            onClick={() => view.openMailbox(box.id)}
-          >
-            {box.name}
-          </SidebarItem>
-        ))}
-      </SidebarSection>
+      <SidebarSection title="Favorites">{favorites.map((box) => item(box, box.tint))}</SidebarSection>
       <SidebarSection title="Northwind" collapsible>
-        {folders.map((box) => (
-          <SidebarItem
-            key={box.id}
-            icon={<box.icon />}
-            badge={badge(box.id)}
-            current={view.mailbox === box.id}
-            onClick={() => view.openMailbox(box.id)}
-          >
-            {box.name}
-          </SidebarItem>
-        ))}
+        {folders.map((box) => item(box))}
       </SidebarSection>
     </Sidebar>
   )
 }
 
-function MessageActions({ store, message }: { store: MailStore; message: Message | undefined }) {
-  const off = !message
+/* ── Message list ──────────────────────────────────────────────── */
+
+/**
+ * Swipe right to mark read or unread; swipe left for More, Flag and Trash, as in Mail. A full swipe
+ * runs the outermost action. Drafts only swipe to Trash.
+ */
+function MessageRow({
+  message,
+  view,
+  onMenu,
+}: {
+  message: Message
+  view: View
+  onMenu: (message: Message, anchor: Element | { x: number; y: number }) => void
+}) {
+  const filteredBy = (name: string) => (view.filters.include ?? []).includes(name)
+  const draft = message.mailbox === "drafts"
   return (
-    <>
-      <ToolbarGroup aria-label="Organize">
-        <ToolbarButton aria-label="Archive" disabled={off} onClick={() => store.act("archive", message)}>
+    <ListRow
+      aria-current={message.id === view.selected || undefined}
+      onClick={() => view.select(message.id)}
+      onContextMenu={(event) => {
+        // The row's own menu lists only its swipe actions; Mail's lists every message action.
+        event.preventDefault()
+        const pointer = (event.nativeEvent as PointerEvent).pointerType
+        const keyboard = event.button !== 2 && pointer !== "touch" && pointer !== "pen"
+        if (pointer !== "touch") view.select(message.id)
+        onMenu(message, keyboard ? event.currentTarget : { x: event.clientX, y: event.clientY })
+      }}
+      className="ex-mail-row"
+      actionsDescription={draft ? "Swipe to delete" : "Swipe for actions"}
+    >
+      <ListRowContent className="ex-mail-row-content" data-message={message.id}>
+        <MessageSummary message={message} />
+      </ListRowContent>
+      {draft ? null : (
+        <ListRowSwipeActions side="leading" allowsFullSwipe>
+          <ListRowSwipeAction
+            tint="blue"
+            icon={message.unread ? <MailOpenIcon /> : <MailIcon />}
+            removesRow={message.unread && filteredBy("unread")}
+            onAction={() => view.run("toggle-read", message)}
+          >
+            {message.unread ? "Read" : "Unread"}
+          </ListRowSwipeAction>
+        </ListRowSwipeActions>
+      )}
+      <ListRowSwipeActions side="trailing" allowsFullSwipe>
+        <ListRowSwipeAction role="destructive" icon={<Trash2Icon />} onAction={() => view.run("trash", message)}>
+          {message.mailbox === "trash" ? "Delete" : "Trash"}
+        </ListRowSwipeAction>
+        {draft ? null : (
+          <>
+            <ListRowSwipeAction
+              tint="orange"
+              icon={<FlagIcon />}
+              removesRow={message.flagged && (view.mailbox === "flagged" || filteredBy("flagged"))}
+              onAction={() => view.run("toggle-flag", message)}
+            >
+              {message.flagged ? "Unflag" : "Flag"}
+            </ListRowSwipeAction>
+            <ListRowSwipeAction
+              tint="gray"
+              icon={<EllipsisIcon />}
+              onAction={() => onMenu(message, document.querySelector(`[data-message="${message.id}"]`)?.closest(".mb-list-item") ?? document.body)}
+            >
+              More
+            </ListRowSwipeAction>
+          </>
+        )}
+      </ListRowSwipeActions>
+    </ListRow>
+  )
+}
+
+function EmptyList({ view }: { view: View }) {
+  const searching = view.query.trim() !== ""
+  if (searching || view.filtered) {
+    return (
+      <ContentUnavailable size="sm" className="ex-mail-unavailable">
+        <ContentUnavailableIcon>
+          <SearchIcon aria-hidden="true" />
+        </ContentUnavailableIcon>
+        <ContentUnavailableTitle>No Results</ContentUnavailableTitle>
+        <ContentUnavailableDescription>
+          {searching ? `Nothing in ${mailboxName(view.mailbox)} matches “${view.query.trim()}”.` : "No messages match the filter."}
+        </ContentUnavailableDescription>
+      </ContentUnavailable>
+    )
+  }
+  return (
+    <ContentUnavailable size="sm" className="ex-mail-unavailable">
+      <ContentUnavailableIcon>
+        <InboxIcon aria-hidden="true" />
+      </ContentUnavailableIcon>
+      <ContentUnavailableTitle>No Mail</ContentUnavailableTitle>
+    </ContentUnavailable>
+  )
+}
+
+function MessageList({ store, view }: { store: MailStore; view: View }) {
+  // One menu for a row's More action and its context menu (right-click, long press, Shift-F10).
+  const [menu] = React.useState(() => createMenuController<Message>())
+  const openMenu = (message: Message, anchor: Element | { x: number; y: number }) => void menu.open({ payload: message, anchor })
+  // Up and Down move through the messages, as in Mail's list on the Mac.
+  const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return
+    const id = (event.target as HTMLElement).querySelector("[data-message]")?.getAttribute("data-message")
+    const index = view.list.findIndex((m) => m.id === id)
+    const next = view.list[index + (event.key === "ArrowDown" ? 1 : -1)]
+    if (index < 0 || !next) return
+    event.preventDefault()
+    view.select(next.id)
+    event.currentTarget.querySelector(`[data-message="${next.id}"]`)?.closest<HTMLElement>(".mb-list-row")?.focus()
+  }
+
+  if (!view.list.length) return <EmptyList view={view} />
+  return (
+    <div className="ex-mail-list-trigger" onKeyDown={onKeyDown}>
+      <List
+        variant="plain"
+        aria-label={mailboxName(view.mailbox)}
+        className="ex-mail-list"
+        onRefresh={store.refresh}
+        // Command-R is Reply in Mail; Get Mail is Shift-Command-N.
+        refreshShortcut="Shift+Meta+N"
+        refreshLabel="Checking for mail"
+      >
+        <ListSection>
+          {view.list.map((message) => (
+            <MessageRow key={message.id} message={message} view={view} onMenu={openMenu} />
+          ))}
+        </ListSection>
+      </List>
+      <Menu controller={menu} onAction={(action) => view.run(action, menu.getPayload())}>
+        <MenuContent<Message> align="start">
+          {(state) => (state.payload ? <MessageMenuItems message={state.payload} /> : null)}
+        </MenuContent>
+      </Menu>
+    </div>
+  )
+}
+
+/** "Updated Just Now" and the unread count, or what the filter shows, as at the foot of Mail's list. */
+function MailboxStatus({ store, view }: { store: MailStore; view: View }) {
+  const unread = view.all.filter((m) => m.unread).length
+  return (
+    <span className="ex-mail-status" role="status">
+      {view.filtered ? (
+        <>
+          <span>Filtered by:</span>
+          <strong className="ex-mail-status-filter">{view.filtered.replace(/^Filtered by: /, "")}</strong>
+        </>
+      ) : (
+        <>
+          <strong>{store.checking ? "Checking for Mail…" : store.updated ? "Updated Just Now" : "Updated Today"}</strong>
+          <span>{unread ? `${unread} Unread` : "No Unread"}</span>
+        </>
+      )}
+    </span>
+  )
+}
+
+function Filter({ view, size }: { view: View; size?: "sm" | "md" }) {
+  return (
+    <FilterMenu
+      groups={filterGroups}
+      value={view.filters}
+      onValueChange={view.setFilters}
+      label="Filter"
+      size={size}
+      className="ex-mail-filter"
+    />
+  )
+}
+
+/** The message list column: search and the list, with the phone's and iPad's bottom bar. */
+function ListColumn({ store, view, platform }: { store: MailStore; view: View; platform: string }) {
+  if (platform === "macos") return <MessageList store={store} view={view} />
+  const phone = platform === "ios"
+  return (
+    <div className="ex-mail-screen">
+      <div className="ex-ios-search ex-plain-search">
+        <SearchField aria-label="Search mail" value={view.query} onChange={(e) => view.setQuery(e.currentTarget.value)} />
+      </div>
+      <MessageList store={store} view={view} />
+      <div className="ex-mail-bottom-bar" data-phone={phone ? "" : undefined}>
+        {phone ? (
+          <Toolbar variant="floating" aria-label="Mailbox" className="ex-phone-toolbar">
+            <Filter view={view} />
+            <MailboxStatus store={store} view={view} />
+            <ToolbarButton aria-label="New Message" onClick={() => store.act("compose", undefined)}>
+              <SquarePenIcon aria-hidden="true" />
+            </ToolbarButton>
+          </Toolbar>
+        ) : (
+          <div className="ex-pad-list-bar">
+            <Filter view={view} />
+            <MailboxStatus store={store} view={view} />
+            <span aria-hidden="true" className="ex-pad-list-bar-end" />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/* ── Toolbars ──────────────────────────────────────────────────── */
+
+/**
+ * The Mac message toolbar. Each item has a priority; as the window or the columns beside it
+ * narrow, the lowest move into More first, as NSToolbar does.
+ */
+function MacMessageToolbar({ view, onPalette }: { view: View; onPalette: () => void }) {
+  const message = view.message
+  const off = !message
+  const run = (action: string) => () => view.run(action, message)
+  return (
+    <Toolbar aria-label="Message" labelVisibility="never" className="ex-mail-toolbar">
+      <ToolbarSpacer />
+      <ToolbarGroup aria-label="Organize" overflow="auto" priority={4}>
+        <ToolbarButton disabled={off} onClick={run("archive")}>
           <ArchiveIcon aria-hidden="true" />
+          Archive
         </ToolbarButton>
-        <ToolbarButton aria-label="Delete" disabled={off} onClick={() => store.act("trash", message)}>
+        <ToolbarButton disabled={off} onClick={run("trash")}>
           <Trash2Icon aria-hidden="true" />
+          Delete
         </ToolbarButton>
-        <ToolbarButton aria-label="Move to Junk" disabled={off} onClick={() => store.act("junk", message)}>
+        <ToolbarButton disabled={off} onClick={run("junk")}>
           <OctagonXIcon aria-hidden="true" />
+          Move to Junk
         </ToolbarButton>
       </ToolbarGroup>
-      <ToolbarGroup aria-label="Respond">
-        <ToolbarButton aria-label="Reply" disabled={off} onClick={() => store.act("reply", message)}>
+      <ToolbarGroup aria-label="Respond" overflow="auto" priority={5}>
+        <ToolbarButton disabled={off} onClick={run("reply")}>
           <ReplyIcon aria-hidden="true" />
+          Reply
         </ToolbarButton>
-        <ToolbarButton aria-label="Reply All" disabled={off} onClick={() => store.act("reply-all", message)}>
+        <ToolbarButton disabled={off} onClick={run("reply-all")}>
           <ReplyAllIcon aria-hidden="true" />
+          Reply All
         </ToolbarButton>
-        <ToolbarButton aria-label="Forward" disabled={off} onClick={() => store.act("forward", message)}>
+        <ToolbarButton disabled={off} onClick={run("forward")}>
           <ForwardIcon aria-hidden="true" />
+          Forward
         </ToolbarButton>
       </ToolbarGroup>
-      <ToolbarButton
-        aria-label={message?.flagged ? "Unflag" : "Flag"}
-        aria-pressed={message?.flagged ?? false}
+      <ToolbarMenu label="Move" icon={<FolderInputIcon aria-hidden="true" />} indicator={false} disabled={off} overflow="auto" priority={1}>
+        {mailboxes
+          .filter((box) => !["vip", "flagged", "drafts"].includes(box.id) && box.id !== message?.mailbox)
+          .map((box) => (
+            <MenuItem key={box.id} onClick={run(`move:${box.id}`)}>
+              <MenuItemIcon>
+                <box.icon />
+              </MenuItemIcon>
+              {box.name}
+            </MenuItem>
+          ))}
+      </ToolbarMenu>
+      <ToolbarToggle
+        pressed={message?.flagged ?? false}
+        onPressedChange={run("toggle-flag")}
         disabled={off}
-        onClick={() => store.act("toggle-flag", message)}
+        overflow="auto"
+        priority={3}
         className="ex-flag-button"
       >
         <FlagIcon aria-hidden="true" fill={message?.flagged ? "currentColor" : "none"} />
+        Flag
+      </ToolbarToggle>
+      <ToolbarSearchField
+        aria-label="Search mail"
+        value={view.query}
+        onChange={(event) => view.setQuery(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") view.setQuery("")
+        }}
+      />
+      <ToolbarButton
+        aria-keyshortcuts="Meta+K"
+        onClick={onPalette}
+        overflow="auto"
+        priority={0}
+        overflowItem={
+          <MenuItem onClick={onPalette}>
+            Search Commands
+            <MenuShortcut>⌘K</MenuShortcut>
+          </MenuItem>
+        }
+        className="ex-kbd-button"
+      >
+        <kbd aria-hidden="true">⌘K</kbd>
+        Search Commands
       </ToolbarButton>
+    </Toolbar>
+  )
+}
+
+/** iPad's message buttons: Archive, Delete, and Reply with everything else in its menu. */
+function PadMessageButtons({ view }: { view: View }) {
+  const message = view.message
+  return (
+    <>
+      <Button variant="plain" shape="circle" aria-label="Archive" disabled={!message} onClick={() => view.run("archive", message)}>
+        <ArchiveIcon aria-hidden="true" />
+      </Button>
+      <Button variant="plain" shape="circle" aria-label="Delete" disabled={!message} onClick={() => view.run("trash", message)}>
+        <Trash2Icon aria-hidden="true" />
+      </Button>
+      {message ? (
+        <Menu onAction={(action) => view.run(action, message)}>
+          <MenuTrigger variant="plain" shape="circle" indicator={false} aria-label="Reply, forward and more">
+            <ReplyIcon aria-hidden="true" />
+          </MenuTrigger>
+          <MenuContent>
+            <MessageMenuItems message={message} />
+          </MenuContent>
+        </Menu>
+      ) : null}
     </>
   )
 }
+
+/** iPhone's previous and next buttons, in the message's navigation bar. */
+function PhoneMessageNav({ view }: { view: View }) {
+  const index = view.list.findIndex((m) => m.id === view.selected)
+  const move = (step: number) => {
+    const next = view.list[index + step]
+    if (next) view.select(next.id)
+  }
+  return (
+    <>
+      <Button variant="plain" shape="circle" aria-label="Previous message" disabled={index <= 0} onClick={() => move(-1)}>
+        <ChevronUpIcon aria-hidden="true" />
+      </Button>
+      <Button variant="plain" shape="circle" aria-label="Next message" disabled={index < 0 || index >= view.list.length - 1} onClick={() => move(1)}>
+        <ChevronDownIcon aria-hidden="true" />
+      </Button>
+    </>
+  )
+}
+
+/** iPhone's floating toolbar under a message. */
+function PhoneMessageToolbar({ store, view, message }: { store: MailStore; view: View; message: Message }) {
+  return (
+    <div className="ex-mail-bottom-bar" data-phone="">
+      <Toolbar variant="floating" aria-label="Message" className="ex-phone-toolbar">
+        <ToolbarButton aria-label="Delete" onClick={() => view.run("trash", message)}>
+          <Trash2Icon aria-hidden="true" />
+        </ToolbarButton>
+        <Menu onAction={(action) => view.run(action, message)}>
+          <MenuTrigger variant="glass" tone="neutral" shape="circle" indicator={false} aria-label="Move to">
+            <FolderInputIcon aria-hidden="true" />
+          </MenuTrigger>
+          <MenuContent>
+            <MenuItem value="archive">
+              <MenuItemIcon>
+                <ArchiveIcon />
+              </MenuItemIcon>
+              Archive
+            </MenuItem>
+            <MenuItem value="junk">
+              <MenuItemIcon>
+                <OctagonXIcon />
+              </MenuItemIcon>
+              Junk
+            </MenuItem>
+          </MenuContent>
+        </Menu>
+        <Menu onAction={(action) => view.run(action, message)}>
+          <MenuTrigger variant="glass" tone="neutral" shape="circle" indicator={false} aria-label="Reply, forward and more">
+            <ReplyIcon aria-hidden="true" />
+          </MenuTrigger>
+          <MenuContent>
+            <MessageMenuItems message={message} />
+          </MenuContent>
+        </Menu>
+        <ToolbarButton aria-label="New Message" onClick={() => store.act("compose", undefined)}>
+          <SquarePenIcon aria-hidden="true" />
+        </ToolbarButton>
+      </Toolbar>
+    </div>
+  )
+}
+
+/* ── Command palette (Mac) ─────────────────────────────────────── */
 
 function MailCommands({ store, view, open, setOpen }: { store: MailStore; view: View; open: boolean; setOpen: (open: boolean) => void }) {
   const { preview } = useStage()
@@ -288,7 +661,7 @@ function MailCommands({ store, view, open, setOpen }: { store: MailStore; view: 
                 view.openMailbox(target.mailbox)
                 view.select(target.id)
               }
-            } else store.act(value, view.message)
+            } else view.run(value, view.message)
           }}
         >
           <CommandInput aria-label="Search mail and commands" placeholder="Search mail and commands" />
@@ -356,383 +729,129 @@ function MailCommands({ store, view, open, setOpen }: { store: MailStore; view: 
   )
 }
 
-function MacMail({ store }: { store: MailStore }) {
-  const view = useMailView(store)
+/* ── The app ───────────────────────────────────────────────────── */
+
+/**
+ * One tree for every platform: mailboxes, messages and a message, side by side on a Mac or iPad and
+ * a push stack on an iPhone, with an edge swipe back.
+ */
+function Mail({ store }: { store: MailStore }) {
+  const platform = usePlatform()
+  const mac = platform === "macos"
+  const phone = platform === "ios"
+  const view = useMailView(store, phone)
   const [palette, setPalette] = React.useState(false)
-  const total = inMailbox(store.messages, view.mailbox).length
-  const unread = inMailbox(store.messages, view.mailbox).filter((m) => m.unread).length
+  const total = view.all.length
+  const unread = view.all.filter((m) => m.unread).length
+  const message = view.message
 
-  return (
-    <MacFrame>
-      <Window aria-label="Mail">
-        <WindowSidebar>
-          <WindowTrafficLights />
-          <MailSidebar store={store} view={view} />
-        </WindowSidebar>
-        <WindowTitlebar>
-          <Toolbar aria-label="Mail">
-            <ToolbarTitle subtitle={`${total} messages${unread ? `, ${unread} unread` : ""}`}>
-              {mailboxName(view.mailbox)}
-            </ToolbarTitle>
-            <ToolbarToggle
-              aria-label="Show unread only"
-              pressed={view.unreadOnly}
-              onPressedChange={(pressed) => view.setUnreadOnly(pressed)}
-            >
-              <ListFilterIcon aria-hidden="true" />
-            </ToolbarToggle>
-            <ToolbarButton aria-label="New Message" onClick={() => store.act("compose", undefined)}>
-              <SquarePenIcon aria-hidden="true" />
-            </ToolbarButton>
-            <ToolbarSpacer />
-            <MessageActions store={store} message={view.message} />
-            <ToolbarSearchField
-              aria-label="Search mail"
-              value={view.query}
-              onChange={(event) => view.setQuery(event.currentTarget.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Escape") view.setQuery("")
-              }}
-            />
-            <ToolbarButton aria-label="Search commands" aria-keyshortcuts="Meta+K" onClick={() => setPalette(true)} className="ex-kbd-button">
-              <kbd>⌘K</kbd>
-            </ToolbarButton>
-          </Toolbar>
-        </WindowTitlebar>
-        <WindowBody className="ex-mail-body">
-          <SplitView>
-            <SplitViewPane defaultSize={38} minSize={28} maxSize={55}>
-              <div className="ex-scroll ex-fill">
-                <MessageList store={store} view={view} label={mailboxName(view.mailbox)} />
-              </div>
-            </SplitViewPane>
-            <SplitViewDivider aria-label="Resize message list" />
-            <SplitViewPane minSize={30}>
-              <div className="ex-scroll ex-fill">
-                <Reader message={view.message} />
-              </div>
-            </SplitViewPane>
-          </SplitView>
-        </WindowBody>
-      </Window>
-      <ComposeDialog store={store} />
-      <MailCommands store={store} view={view} open={palette} setOpen={setPalette} />
-    </MacFrame>
+  const listToolbar = mac ? (
+    <Toolbar aria-label="Mailbox">
+      <Filter view={view} />
+      <ToolbarButton aria-label="New Message" onClick={() => store.act("compose", undefined)}>
+        <SquarePenIcon aria-hidden="true" />
+      </ToolbarButton>
+    </Toolbar>
+  ) : phone ? (
+    <Button variant="plain" size="sm">
+      Select
+    </Button>
+  ) : (
+    <Button variant="plain" shape="circle" aria-label="New Message" onClick={() => store.act("compose", undefined)}>
+      <SquarePenIcon aria-hidden="true" />
+    </Button>
   )
-}
 
-/* ── iPad ──────────────────────────────────────────────────────── */
-
-function PadMail({ store }: { store: MailStore }) {
-  const view = useMailView(store)
-  return (
-    <Pad label="Mail on iPad">
-      <div className="ex-app-root ex-pad-mail">
-        <div className="ex-pad-mail-sidebar">
-          <NavigationBar title="Mailboxes" />
-          <MailSidebar store={store} view={view} />
-        </div>
-        <NavigationStack className="ex-pad-mail-list">
-          <NavigationBar title={mailboxName(view.mailbox)}>
-            <NavigationBarTrailing>
-              <Button variant="plain" shape="circle" aria-label="New Message" onClick={() => store.act("compose", undefined)}>
-                <SquarePenIcon aria-hidden="true" />
-              </Button>
-            </NavigationBarTrailing>
-          </NavigationBar>
-          <div className="ex-ios-search ex-plain-search">
-            <SearchField aria-label="Search mail" value={view.query} onChange={(e) => view.setQuery(e.currentTarget.value)} />
-          </div>
-          <MessageList store={store} view={view} label={mailboxName(view.mailbox)} />
-        </NavigationStack>
-        <NavigationStack className="ex-pad-mail-reader">
-          <NavigationBar>
-            <NavigationBarTrailing>
-              <MessageButtons store={store} message={view.message} />
-            </NavigationBarTrailing>
-          </NavigationBar>
-          <Reader message={view.message} />
-        </NavigationStack>
-      </div>
-      <ComposeDialog store={store} />
-    </Pad>
-  )
-}
-
-function MessageButtons({ store, message }: { store: MailStore; message: Message | undefined }) {
   return (
     <>
-      <Button variant="plain" shape="circle" aria-label="Archive" disabled={!message} onClick={() => store.act("archive", message)}>
-        <ArchiveIcon aria-hidden="true" />
-      </Button>
-      <Button variant="plain" shape="circle" aria-label="Delete" disabled={!message} onClick={() => store.act("trash", message)}>
-        <Trash2Icon aria-hidden="true" />
-      </Button>
-      {message ? (
-        <Menu onAction={(action) => store.act(action, message)}>
-          <MenuTrigger variant="plain" shape="circle" indicator={false} aria-label="Reply, forward and more">
-            <ReplyIcon aria-hidden="true" />
-          </MenuTrigger>
-          <MenuContent>
-            <MessageMenuItems message={message} />
-          </MenuContent>
-        </Menu>
-      ) : null}
+      <NavigationSplitView
+        aria-label="Mail"
+        autoSaveId="mail-example"
+        sidebarSelection={view.mailbox}
+        onSidebarSelectionChange={(id) => view.openMailbox(id as MailboxId | null)}
+        contentSelection={view.selected}
+        onContentSelectionChange={view.select}
+        defaultPreferredCompactColumn="content"
+        className="ex-mail"
+      >
+        <NavigationSplitViewSidebar
+          title="Mailboxes"
+          toolbarLeading={mac ? <WindowTrafficLights /> : undefined}
+          toolbar={
+            phone ? (
+              <Button variant="plain" size="sm">
+                Edit
+              </Button>
+            ) : undefined
+          }
+          idealWidth={mac ? 220 : 320}
+        >
+          <MailSidebar store={store} view={view} />
+        </NavigationSplitViewSidebar>
+        <NavigationSplitViewContent
+          title={mailboxName(view.mailbox)}
+          subtitle={mac ? view.filtered || `${total} messages${unread ? `, ${unread} unread` : ""}` : undefined}
+          toolbar={listToolbar}
+          minWidth={260}
+          idealWidth={mac ? 400 : 380}
+          maxWidth={520}
+        >
+          <ListColumn store={store} view={view} platform={platform} />
+        </NavigationSplitViewContent>
+        <NavigationSplitViewDetail
+          aria-label={message?.subject ?? "Message"}
+          toolbar={
+            mac ? (
+              <MacMessageToolbar view={view} onPalette={() => setPalette(true)} />
+            ) : phone ? (
+              <PhoneMessageNav view={view} />
+            ) : (
+              <PadMessageButtons view={view} />
+            )
+          }
+        >
+          <div className="ex-mail-screen">
+            <Reader message={message} compact={phone} />
+            {phone && message ? <PhoneMessageToolbar store={store} view={view} message={message} /> : null}
+          </div>
+        </NavigationSplitViewDetail>
+      </NavigationSplitView>
+      {phone ? <PhoneCompose store={store} /> : <ComposeDialog store={store} />}
+      {mac ? <MailCommands store={store} view={view} open={palette} setOpen={setPalette} /> : null}
     </>
   )
 }
 
-/* ── iPhone ────────────────────────────────────────────────────── */
-
-type PhoneScreen = { name: "mailboxes" } | { name: "list"; mailbox: MailboxId } | { name: "message"; mailbox: MailboxId; id: string }
-
-function PhoneMail({ store }: { store: MailStore }) {
-  const [screen, setScreen] = React.useState<PhoneScreen>({ name: "list", mailbox: "inbox" })
-  const [direction, setDirection] = React.useState<"push" | "pop" | null>(null)
-  const [query, setQuery] = React.useState("")
-  const [to, setTo] = React.useState("")
-  const go = (next: PhoneScreen, dir: "push" | "pop") => {
-    setDirection(dir)
-    setScreen(next)
-  }
-  const motion = direction === "push" ? "ex-push" : direction === "pop" ? "ex-pop" : ""
-
-  let content: React.ReactNode
-  if (screen.name === "mailboxes") {
-    content = (
-      <NavigationStack key="mailboxes" className={`ex-grouped-stack ${motion}`}>
-        <NavigationBar title="Mailboxes" largeTitle>
-          <NavigationBarTrailing>
-            <Button variant="plain" size="sm">
-              Edit
-            </Button>
-          </NavigationBarTrailing>
-        </NavigationBar>
-        <List>
-          <ListSection>
-            {favorites.map((box) => (
-              <ListRow key={box.id} onClick={() => go({ name: "list", mailbox: box.id }, "push")}>
-                <span className="ex-mailbox-glyph" aria-hidden="true">
-                  <box.icon />
-                </span>
-                <ListRowTitle>{box.name}</ListRowTitle>
-                {store.unreadIn(box.id) ? <ListRowValue>{store.unreadIn(box.id)}</ListRowValue> : null}
-                <ListRowAccessory type="disclosure" />
-              </ListRow>
-            ))}
-          </ListSection>
-          <ListSection header="Northwind">
-            {folders.map((box) => (
-              <ListRow key={box.id} onClick={() => go({ name: "list", mailbox: box.id }, "push")}>
-                <span className="ex-mailbox-glyph" aria-hidden="true">
-                  <box.icon />
-                </span>
-                <ListRowTitle>{box.name}</ListRowTitle>
-                <ListRowAccessory type="disclosure" />
-              </ListRow>
-            ))}
-          </ListSection>
-        </List>
-      </NavigationStack>
-    )
-  } else if (screen.name === "list") {
-    const list = inMailbox(store.messages, screen.mailbox).filter((m) => matches(m, query))
-    const unread = list.filter((m) => m.unread).length
-    content = (
-      <div key={`list-${screen.mailbox}`} className={`ex-phone-screen ${motion}`}>
-        <NavigationStack>
-          <NavigationBar title={mailboxName(screen.mailbox)} largeTitle>
-            <NavigationBarBackButton onClick={() => go({ name: "mailboxes" }, "pop")}>Mailboxes</NavigationBarBackButton>
-            <NavigationBarTrailing>
-              <Button variant="plain" size="sm">
-                Select
-              </Button>
-            </NavigationBarTrailing>
-          </NavigationBar>
-          <div className="ex-ios-search ex-plain-search">
-            <SearchField aria-label="Search mail" value={query} onChange={(e) => setQuery(e.currentTarget.value)} />
-          </div>
-          {list.length ? (
-            <ul className="ex-phone-mail-list" aria-label={mailboxName(screen.mailbox)}>
-              {list.map((message) => (
-                <li key={message.id} className="ex-phone-mail-item">
-                  <button
-                    type="button"
-                    className="ex-phone-mail-row"
-                    onClick={() => {
-                      go({ name: "message", mailbox: screen.mailbox, id: message.id }, "push")
-                      if (message.unread) store.update(message.id, { unread: false })
-                    }}
-                  >
-                    <MessageSummary message={message} />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="ex-empty">
-              <strong>No messages</strong>
-            </div>
-          )}
-        </NavigationStack>
-        <Toolbar variant="floating" aria-label="Mailbox" className="ex-phone-toolbar">
-          <ToolbarButton aria-label="Filter unread">
-            <ListFilterIcon aria-hidden="true" />
-          </ToolbarButton>
-          <span className="ex-phone-toolbar-status" role="status">
-            <strong>Updated just now</strong>
-            <span>{unread} unread</span>
-          </span>
-          <ToolbarButton aria-label="New Message" onClick={() => store.act("compose", undefined)}>
-            <SquarePenIcon aria-hidden="true" />
-          </ToolbarButton>
-        </Toolbar>
-      </div>
-    )
-  } else {
-    const list = inMailbox(store.messages, screen.mailbox)
-    const index = list.findIndex((m) => m.id === screen.id)
-    const message = store.messages.find((m) => m.id === screen.id)
-    const move = (step: number) => {
-      const next = list[index + step]
-      if (!next) return
-      setScreen({ ...screen, id: next.id })
-      if (next.unread) store.update(next.id, { unread: false })
-    }
-    content = (
-      <div key="message" className={`ex-phone-screen ${motion}`}>
-        <NavigationStack>
-          <NavigationBar>
-            <NavigationBarBackButton onClick={() => go({ name: "list", mailbox: screen.mailbox }, "pop")}>
-              {mailboxName(screen.mailbox)}
-            </NavigationBarBackButton>
-            <NavigationBarTrailing>
-              <Button variant="plain" shape="circle" aria-label="Previous message" disabled={index <= 0} onClick={() => move(-1)}>
-                <ChevronUpIcon aria-hidden="true" />
-              </Button>
-              <Button
-                variant="plain"
-                shape="circle"
-                aria-label="Next message"
-                disabled={index < 0 || index >= list.length - 1}
-                onClick={() => move(1)}
-              >
-                <ChevronDownIcon aria-hidden="true" />
-              </Button>
-            </NavigationBarTrailing>
-          </NavigationBar>
-          <Reader message={message} compact />
-        </NavigationStack>
-        {message ? (
-          <Toolbar variant="floating" aria-label="Message" className="ex-phone-toolbar">
-            <ToolbarButton
-              aria-label="Delete"
-              onClick={() => {
-                store.act("trash", message)
-                go({ name: "list", mailbox: screen.mailbox }, "pop")
-              }}
-            >
-              <Trash2Icon aria-hidden="true" />
-            </ToolbarButton>
-            <Menu
-              onAction={(action) => {
-                store.act(action, message)
-                go({ name: "list", mailbox: screen.mailbox }, "pop")
-              }}
-            >
-              <MenuTrigger variant="glass" tone="neutral" shape="circle" indicator={false} aria-label="Move to">
-                <FolderInputIcon aria-hidden="true" />
-              </MenuTrigger>
-              <MenuContent>
-                <MenuItem value="archive">
-                  <MenuItemIcon>
-                    <ArchiveIcon />
-                  </MenuItemIcon>
-                  Archive
-                </MenuItem>
-                <MenuItem value="junk">
-                  <MenuItemIcon>
-                    <OctagonXIcon />
-                  </MenuItemIcon>
-                  Junk
-                </MenuItem>
-              </MenuContent>
-            </Menu>
-            <Menu onAction={(action) => store.act(action, message)}>
-              <MenuTrigger variant="glass" tone="neutral" shape="circle" indicator={false} aria-label="Reply, forward and more">
-                <ReplyIcon aria-hidden="true" />
-              </MenuTrigger>
-              <MenuContent>
-                <MessageMenuItems message={message} />
-              </MenuContent>
-            </Menu>
-            <ToolbarButton aria-label="New Message" onClick={() => store.act("compose", undefined)}>
-              <SquarePenIcon aria-hidden="true" />
-            </ToolbarButton>
-          </Toolbar>
-        ) : null}
-      </div>
-    )
-  }
-
-  const compose = store.compose
-  return (
-    <Phone label="Mail on iPhone">
-      <div className="ex-app-root">
-        {content}
-        <ScreenSheet
-          open={compose !== null}
-          onOpenChange={(open) => !open && store.setCompose(null)}
-          title={compose ? composeTitle(compose) : "New Message"}
-          className="ex-phone-compose"
-        >
-          {compose ? (
-            <>
-              <div className="ex-sheet-bar">
-                <Button variant="plain" onClick={() => store.setCompose(null)}>
-                  Cancel
-                </Button>
-                <span className="ex-sheet-bar-title" aria-hidden="true">
-                  {composeTitle(compose)}
-                </span>
-                <Button
-                  variant="filled"
-                  shape="circle"
-                  size="sm"
-                  aria-label="Send"
-                  onClick={() => {
-                    send(to || (compose.message?.from ?? ""))
-                    store.setCompose(null)
-                  }}
-                >
-                  <SendGlyph />
-                </Button>
-              </div>
-              <ComposeFields key={`${compose.mode}-${compose.message?.id}`} compose={compose} onToChange={setTo} />
-            </>
-          ) : null}
-        </ScreenSheet>
-      </div>
-    </Phone>
-  )
-}
-
-function SendGlyph() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M12 19V5M5 12l7-7 7 7" />
-    </svg>
-  )
-}
-
-/* ── Root ──────────────────────────────────────────────────────── */
-
 function MailApp() {
   const store = useMailStore()
   const { platform } = useStage()
-  if (platform === "ios") return <PhoneMail store={store} />
-  if (platform === "ipados") return <PadMail store={store} />
-  return <MacMail store={store} />
+  if (platform === "ios") {
+    return (
+      <Phone label="Mail on iPhone">
+        <div className="ex-app-root">
+          <Mail store={store} />
+        </div>
+      </Phone>
+    )
+  }
+  if (platform === "ipados") {
+    return (
+      <Pad label="Mail on iPad">
+        <div className="ex-app-root">
+          <Mail store={store} />
+        </div>
+      </Pad>
+    )
+  }
+  return (
+    <PlatformProvider platform="macos">
+      <MacFrame>
+        <Window aria-label="Mail" className="ex-mail-window">
+          <Mail store={store} />
+        </Window>
+      </MacFrame>
+    </PlatformProvider>
+  )
 }
 
 function MailExample() {

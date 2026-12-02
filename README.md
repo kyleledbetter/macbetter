@@ -113,7 +113,7 @@ The [Theme Studio](https://macbetter.dev/themes) does this in the browser, check
 
 ## Examples
 
-Seven full apps with a code view you can copy from. Six have a Mac and an iPhone version: [Settings](https://macbetter.dev/examples/settings), [Mail](https://macbetter.dev/examples/mail), [Analytics](https://macbetter.dev/examples/analytics), [Music](https://macbetter.dev/examples/music), [Home](https://macbetter.dev/examples/home) and [AI Assistant](https://macbetter.dev/examples/assistant). [Inbox](https://macbetter.dev/examples/inbox) is one component tree that adapts by width, shown on a Mac, an iPad and an iPhone.
+Seven full apps with a code view you can copy from. Six have a Mac and an iPhone version: [Settings](https://macbetter.dev/examples/settings), [Mail](https://macbetter.dev/examples/mail), [Analytics](https://macbetter.dev/examples/analytics), [Music](https://macbetter.dev/examples/music), [Home](https://macbetter.dev/examples/home) and [AI Assistant](https://macbetter.dev/examples/assistant). [Reminders](https://macbetter.dev/examples/reminders) is one component tree that adapts by width, shown on a Mac, an iPad and an iPhone.
 
 <p align="center">
   <img src=".github/assets/examples.png" alt="The Music example: a library of generated album covers" width="100%" />
@@ -169,7 +169,7 @@ macbetter is new and built on a beta of ui-sdk, so expect changes.
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md) for what changed in each release.
+See [CHANGELOG.md](CHANGELOG.md) for what changed in each release, or read it on the site at [macbetter.dev/changelog](https://macbetter.dev/changelog), with links to each change's docs.
 
 ## Contributing
 

@@ -12,24 +12,27 @@ import {
   MenuSeparator,
   MenuTrigger,
 } from "macbetter/menu"
-import { NavigationBar, NavigationStack } from "macbetter/navigation-bar"
+import { FilterMenu, type FilterMenuValue } from "macbetter/filter-menu"
+import { NavigationBar, NavigationBarTrailing, NavigationStack } from "macbetter/navigation-bar"
 import { Sidebar, SidebarItem, SidebarSection } from "macbetter/sidebar"
-import { TabBar, TabBarItem, TabBarList, TabBarPanel } from "macbetter/tab-bar"
+import { useSizeClass } from "macbetter/size-class"
+import { Tab, TabView } from "macbetter/tab-view"
 import { toast } from "macbetter/toast"
-import { Toolbar, ToolbarSearchField, ToolbarSpacer, ToolbarTitle } from "macbetter/toolbar"
+import { Toolbar, ToolbarItem, ToolbarMenu, ToolbarSearchField, ToolbarSpacer, ToolbarTitle } from "macbetter/toolbar"
 import {
   Window,
   WindowAppName,
   WindowBody,
   WindowSidebar,
   WindowSidebarHeader,
+  WindowSidebarToggle,
   WindowTitlebar,
 } from "macbetter/window"
-import { ActivityIcon, ChartCandlestickIcon, HeartIcon, LayoutDashboardIcon } from "lucide-react"
+import { ActivityIcon, ChartCandlestickIcon, HeartIcon, LayoutDashboardIcon, ShareIcon } from "lucide-react"
 import * as React from "react"
-import { ExampleShell, MacFrame, Phone, useStage } from "../shell"
+import { ExampleShell, MacFrame, Pad, Phone, useStage } from "../shell"
 import { RangeControl } from "./charts"
-import { generalRanges, type GeneralRange } from "./general-data"
+import { accountFilters, generalRanges, type GeneralRange } from "./general-data"
 import { healthPeriods, type HealthPeriod } from "./health-data"
 import { stockRanges, type StockRange } from "./stocks-data"
 import "./analytics.css"
@@ -75,6 +78,7 @@ function useAnalytics() {
   const [generalRange, setGeneralRange] = React.useState<GeneralRange>("12M")
   const [queries, setQueries] = React.useState<Record<Section, string>>({ stocks: "", health: "", fitness: "", general: "" })
   const [workspace, setWorkspace] = React.useState("Northwind")
+  const [reportFilters, setReportFilters] = React.useState<FilterMenuValue>({})
 
   React.useEffect(() => {
     if (preview) return
@@ -105,6 +109,8 @@ function useAnalytics() {
     setQuery,
     workspace,
     setWorkspace,
+    reportFilters,
+    setReportFilters,
   }
 }
 
@@ -118,22 +124,27 @@ function Loading() {
   )
 }
 
-/** The section's screen. `compact` stacks its key charts for a phone. */
-function Screen({ store, compact }: { store: Store; compact?: boolean }) {
-  const query = store.queries[store.section]
+/**
+ * A section's screen. `compact` stacks its charts into one column for a phone; `inlineRange` puts the
+ * range control above the charts, where a touch screen has it, instead of in the window's toolbar.
+ */
+function Screen({ store, section, compact, inlineRange, inWindow }: { store: Store; section: Section; compact?: boolean; inlineRange?: boolean; inWindow?: boolean }) {
+  const query = store.queries[section]
   return (
     <React.Suspense fallback={<Loading />}>
-      {store.section === "stocks" ? (
-        <StocksScreen range={store.stockRange} onRangeChange={store.setStockRange} query={query} compact={compact} />
-      ) : store.section === "health" ? (
+      {section === "stocks" ? (
+        <StocksScreen range={store.stockRange} onRangeChange={store.setStockRange} query={query} compact={compact} inlineRange={inlineRange} inWindow={inWindow} />
+      ) : section === "health" ? (
         <HealthScreen period={store.healthPeriod} onPeriodChange={store.setHealthPeriod} query={query} compact={compact} />
-      ) : store.section === "fitness" ? (
+      ) : section === "fitness" ? (
         <FitnessScreen query={query} compact={compact} />
       ) : (
         <GeneralScreen
           range={store.generalRange}
           onRangeChange={store.setGeneralRange}
           query={query}
+          filters={store.reportFilters}
+          onFiltersChange={store.setReportFilters}
           workspace={store.workspace}
           compact={compact}
         />
@@ -142,20 +153,36 @@ function Screen({ store, compact }: { store: Store; compact?: boolean }) {
   )
 }
 
-/** The toolbar's range control: each section's own ranges, or nothing where time doesn't apply. */
-function ToolbarRange({ store }: { store: Store }) {
-  if (store.section === "stocks") {
-    return <RangeControl ranges={stockRanges} value={store.stockRange} onValueChange={store.setStockRange} label="Chart range" />
-  }
-  if (store.section === "health") {
-    return (
-      <RangeControl ranges={healthPeriods} value={store.healthPeriod} onValueChange={store.setHealthPeriod} label="Steps and heart rate period" />
-    )
-  }
-  if (store.section === "general") {
-    return <RangeControl ranges={generalRanges} value={store.generalRange} onValueChange={store.setGeneralRange} label="Report range" />
-  }
+/** Each section's ranges, or none where time doesn't apply. */
+function rangeFor(store: Store, section: Section) {
+  if (section === "stocks") return { ranges: stockRanges, value: store.stockRange, set: store.setStockRange as (v: string) => void, label: "Chart range" }
+  if (section === "health")
+    return { ranges: healthPeriods, value: store.healthPeriod, set: store.setHealthPeriod as (v: string) => void, label: "Steps and heart rate period" }
+  if (section === "general") return { ranges: generalRanges, value: store.generalRange, set: store.setGeneralRange as (v: string) => void, label: "Report range" }
   return null
+}
+
+/** The range control in the toolbar. When the window narrows it moves into More as a list of choices. */
+function ToolbarRange({ store }: { store: Store }) {
+  const range = rangeFor(store, store.section)
+  if (!range) return null
+  return (
+    <ToolbarItem
+      overflow="auto"
+      overflowItem={
+        <MenuRadioGroup value={range.value} onValueChange={(value) => range.set(value as string)}>
+          <MenuGroupLabel>{range.label}</MenuGroupLabel>
+          {range.ranges.map((entry) => (
+            <MenuRadioItem key={entry.value} value={entry.value}>
+              {entry.long}
+            </MenuRadioItem>
+          ))}
+        </MenuRadioGroup>
+      }
+    >
+      <RangeControl ranges={range.ranges} value={range.value} onValueChange={range.set} label={range.label} />
+    </ToolbarItem>
+  )
 }
 
 function subtitleFor(store: Store) {
@@ -178,7 +205,7 @@ function MacAnalytics({ store }: { store: Store }) {
   return (
     <MacFrame>
       <Window aria-label="Analytics">
-        <WindowSidebar>
+        <WindowSidebar resizable minWidth={180} defaultWidth={220} maxWidth={300} autoSaveId="analytics-example-sidebar">
           <WindowSidebarHeader>
             <Menu onAction={(action) => toast(action === "create" ? "Create a workspace" : `${store.workspace} settings`)}>
               <MenuTrigger variant="plain" tone="neutral" aria-label={`Workspace: ${store.workspace}`}>
@@ -210,10 +237,28 @@ function MacAnalytics({ store }: { store: Store }) {
           </Sidebar>
         </WindowSidebar>
         <WindowTitlebar>
+          <WindowSidebarToggle />
           <Toolbar aria-label={current.label}>
             <ToolbarTitle subtitle={subtitleFor(store)}>{current.title}</ToolbarTitle>
             <ToolbarSpacer />
             <ToolbarRange store={store} />
+            {store.section === "general" ? (
+              <>
+                <FilterMenu groups={accountFilters} value={store.reportFilters} onValueChange={store.setReportFilters} overflow="auto" priority={1} />
+                <ToolbarMenu
+                  label="Export"
+                  icon={<ShareIcon aria-hidden="true" />}
+                  overflow="auto"
+                  labelVisibility="never"
+                  onAction={(value) => toast(`Exported the report as ${String(value).toUpperCase()}`)}
+                >
+                  <MenuItem value="pdf">Export as PDF…</MenuItem>
+                  <MenuItem value="csv">Export Accounts as CSV…</MenuItem>
+                  <MenuSeparator />
+                  <MenuItem value="link">Copy Link to Report</MenuItem>
+                </ToolbarMenu>
+              </>
+            ) : null}
             <ToolbarSearchField
               aria-label={current.search}
               placeholder={current.search}
@@ -223,50 +268,72 @@ function MacAnalytics({ store }: { store: Store }) {
           </Toolbar>
         </WindowTitlebar>
         <WindowBody className="ex-analytics-body" data-section={store.section}>
-          <Screen store={store} />
+          <Screen store={store} section={store.section} inWindow />
         </WindowBody>
       </Window>
     </MacFrame>
   )
 }
 
-/* ── iPhone ────────────────────────────────────────────────────── */
+/* ── iPad and iPhone ───────────────────────────────────────────── */
 
-function PhoneAnalytics({ store }: { store: Store }) {
+/** A dashboard on a touch screen: a navigation stack with a large title, or Stocks' list and detail. */
+function TouchSection({ store, section }: { store: Store; section: (typeof sections)[number] }) {
+  const compact = useSizeClass().horizontal === "compact"
+  if (section.id === "stocks") return <Screen store={store} section="stocks" compact={compact} inlineRange />
+  const range = rangeFor(store, section.id)
   return (
-    <Phone label="Analytics on iPhone">
-      <div className="ex-app-root">
-        <TabBar value={store.section} onValueChange={(value) => value && store.setSection(value as Section)}>
-          {sections.map((s) => (
-            <TabBarPanel key={s.id} value={s.id}>
-              <NavigationStack className="ex-phone-stack" data-section={s.id}>
-                <NavigationBar title={s.title} largeTitle />
-                {store.section === s.id ? <Screen store={store} compact /> : null}
-              </NavigationStack>
-            </TabBarPanel>
-          ))}
-          <TabBarList aria-label="Dashboards">
-            {sections.map((s) => (
-              <TabBarItem key={s.id} value={s.id} icon={<s.icon />}>
-                {s.label}
-              </TabBarItem>
-            ))}
-          </TabBarList>
-        </TabBar>
-      </div>
-    </Phone>
+    <NavigationStack className="ex-phone-stack" data-section={section.id}>
+      <NavigationBar title={section.title} largeTitle>
+        {!compact && range ? (
+          <NavigationBarTrailing>
+            <RangeControl ranges={range.ranges} value={range.value} onValueChange={range.set} label={range.label} />
+          </NavigationBarTrailing>
+        ) : null}
+      </NavigationBar>
+      <Screen store={store} section={section.id} compact={compact} />
+    </NavigationStack>
+  )
+}
+
+/** The same dashboards as the Mac's sidebar, from one list: a sidebar on an iPad, a tab bar on an iPhone. */
+function TouchAnalytics({ store }: { store: Store }) {
+  return (
+    <div className="ex-app-root">
+      <TabView aria-label="Dashboards" value={store.section} onValueChange={(value) => store.setSection(value as Section)} className="ex-analytics-tabs">
+        {sections.map((s) => (
+          <Tab key={s.id} value={s.id} label={s.label} icon={<s.icon />}>
+            <TouchSection store={store} section={s} />
+          </Tab>
+        ))}
+      </TabView>
+    </div>
   )
 }
 
 function AnalyticsApp() {
   const store = useAnalytics()
   const { platform } = useStage()
-  return platform === "ios" ? <PhoneAnalytics store={store} /> : <MacAnalytics store={store} />
+  if (platform === "ios") {
+    return (
+      <Phone label="Analytics on iPhone">
+        <TouchAnalytics store={store} />
+      </Phone>
+    )
+  }
+  if (platform === "ipados") {
+    return (
+      <Pad label="Analytics on iPad">
+        <TouchAnalytics store={store} />
+      </Pad>
+    )
+  }
+  return <MacAnalytics store={store} />
 }
 
 function AnalyticsExample() {
   return (
-    <ExampleShell title="Analytics" platforms={["macos", "ios"]}>
+    <ExampleShell title="Analytics" platforms={["macos", "ipados", "ios"]}>
       <AnalyticsApp />
     </ExampleShell>
   )
