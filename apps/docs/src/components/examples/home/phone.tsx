@@ -152,7 +152,7 @@ function PhoneHome() {
         <TabBar value={tab} onValueChange={(value) => setTab(String(value))} className="ex-home-tabs">
           <TabBarPanel value="home">
             <NavigationStack path={path} onPathChange={(next) => setPath(next as RoomId[])} className="ex-home-stack">
-              <NavigationScreen title={homeName} className="ex-home-screen">
+              <NavigationScreen title={homeName} background={<HomeBackdrop aspect={390 / 844} {...wallpaperFor(homeId, null)} />}>
                 <NavigationBar largeTitle>
                   <NavigationBarTrailing>
                     <AddMenu
@@ -168,11 +168,13 @@ function PhoneHome() {
                 <HomeOverview onRoom={(room) => setPath([room])} />
               </NavigationScreen>
               {path.map((room) => (
-                <NavigationScreen key={room} value={room} title={roomName(room)} className="ex-home-screen">
-                  {/* Each room has its own wallpaper, which slides in with it. */}
-                  <div className="ex-home-screen-wallpaper" aria-hidden="true">
-                    <HomeBackdrop aspect={390 / 844} {...wallpaperFor(homeId, room)} />
-                  </div>
+                <NavigationScreen
+                  key={room}
+                  value={room}
+                  title={roomName(room)}
+                  // Each room has its own wallpaper, which slides in with it and stays put as the room scrolls.
+                  background={<HomeBackdrop aspect={390 / 844} {...wallpaperFor(homeId, room)} />}
+                >
                   <NavigationBar largeTitle>
                     <NavigationBarBackButton />
                   </NavigationBar>

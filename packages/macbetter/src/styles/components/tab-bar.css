@@ -6,17 +6,29 @@
  */
 .mb-tab-bar,
 .mb-tab-bar-list[data-standalone],
+.mb-tab-bar-accessory,
 :where(:has(> .mb-tab-bar-list[data-standalone][data-inset-target="parent"])) {
   --mb-tab-bar-height: 62px;
   --mb-tab-bar-margin: max(12px, calc(var(--mb-safe-bottom, 0px) - 13px));
-  --mb-content-inset-bottom: calc(var(--mb-tab-bar-height) + var(--mb-tab-bar-margin) + 12px);
+  --mb-tab-bar-space: calc(var(--mb-tab-bar-height) + var(--mb-tab-bar-margin) + 12px);
+  /* Where a standalone bar's bottom accessory sits: just above the bar. */
+  --mb-tab-bar-accessory-bottom: calc(var(--mb-tab-bar-margin) + var(--mb-tab-bar-height) + 8px);
+  --mb-content-inset-bottom: var(--mb-tab-bar-space);
 }
 
 .mb-tab-bar:has(> .mb-tab-bar-list[data-variant="classic"]),
 .mb-tab-bar-list[data-standalone][data-variant="classic"],
+.mb-tab-bar-accessory[data-bar-variant="classic"],
 :where(:has(> .mb-tab-bar-list[data-standalone][data-inset-target="parent"][data-variant="classic"])) {
   --mb-tab-bar-height: 49px;
-  --mb-content-inset-bottom: calc(var(--mb-tab-bar-height) + var(--mb-safe-bottom, 0px));
+  --mb-tab-bar-space: calc(var(--mb-tab-bar-height) + var(--mb-safe-bottom, 0px));
+  --mb-tab-bar-accessory-bottom: calc(var(--mb-tab-bar-space) + 6px);
+}
+
+/* With a bottom accessory, content clears it as well as the bar. */
+.mb-tab-bar-list[data-standalone][data-accessory],
+:where(:has(> .mb-tab-bar-list[data-standalone][data-inset-target="parent"][data-accessory])) {
+  --mb-content-inset-bottom: calc(var(--mb-tab-bar-accessory-bottom) + 48px + 12px);
 }
 
 .mb-tab-bar {
@@ -66,6 +78,32 @@
 
 :where(:has(> .mb-tab-bar-list[data-standalone][data-position="absolute"])) {
   position: relative;
+}
+
+/* A standalone bar's bottom accessory: a glass capsule above the bar, as wide as it. */
+.mb-tab-bar-accessory {
+  position: absolute;
+  z-index: var(--mb-z-floating);
+  inset-inline: 20px;
+  bottom: var(--mb-tab-bar-accessory-bottom);
+  display: flex;
+  align-items: center;
+  height: 48px;
+  padding-inline: var(--mb-space-2);
+  overflow: hidden;
+}
+
+.mb-tab-bar-accessory[data-bar-variant="classic"] {
+  inset-inline: 8px;
+}
+
+.mb-tab-bar-accessory[data-position="fixed"] {
+  position: fixed;
+}
+
+.mb-tab-bar-accessory > * {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .mb-tab-bar-items {
@@ -251,9 +289,11 @@
 @scope ([data-platform="ipados"]) to (:scope [data-platform]) {
   .mb-tab-bar:has(> .mb-tab-bar-list[data-variant="floating"]),
   .mb-tab-bar-list[data-standalone][data-variant="floating"]:not([data-edge="bottom"]),
+  .mb-tab-bar-accessory[data-bar-variant="floating"]:not([data-edge="bottom"]),
   :where(:has(> .mb-tab-bar-list[data-standalone][data-inset-target="parent"][data-variant="floating"]:not([data-edge="bottom"]))) {
     --mb-tab-bar-height: 44px;
-    --mb-content-inset-bottom: var(--mb-safe-bottom, 0px);
+    --mb-tab-bar-space: var(--mb-safe-bottom, 0px);
+    --mb-tab-bar-accessory-bottom: calc(var(--mb-safe-bottom, 0px) + 12px);
     /* The capsule takes the center of the bar, so an inline title steps out of sight (it stays the heading). */
     --mb-navigation-bar-title-clip: inset(50%);
   }

@@ -221,3 +221,27 @@ test("a large title in any scroll view, and a bar that takes over from it", () =
   expect(document.querySelector(".mb-navigation-bar-title")?.getAttribute("aria-hidden")).toBe("true")
   expect(document.querySelector<HTMLElement>("[data-large-title-scope]")?.style.getPropertyValue("--mb-large-title-progress")).toBe("0.000")
 })
+
+test("a screen can leave scrolling to its content and draw a background that stays put", () => {
+  render(
+    <NavigationStack path={["chat"]} onPathChange={() => {}}>
+      <NavigationScreen title="Chats">
+        <NavigationBar />
+      </NavigationScreen>
+      <NavigationScreen value="chat" title="Trip planning" scroll={false} background={<div data-testid="wallpaper" />}>
+        <NavigationBar>
+          <NavigationBarBackButton />
+        </NavigationBar>
+        <div data-navigation-scroller="">Messages</div>
+      </NavigationScreen>
+    </NavigationStack>
+  )
+  const chat = screen.getByRole("region", { name: "Trip planning" })
+  expect(chat.dataset.scroll).toBe("false")
+  expect(chat.hasAttribute("data-background")).toBe(true)
+  const holder = chat.firstElementChild as HTMLElement
+  expect(holder.className).toBe("mb-navigation-screen-background")
+  expect(holder.getAttribute("aria-hidden")).toBe("true")
+  expect(holder.querySelector('[data-testid="wallpaper"]')).toBeTruthy()
+  expect(screen.getByRole("region", { name: "Chats", hidden: true }).hasAttribute("data-scroll")).toBe(false)
+})

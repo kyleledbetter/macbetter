@@ -12,7 +12,7 @@ import { List, ListRow, ListRowAccessory, ListRowIcon, ListRowTitle, ListRowValu
 import { NavigationBar, NavigationStack } from "./navigation-bar"
 import { Sidebar, SidebarItem, SidebarSection } from "./sidebar"
 import { TabBarItem, type TabBarItemProps, TabBarList } from "./tab-bar"
-import { WindowSidebar, type WindowSidebarProps } from "./window"
+import { WindowSidebar, type WindowSidebarProps, WindowTitlebar, type WindowTitlebarProps } from "./window"
 
 /**
  * Where a tab goes, after SwiftUI's `TabPlacement`. `auto` takes a place in the tab bar while there's
@@ -200,6 +200,11 @@ type TabViewProps = Omit<React.ComponentProps<"div">, "defaultValue" | "onChange
   moreLabel?: string
   /** Keeps a tab's content mounted after its first visit, so its state and scroll position survive switching away. */
   keepMounted?: boolean
+  /**
+   * Content in a glass capsule that stays on screen whatever the tab, like a mini player: above the tab
+   * bar in compact width, at the bottom of the content area beside a sidebar. Content scrolls clear of it.
+   */
+  bottomAccessory?: React.ReactNode
   /** Renders a different element as the root. Pass `<Window />` to put the sidebar in the window's sidebar column. */
   render?: RenderProp
 }
@@ -260,6 +265,7 @@ function TabView({
   tabBarLimit = 5,
   moreLabel = "More",
   keepMounted = true,
+  bottomAccessory,
   render,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledby,
@@ -334,6 +340,21 @@ function TabView({
       items.find((item) => item.getAttribute("aria-current") === "page") ??
       items[0]
     target?.focus()
+  }, [layout])
+
+  // In a narrow window the header's strip shares the top row with a tab's toolbar, which starts past it.
+  React.useLayoutEffect(() => {
+    const root = own.current
+    const strip = root?.querySelector<HTMLElement>(":scope > .mb-tab-view-titlebar")
+    if (!root || !strip) return
+    const measure = () => root.style.setProperty("--mb-tab-view-titlebar-width", `${strip.offsetWidth}px`)
+    measure()
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure)
+    observer?.observe(strip)
+    return () => {
+      observer?.disconnect()
+      root.style.removeProperty("--mb-tab-view-titlebar-width")
+    }
   }, [layout])
 
   const context = React.useMemo(
@@ -497,6 +518,7 @@ function TabView({
           ref: combined,
           "data-layout": layout ?? "auto",
           "data-tab-bar-variant": tabBarVariant,
+          "data-accessory": bottomAccessory != null && bottomAccessory !== false ? "" : undefined,
           className: join("mb-tab-view", className),
           children: (
             <SizeClassProvider value={sizeClass}>
@@ -510,6 +532,11 @@ function TabView({
                   </div>
                 ) : null}
                 {moreList}
+                {bottomAccessory != null && bottomAccessory !== false ? (
+                  <div className="mb-tab-view-accessory mb-glass" data-shape="capsule">
+                    {bottomAccessory}
+                  </div>
+                ) : null}
               </div>
               {tabBar}
             </SizeClassProvider>
@@ -519,6 +546,19 @@ function TabView({
       )}
     </TabViewContext.Provider>
   )
+}
+
+type TabViewToolbarProps = WindowTitlebarProps
+
+/**
+ * A tab's title bar in a Mac window: render it from the tab's content, first, beside a `WindowBody`,
+ * so its controls can use the tab's state. It switches with the tab. Outside a Window it renders
+ * nothing; put those controls in the tab's navigation bar there.
+ */
+function TabViewToolbar({ className, ...props }: TabViewToolbarProps) {
+  const inWindow = React.useContext(WindowStoreContext) !== null
+  if (!inWindow) return null
+  return <WindowTitlebar className={join("mb-tab-view-toolbar", className)} {...props} />
 }
 
 function groupsOf(tabs: TabEntry[]) {
@@ -532,7 +572,7 @@ function groupsOf(tabs: TabEntry[]) {
   return groups
 }
 
-export { Tab, TabSection, TabView, useTabView }
+export { Tab, TabSection, TabView, TabViewToolbar, useTabView }
 export type {
   TabPlacement,
   TabProps,
@@ -541,4 +581,5 @@ export type {
   TabViewLayout,
   TabViewProps,
   TabViewSidebarProps,
+  TabViewToolbarProps,
 }

@@ -408,7 +408,7 @@ function NowPlaying({ player, onClose }: { player: Player; onClose: () => void }
 
 function MiniPlayer({ player, onOpen }: { player: Player; onOpen: () => void }) {
   return (
-    <div className="ex-mini mb-glass" data-shape="capsule">
+    <div className="ex-mini">
       <button type="button" className="ex-mini-open" onClick={onOpen} aria-label={`Now Playing: ${player.track.title} by ${player.album.artist}`}>
         <Cover album={player.album} size={36} radius={8} />
         <span className="ex-mini-text">

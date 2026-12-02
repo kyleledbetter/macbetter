@@ -170,14 +170,15 @@
   min-height: auto;
 }
 
-/* Every screen of the stack is a grouped table, like the Settings app. */
-.ex-settings-screen {
+/* Every pane is a grouped table, like the Settings app. */
+.ex-settings-split-detail {
   background: var(--mb-bg-grouped);
 }
 
-.ex-settings-screen > .ex-pane-list {
+.ex-settings-split-detail .ex-pane-list,
+.mb-navigation-split-view-screen[data-column="sidebar"] .ex-pane-list {
   padding-top: 8px;
-  padding-bottom: calc(var(--mb-safe-bottom, 0px) + 24px);
+  padding-bottom: 24px;
   background: transparent;
 }
 
@@ -206,20 +207,8 @@
   font-weight: 600;
 }
 
-/* iPad: the detail column is a stack of its own, so each screen brings its own bar. */
-.ex-settings-split-detail > .mb-navigation-split-view-column-inner > .mb-navigation-split-view-bar {
-  display: none;
-}
-
-.ex-settings-split-detail .mb-navigation-split-view-column-body {
-  overflow: hidden;
-}
-
-.ex-settings-split-detail .mb-navigation-split-view-column-body > .ex-settings-stack {
-  flex: 1 1 auto;
-}
-
-.ex-settings-split-detail .ex-settings-screen > .ex-pane-list {
+/* iPad: a pane's list keeps to a readable width in the wide detail column. */
+.ex-settings-split-detail .ex-pane-list {
   width: 100%;
   max-width: 680px;
   margin-inline: auto;
@@ -266,31 +255,6 @@
 .ex-selectable {
   user-select: text;
   -webkit-user-select: text;
-}
-
-/*
- * iPad sidebar: the large title sits in the list and the column's bar shows the small title only
- * once it has scrolled away, as iPad Settings does. The split view draws a title-2 heading in the
- * bar instead, so it's hidden until then.
- */
-.ex-settings-split-sidebar .mb-navigation-split-view-bar-title {
-  grid-column: 2;
-  align-items: center;
-  text-align: center;
-}
-
-.ex-settings-split-sidebar .mb-navigation-split-view-bar-title-text {
-  font: var(--mb-text-headline);
-  opacity: 0;
-  transition: opacity var(--mb-duration-fast) var(--mb-ease-out);
-}
-
-.ex-settings-split-sidebar:has(.mb-navigation-split-view-column-body[data-title-collapsed]) .mb-navigation-split-view-bar-title-text {
-  opacity: 1;
-}
-
-.ex-settings-split-sidebar .ex-settings-large-title {
-  padding-inline: 16px;
 }
 
 /* In the Mac sidebar the empty state sits under the search field, not in the middle of the column. */

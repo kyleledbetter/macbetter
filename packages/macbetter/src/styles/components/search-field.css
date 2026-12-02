@@ -126,3 +126,86 @@
     --mb-search-field-edge: inset 0 0 0 1px var(--mb-control-border);
   }
 }
+
+/* ── Search bar: Cancel beside the field and scopes under it, while a search is under way ── */
+
+.mb-search-bar {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mb-search-bar-gap, 8px);
+  width: 100%;
+  min-width: 0;
+}
+
+.mb-search-bar-field {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-search-bar-cancel-gap, 8px);
+  min-width: 0;
+}
+
+.mb-search-bar-cancel,
+.mb-search-bar-scopes {
+  display: none;
+}
+
+/* Scopes show on every platform while searching, as a Mac window's scope bar does. */
+.mb-search-bar:is([data-active], :has(.mb-search-field[data-filled])) > .mb-search-bar-scopes {
+  display: block;
+  transition:
+    opacity var(--mb-duration-fast) var(--mb-ease-out),
+    translate var(--mb-spring-snappy-duration) var(--mb-spring-snappy);
+}
+
+@starting-style {
+  .mb-search-bar:is([data-active], :has(.mb-search-field[data-filled])) > .mb-search-bar-scopes {
+    opacity: 0;
+    translate: 0 -4px;
+  }
+}
+
+/* Cancel is iOS's: iPadOS and the Mac end a search by clearing the field or leaving it. */
+@scope ([data-platform="ios"]) to (:scope [data-platform]) {
+  .mb-search-bar:is([data-active], :has(.mb-search-field[data-filled])) .mb-search-bar-cancel {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    min-height: var(--mb-hit-target);
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--mb-accent-text);
+    font: var(--mb-text-body);
+    letter-spacing: var(--mb-tracking-body);
+    white-space: nowrap;
+    cursor: default;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      opacity var(--mb-duration-fast) var(--mb-ease-out),
+      translate var(--mb-spring-snappy-duration) var(--mb-spring-snappy);
+  }
+
+  .mb-search-bar-cancel:active {
+    opacity: 0.4;
+    transition-duration: 0ms;
+  }
+
+  .mb-search-bar-cancel:focus-visible {
+    outline: var(--mb-focus-ring-width) solid var(--mb-focus-ring);
+    outline-offset: 2px;
+    border-radius: var(--mb-radius-xs);
+  }
+}
+
+@starting-style {
+  .mb-search-bar-cancel {
+    opacity: 0;
+    translate: var(--mb-search-bar-cancel-from, 12px) 0;
+  }
+}
+
+:where([dir="rtl"]) .mb-search-bar-cancel {
+  --mb-search-bar-cancel-from: -12px;
+}

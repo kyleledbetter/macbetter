@@ -2,7 +2,8 @@ import { act, render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import * as React from "react"
 import { expect, test } from "vitest"
-import { Tab, TabSection, TabView, type TabViewProps } from "../src/components/tab-view"
+import { Tab, TabSection, TabView, TabViewToolbar, type TabViewProps } from "../src/components/tab-view"
+import { Window } from "../src/components/window"
 
 function Mail({ layout, ...props }: Partial<TabViewProps>) {
   const [value, setValue] = React.useState("inbox")
@@ -186,4 +187,67 @@ test("in a Window with a tab bar, the sidebar's header moves to the top of the w
   // Outside a Window there's no title bar to move to.
   const plain = render(<Mail layout="tab-bar" sidebarHeader={<WindowTrafficLights />} />)
   expect(plain.container.querySelector(".mb-tab-view-titlebar")).toBeNull()
+})
+
+test("a bottom accessory sits in the content area in both layouts, and marks the tab view", () => {
+  const { container, rerender } = render(<Mail layout="tab-bar" bottomAccessory={<button type="button">Pause</button>} />)
+  const root = container.firstElementChild as HTMLElement
+  expect(root.dataset.accessory).toBe("")
+  const accessory = container.querySelector(".mb-tab-view-content > .mb-tab-view-accessory") as HTMLElement
+  expect(accessory.classList.contains("mb-glass")).toBe(true)
+  expect(accessory.dataset.shape).toBe("capsule")
+  expect(within(accessory).getByRole("button", { name: "Pause" })).toBeTruthy()
+
+  rerender(<Mail layout="sidebar" bottomAccessory={<button type="button">Pause</button>} />)
+  expect(container.querySelector(".mb-tab-view-content > .mb-tab-view-accessory")).toBe(accessory)
+
+  rerender(<Mail layout="sidebar" />)
+  expect(root.hasAttribute("data-accessory")).toBe(false)
+  expect(container.querySelector(".mb-tab-view-accessory")).toBeNull()
+})
+
+test("each tab's toolbar is a title bar in a window, switches with the tab, and renders nothing elsewhere", async () => {
+  const user = userEvent.setup()
+  function Screen({ name }: { name: string }) {
+    const [count, setCount] = React.useState(0)
+    return (
+      <>
+        <TabViewToolbar>
+          <button type="button" onClick={() => setCount(count + 1)}>
+            {`${name} action`}
+          </button>
+        </TabViewToolbar>
+        <p>{`${name} ran ${count} times`}</p>
+      </>
+    )
+  }
+  const app = (inWindow: boolean) => (
+    <TabView aria-label="Dashboard" layout="sidebar" render={inWindow ? <Window aria-label="Site analytics" /> : undefined}>
+      <Tab value="overview" label="Overview">
+        <Screen name="Overview" />
+      </Tab>
+      <Tab value="reports" label="Reports">
+        <Screen name="Reports" />
+      </Tab>
+    </TabView>
+  )
+  const { container, unmount } = render(app(true))
+  const toolbar = screen.getByRole("button", { name: "Overview action" }).closest(".mb-tab-view-toolbar") as HTMLElement
+  expect(toolbar.classList.contains("mb-window-titlebar")).toBe(true)
+  expect(toolbar.closest(".mb-tab-view-panel")?.hasAttribute("data-selected")).toBe(true)
+
+  // The toolbar's control uses the tab's own state.
+  await user.click(screen.getByRole("button", { name: "Overview action" }))
+  expect(screen.getByText("Overview ran 1 times")).toBeTruthy()
+
+  await user.click(within(screen.getByRole("navigation", { name: "Dashboard" })).getByRole("button", { name: "Reports" }))
+  const reports = screen.getByRole("button", { name: "Reports action" })
+  expect(reports.closest(".mb-tab-view-panel")?.hasAttribute("data-selected")).toBe(true)
+  expect(toolbar.closest(".mb-tab-view-panel")?.hasAttribute("inert")).toBe(true)
+  expect(container.querySelectorAll(".mb-tab-view-toolbar")).toHaveLength(2)
+  unmount()
+
+  render(app(false))
+  expect(screen.queryByRole("button", { name: "Overview action" })).toBeNull()
+  expect(screen.getByText("Overview ran 0 times")).toBeTruthy()
 })

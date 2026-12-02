@@ -55,7 +55,7 @@
   --mb-list-separator-end: 0px;
 }
 
-.mb-navigation-split-view-screen .ex-mail-row.mb-list-row[data-interactive] {
+.mb-navigation-split-view-screen .ex-mail-row.mb-list-row {
   padding: 11px 16px 12px 32px;
 }
 
@@ -84,11 +84,6 @@
 .mb-navigation-split-view-screen .ex-mail-glyph {
   width: 14px;
   height: 14px;
-}
-
-/* The split view draws its own chevron on a phone's rows; Mail's rows carry the time instead. */
-.mb-navigation-split-view-screen .ex-mail-row.mb-list-row[data-interactive]::after {
-  content: none;
 }
 
 .ex-mail-dot {
@@ -402,8 +397,9 @@
   display: grid;
   grid-template-columns: 44px 1fr 44px;
   align-items: center;
-  /* Clear of the home indicator, which the column's own safe area doesn't report. */
-  padding: 6px 10px 22px;
+  /* Runs under the home indicator, padding for the inset the column gave up. */
+  margin-bottom: calc(-1 * var(--mb-navigation-inset-bottom, 0px));
+  padding: 6px 10px calc(6px + var(--mb-navigation-inset-bottom, 0px));
   border-top: var(--mb-hairline) solid var(--mb-separator);
   background: var(--mb-material-thick);
   backdrop-filter: var(--mb-material-filter);

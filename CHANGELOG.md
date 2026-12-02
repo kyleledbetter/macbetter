@@ -2,6 +2,53 @@
 
 Changes to the `macbetter` package. The docs site and examples change more often and aren't listed here.
 
+## 0.1.0-beta.5
+
+Fixes and small additions found while rebuilding the example apps on beta.4. Existing code keeps working, with the behavior changes listed below.
+
+### Lists
+
+- **Row context menus.** `ListRowContextMenu` gives a row a menu of your own, and `ListRowContextMenuActions` lists the row's swipe actions inside it. A row with a menu and no swipe actions works too.
+- The context menu made from swipe actions lists them in reading order, with destructive actions last after a separator.
+- Rows whose swipe actions come from a component of your own no longer remount their content on first render.
+- Grouped and inset-grouped lists fill a navigation screen with their grouped background.
+- `AutomationRow` passes its children into its row, so it can have swipe actions and a context menu.
+
+### Tab view and window
+
+- A hidden tab's navigation stack no longer shows through the selected tab. Hidden tabs keep their scroll positions.
+- `TabView` takes `bottomAccessory`, for a mini player or similar. It sits above the tab bar in compact width and at the bottom of the content beside a sidebar, and content scrolls clear of it. A standalone `TabBarList` takes it too.
+- `TabViewToolbar` gives each tab its own title-bar toolbar in a Mac window.
+- Hiding a window sidebar or an inspector while it has focus moves focus to its toggle, so Control-Command-S keeps working. Reopening from the keyboard restores focus. The shortcut also works with nothing focused when the page has one window.
+- The overlay sidebar in a narrow window closes when you choose a row, press Escape, press outside it or move focus out.
+
+### Navigation
+
+- `NavigationSplitViewDetail` takes `path`, `defaultPath` and `onPathChange` with `NavigationScreen` children. Deeper screens push inside the detail column in regular width and continue the stack on a phone.
+- On iPad, the sidebar and content columns of a `NavigationSplitView` show a large title that collapses into the bar as they scroll.
+- The detail's inspector can be opened from code with `inspectorOpen`, `defaultInspectorOpen` and `onInspectorOpenChange`, or `setInspectorOpen` and `toggleInspector` from `useNavigationSplitView()`.
+- `NavigationScreen` takes `scroll={false}` for content that scrolls itself, and `background` for a backdrop that stays put.
+- `disclosureIndicators={false}` on a split-view column, or `data-chevron="none"` on a row, removes the compact-width chevron.
+- In a narrow Mac window, the traffic lights stay on every screen of a split view's compact stack.
+
+### Controls
+
+- `Checkbox` takes `shape="circle"`, `color` and `variant="ring"`.
+- `SearchField` takes `cancelButton`, `cancelLabel` and `onCancel` on iOS, and `scopeBar`.
+- `Suggestions` takes `wrap`.
+
+### Changes to existing behavior
+
+- Escape no longer goes back in a compact `NavigationSplitView`. Command-[ goes back, as in `NavigationStack`.
+- A split view's inspector closes when the view narrows to compact width; it used to become a sheet.
+- List-layout `Suggestions` wrap long text in compact width by default.
+- A turned-off `AutomationRow` dims even when its switch is uncontrolled.
+
+### Fixes
+
+- Column widths saved with `autoSaveId` on a `NavigationSplitView` restore to the pixel.
+- A `SafeArea` inside a `NavigationScreen` or a split-view column no longer pads twice, and split-view columns pad for the home indicator.
+
 ## 0.1.0-beta.4
 
 Gestures, layouts that follow width, and resizable window panes ([#5](https://github.com/kyleledbetter/macbetter/issues/5), [#6](https://github.com/kyleledbetter/macbetter/issues/6), [#7](https://github.com/kyleledbetter/macbetter/issues/7)). Everything here adds props and parts; existing code keeps working.

@@ -88,6 +88,14 @@ The bar sets `--mb-content-inset-bottom` to the space content should leave for i
 
 A standalone bar sets the variable on its parent by default, in CSS, so it's right on the server's first paint. `insetTarget` sets it somewhere else: `"root"` for `<html>`, a selector, an element or a ref, or `"none"`. Targets other than the parent are set from script after the bar mounts.
 
+A standalone bar takes a `bottomAccessory`, like a mini player: content in a glass capsule just above the bar and as wide as it, as SwiftUI's `tabViewBottomAccessory` draws it. The inset then covers both, so content scrolls clear of the accessory too. A [tab view](/docs/components/tab-view#bottom-accessory) has the same prop.
+
+```tsx
+<TabBarList aria-label="Listen" value={tab} onValueChange={setTab} bottomAccessory={<NowPlaying />}>
+  …
+</TabBarList>
+```
+
 ### iPad
 
 On iPadOS, the floating tab bar moves to the top of the screen as a compact capsule of labels, centered in the navigation bar's row. The capsule takes the bar's center, so give those screens a large title: an inline title steps out of sight under a top tab bar (it stays the heading for screen readers).
@@ -138,6 +146,7 @@ ui-sdk `Tabs`: `value`, `defaultValue`, `onValueChange`, `activation` and the re
     { name: "defaultValue", type: "string", description: "Standalone only. The item current at first, when uncontrolled." },
     { name: "onValueChange", type: "(value: string) => void", description: "Standalone only. Runs when someone chooses an item; links also navigate." },
     { name: "position", type: '"absolute" | "fixed"', default: '"absolute"', description: "Standalone only. The bottom of the parent, or of the viewport." },
+    { name: "bottomAccessory", type: "ReactNode", description: "Standalone only. Content in a glass capsule just above the bar, like a mini player. The content inset grows to clear it." },
     { name: "insetTarget", type: '"parent" | "root" | "none" | string | HTMLElement | RefObject', default: '"parent"', description: "Standalone only. Where to set --mb-content-inset-bottom: the parent (in CSS), <html>, a selector, an element or a ref." },
   ]}
 />
@@ -168,6 +177,8 @@ ui-sdk `TabsPanel`: `value` and `keepMounted`.
 | `data-variant` | `.mb-tab-bar-list` | `floating` or `classic`. |
 | `data-standalone` | `.mb-tab-bar-list` | A bar used on its own, without panels. |
 | `data-position`, `data-inset-target` | `.mb-tab-bar-list` | A standalone bar's `position` and `insetTarget` (`element` for a selector, element or ref). |
+| `data-accessory` | `.mb-tab-bar-list` | A standalone bar has a `bottomAccessory`. The accessory is `.mb-tab-bar-accessory`, just before the bar. |
+| `--mb-tab-bar-accessory-bottom` | `.mb-tab-bar-accessory`, a standalone bar and its parent | How far the accessory sits from the bottom, just above the bar. |
 | `data-current` | `.mb-tab-bar-item` | A standalone bar's current item, alongside `data-selected`. |
 | `data-selected` | `.mb-tab-bar-item`, `.mb-tab-bar-panel` | The selected tab and its panel. |
 | `.mb-tab-bar-item-badge` | `.mb-tab-bar-item` | The badge: a `NotificationBadge`, placed over the icon. |

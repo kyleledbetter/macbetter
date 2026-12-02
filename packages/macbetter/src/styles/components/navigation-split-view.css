@@ -127,6 +127,8 @@
 }
 
 .mb-navigation-split-view-column-body {
+  /* Read here, before the inset is used up for the content below. */
+  --mb-navigation-inset-bottom: var(--mb-safe-bottom, 0px);
   position: relative;
   display: flex;
   flex-direction: column;
@@ -134,6 +136,74 @@
   min-height: 0;
   overflow: auto;
   overscroll-behavior: contain;
+  /* On a device the last row scrolls clear of the home indicator. */
+  padding-bottom: var(--mb-navigation-inset-bottom);
+}
+
+/* The column's bar pads for the status bar and its body for the home indicator, so content inside
+   sees neither, as a SafeArea's does. Zero specificity, so anything that sets its own insets wins. */
+:where(.mb-navigation-split-view-column-body > *) {
+  --mb-safe-top: 0px;
+  --mb-safe-bottom: 0px;
+  --mb-safe-area-top: 0px;
+  --mb-safe-area-bottom: 0px;
+}
+
+/* Screens pushed over the detail in regular width: a stack inside the column, each screen a bar
+   and a body like the column's own. */
+.mb-navigation-split-view-detail-stack {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  background: transparent;
+}
+
+.mb-navigation-split-view-column-inner:has(> .mb-inspector) > .mb-navigation-split-view-detail-stack {
+  grid-row: 1 / -1;
+  grid-column: 1;
+}
+
+.mb-navigation-split-view-detail-screen.mb-navigation-screen {
+  padding-bottom: 0;
+}
+
+/* The back button in a column's bar. */
+.mb-navigation-split-view-bar .mb-navigation-split-view-back {
+  height: var(--mb-toolbar-item-height, 28px);
+}
+
+@scope ([data-platform="macos"]) to (:scope [data-platform]) {
+  /* A Mac toolbar's Back is a chevron button; its name stays for assistive technology. */
+  .mb-navigation-split-view-bar .mb-navigation-split-view-back {
+    inset-inline-start: 0;
+    justify-content: center;
+    min-width: var(--mb-toolbar-item-min-width, 32px);
+    padding: 0;
+    border-radius: var(--mb-toolbar-item-radius, var(--mb-radius-md));
+    color: var(--mb-label-secondary);
+  }
+
+  .mb-navigation-split-view-bar .mb-navigation-split-view-back .mb-navigation-bar-back-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .mb-navigation-split-view-bar .mb-navigation-split-view-back:active {
+    opacity: 1;
+    background: var(--mb-fill-secondary, var(--mb-fill));
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .mb-navigation-split-view-bar .mb-navigation-split-view-back:hover {
+      opacity: 1;
+      background: var(--mb-fill);
+    }
+  }
 }
 
 .mb-navigation-split-view-column-body > * {
@@ -420,6 +490,22 @@
     font-weight: 700;
   }
 
+  /* With a large title, the bar shows the title small and centered once it has scrolled away, as the
+     Settings and Mail sidebars do. */
+  .mb-navigation-split-view-column[data-large-title] .mb-navigation-split-view-bar-title {
+    grid-column: 2;
+    align-items: center;
+    text-align: center;
+  }
+
+  .mb-navigation-split-view-column[data-large-title] .mb-navigation-split-view-bar-title-text {
+    font: var(--mb-navigation-split-view-title-font);
+  }
+
+  .mb-navigation-split-view-large-title.mb-large-title {
+    padding-inline: var(--mb-navigation-split-view-bar-padding);
+  }
+
   .mb-navigation-split-view-toggle {
     color: var(--mb-accent-text);
   }
@@ -513,15 +599,15 @@
   --mb-navigation-split-view-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 14'%3E%3Cpath d='M1.5 1.5 6.5 7l-5 5.5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
 }
 
-.mb-navigation-split-view-screen:is([data-column="sidebar"], [data-column="content"])
-  .mb-list-row[data-interactive]:not(:has(> .mb-list-row-accessory)),
-.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar-item {
+.mb-navigation-split-view-screen:is([data-column="sidebar"], [data-column="content"]):not([data-disclosure-indicators="none"])
+  .mb-list-row[data-interactive]:not(:has(> .mb-list-row-accessory), [data-chevron="none"]),
+.mb-navigation-split-view-screen[data-column="sidebar"]:not([data-disclosure-indicators="none"]) .mb-sidebar-item:not([data-chevron="none"]) {
   padding-inline-end: calc(var(--mb-list-row-padding-inline, 16px) + var(--mb-list-chevron-width, 7px) + var(--mb-space-3));
 }
 
-.mb-navigation-split-view-screen:is([data-column="sidebar"], [data-column="content"])
-  .mb-list-row[data-interactive]:not(:has(> .mb-list-row-accessory))::after,
-.mb-navigation-split-view-screen[data-column="sidebar"] .mb-sidebar-item::after {
+.mb-navigation-split-view-screen:is([data-column="sidebar"], [data-column="content"]):not([data-disclosure-indicators="none"])
+  .mb-list-row[data-interactive]:not(:has(> .mb-list-row-accessory), [data-chevron="none"])::after,
+.mb-navigation-split-view-screen[data-column="sidebar"]:not([data-disclosure-indicators="none"]) .mb-sidebar-item:not([data-chevron="none"])::after {
   content: "";
   position: absolute;
   inset-block-start: 50%;

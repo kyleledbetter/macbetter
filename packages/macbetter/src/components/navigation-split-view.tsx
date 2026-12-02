@@ -16,11 +16,13 @@ import { createWindowStore, InspectorStoreContext, matchShortcut } from "../lib/
 import { Button } from "./button"
 import { Sheet, SheetBody, SheetClose, SheetContent, SheetHeader, SheetTitle } from "./sheet"
 import {
+  LargeTitle,
   NavigationBar,
   NavigationBarBackButton,
   NavigationBarLeading,
   NavigationBarTrailing,
   NavigationScreen,
+  type NavigationScreenProps,
   NavigationStack,
 } from "./navigation-bar"
 
@@ -87,8 +89,16 @@ type NavigationSplitViewColumnProps = Omit<React.ComponentProps<"section">, "tit
   toolbar?: React.ReactNode
   /** Items at the leading end of the column's bar, like a window's traffic lights. Hidden behind a back button in compact width. */
   toolbarLeading?: React.ReactNode
-  /** In compact width, shows the title large under the bar. Defaults to true for the sidebar and content, false for the detail. */
+  /**
+   * Shows the title large at the top of the column, collapsing into the bar as it scrolls: in compact
+   * width, and in regular width on iPadOS. Defaults to true for the sidebar and content, false for the detail.
+   */
   largeTitle?: boolean
+  /**
+   * In compact width, draws a chevron at the end of each row that pushes. Turn it off for rows that
+   * carry their own trailing content, like a time; one row opts out with `data-chevron="none"`.
+   */
+  disclosureIndicators?: boolean
 }
 
 type NavigationSplitViewResizableColumnProps = NavigationSplitViewColumnProps & {
@@ -121,6 +131,23 @@ type NavigationSplitViewDetailProps = NavigationSplitViewColumnProps & {
    * pass your own to present it somewhere else, like inside a device frame's screen.
    */
   inspectorSheet?: React.ComponentType<NavigationSplitViewInspectorSheetProps>
+  /**
+   * Whether the inspector shows: the pane beside the detail in regular width, the sheet in compact
+   * width. Given this, `defaultInspectorOpen` or `onInspectorOpenChange`, the detail drives the
+   * Inspector's `collapsed` state. Going from regular to compact width closes it.
+   */
+  inspectorOpen?: boolean
+  defaultInspectorOpen?: boolean
+  onInspectorOpenChange?: (open: boolean) => void
+  /**
+   * The values of the `NavigationScreen` children pushed over the detail, as in a SwiftUI
+   * `NavigationStack` in the detail column: inside the detail in regular width, continuing the
+   * compact stack after the detail. Changing the selection that shows the detail resets it.
+   */
+  path?: readonly string[]
+  defaultPath?: readonly string[]
+  /** Called with the new path as people push, and go back with the back button, a swipe or ⌘[. */
+  onPathChange?: (path: string[]) => void
 }
 
 type ColumnState = { placement: "inline" | "overlay"; hidden: boolean }
@@ -146,7 +173,16 @@ type NavigationSplitViewContextValue = {
   setColumnVisibility: (visibility: NavigationSplitViewVisibility) => void
   /** Shows the sidebar if it's hidden and hides it if it shows, the way the toolbar button does. */
   toggleSidebar: () => void
+  /** The screens pushed over the detail. */
+  detailPath: readonly string[]
+  setDetailPath: (path: readonly string[]) => void
+  /** Whether the detail's inspector shows, as a pane or as a sheet. */
+  inspectorOpen: boolean
+  setInspectorOpen: (open: boolean) => void
+  toggleInspector: () => void
 }
+
+type InspectorHandle = { open: boolean; set: (open: boolean) => void }
 
 type InternalContextValue = NavigationSplitViewContextValue & {
   id: string
@@ -161,6 +197,11 @@ type InternalContextValue = NavigationSplitViewContextValue & {
   leadingIn: NavigationSplitViewColumn | null
   sidebarLeading: React.ReactNode
   onToggle: (event: React.MouseEvent) => void
+  platform: string
+  /** The detail drives its Inspector's state: it was given inspectorOpen, its default or its callback. */
+  inspectorManaged: boolean
+  /** An unmanaged detail reports its inspector here, and the hook's setters call it. */
+  reportInspector: (handle: InspectorHandle | null) => void
 }
 
 const Context = React.createContext<InternalContextValue | null>(null)
@@ -242,7 +283,9 @@ function useControllable<T>(value: T | undefined, defaultValue: T, onChange?: (v
   return [current, set] as const
 }
 
-type Parts = Partial<Record<NavigationSplitViewColumn, React.ReactElement<NavigationSplitViewResizableColumnProps>>>
+type Parts = Partial<
+  Record<NavigationSplitViewColumn, React.ReactElement<NavigationSplitViewResizableColumnProps & NavigationSplitViewDetailProps>>
+>
 
 function collectParts(children: React.ReactNode, parts: Parts = {}): Parts {
   React.Children.forEach(children, (child) => {
@@ -287,6 +330,45 @@ function writeSaved(id: string | undefined, value: Saved) {
 
 function isTextEntry(target: EventTarget | null) {
   return target instanceof Element && target.matches('input, textarea, select, [contenteditable=""], [contenteditable="true"]')
+}
+
+/** Something that uses Escape itself is showing: a menu, popover, dialog, sheet, tooltip or list. */
+function popupOpen(doc: Document) {
+  try {
+    if (doc.querySelector(":popover-open, dialog[open], [role=menu], [role=listbox][data-open], [role=tooltip], [data-open][role=dialog]")) return true
+  } catch {
+    // :popover-open isn't supported everywhere.
+    if (doc.querySelector("dialog[open], [role=menu], [role=tooltip], [data-open][role=dialog]")) return true
+  }
+  return false
+}
+
+const EMPTY: readonly string[] = []
+const keyOfPath = (path: readonly string[]) => path.join("\u0001")
+/** Detail screens continue the compact stack after the columns; the prefix keeps their values apart. */
+const DETAIL = "detail\u0002"
+
+/** A detail's children: its own content, and the NavigationScreens pushed over it. */
+function splitScreens(children: React.ReactNode) {
+  const content: React.ReactNode[] = []
+  const screens: React.ReactElement<NavigationScreenProps>[] = []
+  const walk = (nodes: React.ReactNode) =>
+    React.Children.forEach(nodes, (child) => {
+      if (React.isValidElement<{ children?: React.ReactNode }>(child) && child.type === React.Fragment) walk(child.props.children)
+      else if (React.isValidElement<NavigationScreenProps>(child) && child.type === NavigationScreen && child.props.value !== undefined) {
+        screens.push(child)
+      } else content.push(child)
+    })
+  walk(children)
+  return { content, screens }
+}
+
+function hasOwnBar(screen: React.ReactElement<NavigationScreenProps>) {
+  let found = false
+  React.Children.forEach(screen.props.children, (child) => {
+    if (React.isValidElement(child) && child.type === NavigationBar) found = true
+  })
+  return found
 }
 
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -358,6 +440,51 @@ function NavigationSplitView({
     onColumnVisibilityChange
   )
 
+  // The detail's push stack and its inspector live here, so both survive the switch between the
+  // columns and the compact stack, which are different elements.
+  const detailProps = parts.detail?.props
+  const onDetailPathProp = detailProps?.onPathChange
+  const [detailPathValue, setDetailPathValue] = useControllable<readonly string[]>(
+    detailProps?.path,
+    detailProps?.defaultPath ?? EMPTY,
+    onDetailPathProp ? (next) => onDetailPathProp([...next]) : undefined
+  )
+  const detailPath = detailPathValue
+  const detailKey = keyOfPath(detailPath)
+  const latestDetail = React.useRef(detailKey)
+  latestDetail.current = detailKey
+  const setDetailPath = React.useCallback(
+    (next: readonly string[]) => {
+      if (keyOfPath(next) === latestDetail.current) return
+      setDetailPathValue(next)
+    },
+    [setDetailPathValue]
+  )
+  const inspectorManaged =
+    detailProps?.inspectorOpen !== undefined || detailProps?.defaultInspectorOpen !== undefined || detailProps?.onInspectorOpenChange !== undefined
+  const [managedOpen, setManagedOpen] = useControllable(
+    detailProps?.inspectorOpen,
+    detailProps?.defaultInspectorOpen ?? false,
+    detailProps?.onInspectorOpenChange
+  )
+  const [inspectorHandle, setReported] = React.useState<InspectorHandle | null>(null)
+  const reportedRef = React.useRef(inspectorHandle)
+  reportedRef.current = inspectorHandle
+  const reportInspector = React.useCallback((handle: InspectorHandle | null) => {
+    setReported((current) => (current?.open === handle?.open && current?.set === handle?.set ? current : handle))
+  }, [])
+  const inspectorOpen = inspectorManaged ? managedOpen : (inspectorHandle?.open ?? false)
+  const managedRef = React.useRef({ inspectorManaged, inspectorOpen })
+  managedRef.current = { inspectorManaged, inspectorOpen }
+  const setInspectorOpen = React.useCallback(
+    (open: boolean) => {
+      if (managedRef.current.inspectorManaged) setManagedOpen(open)
+      else if (reportedRef.current && reportedRef.current.open !== open) reportedRef.current.set(open)
+    },
+    [setManagedOpen]
+  )
+  const toggleInspector = React.useCallback(() => setInspectorOpen(!managedRef.current.inspectorOpen), [setInspectorOpen])
+
   // The size class comes from this view's own box, so it collapses inside a narrow window or pane too.
   const sizeState = useSizeClassBoundary(own)
   const [wide, setWide] = React.useState<boolean | null>(null)
@@ -388,6 +515,25 @@ function NavigationSplitView({
         ? "wide"
         : "regular"
   const compact = layout === "compact"
+
+  // A pane that was open when the view narrows to compact closes rather than turning into a sheet.
+  const wasCompact = React.useRef<boolean | null>(null)
+  React.useEffect(() => {
+    if (!resolved) return
+    const before = wasCompact.current
+    wasCompact.current = compact
+    if (before === false && compact && managedRef.current.inspectorManaged && managedRef.current.inspectorOpen) setManagedOpen(false)
+  }, [compact, resolved, setManagedOpen])
+
+  // Choosing something else in the sidebar or the content column starts the detail's stack over,
+  // as SwiftUI does, unless the same change set a new path too.
+  const selectionKey = `${sidebarSelection}\u0001${contentSelection}`
+  const lastSelection = React.useRef({ selection: selectionKey, detail: detailKey })
+  React.useEffect(() => {
+    const before = lastSelection.current
+    lastSelection.current = { selection: selectionKey, detail: detailKey }
+    if (before.selection !== selectionKey && before.detail === detailKey && detailKey !== "") setDetailPath(EMPTY)
+  }, [selectionKey, detailKey, setDetailPath])
 
   // preferredCompactColumn: where a view that starts compact opens, and the column it shows after that.
   const toSlot = (column: NavigationSplitViewColumn): NavigationSplitViewColumn =>
@@ -420,6 +566,12 @@ function NavigationSplitView({
   const path = startDepth === null ? selectedPath : selectedPath.slice(0, startDepth)
   const pathKey = path.join("/")
   const compactPath = React.useMemo(() => (pathKey ? pathKey.split("/") : []), [pathKey])
+  const detailOnStack = path[path.length - 1] === "detail"
+  const stackPath = React.useMemo(
+    () => (detailOnStack ? [...compactPath, ...detailPath.map((value) => DETAIL + value)] : compactPath),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [compactPath, detailOnStack, detailKey]
+  )
   const compactSlot = (path[path.length - 1] ?? "sidebar") as NavigationSplitViewColumn
   const compactColumn: NavigationSplitViewColumn = listMode && compactSlot === "sidebar" ? "content" : compactSlot
 
@@ -433,10 +585,12 @@ function NavigationSplitView({
   const onPathChange = React.useCallback(
     (next: string[]) => {
       const { columns: count, contentSelection: content, sidebarSelection: sidebar } = latest.current
-      if (count === 3 && next.length < 2 && content != null) setContentSelection(null)
-      if (next.length < 1 && sidebar != null) setSidebarSelection(null)
+      setDetailPath(next.filter((value) => value.startsWith(DETAIL)).map((value) => value.slice(DETAIL.length)))
+      const depth = next.filter((value) => !value.startsWith(DETAIL)).length
+      if (count === 3 && depth < 2 && content != null) setContentSelection(null)
+      if (depth < 1 && sidebar != null) setSidebarSelection(null)
     },
-    [setContentSelection, setSidebarSelection]
+    [setContentSelection, setSidebarSelection, setDetailPath]
   )
 
   const reported = React.useRef<NavigationSplitViewColumn | null>(null)
@@ -486,21 +640,22 @@ function NavigationSplitView({
     }
   }, [sidebarSelection, setColumnVisibility])
 
-  // Keys: Escape and Command-[ go back in compact width (the stack handles Command-[), Escape
-  // closes an overlaid sidebar, and Control-Command-S shows and hides the sidebar.
+  // Keys: Command-[ goes back in compact width (the stack handles it; Escape doesn't, as in UIKit),
+  // Escape closes an overlaid sidebar, and Control-Command-S shows and hides the sidebar.
   React.useEffect(() => {
     const root = own.current
     if (!root) return
+    // Whether a popup was showing when Escape went down: by the time the key reaches the view, the
+    // popup it closed is already gone.
+    let popupAtStart = false
+    const onKeyDownCapture = (event: KeyboardEvent) => {
+      if (event.key === "Escape") popupAtStart = popupOpen(root.ownerDocument)
+    }
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented) return
       const now = latest.current
       if (event.key === "Escape" && !event.metaKey && !event.ctrlKey && !event.altKey) {
-        if (isTextEntry(event.target)) return
-        if (now.layout === "compact" && now.path.length > 0) {
-          event.preventDefault()
-          onPathChange(now.path.slice(0, -1))
-          return
-        }
+        if (isTextEntry(event.target) || popupAtStart || popupOpen(root.ownerDocument)) return
         if (now.layout !== "compact" && now.states.sidebar.placement === "overlay" && !now.states.sidebar.hidden) {
           event.preventDefault()
           pendingFocus.current = "toggle"
@@ -515,9 +670,13 @@ function NavigationSplitView({
         toggleSidebar()
       }
     }
+    root.addEventListener("keydown", onKeyDownCapture, true)
     root.addEventListener("keydown", onKeyDown)
-    return () => root.removeEventListener("keydown", onKeyDown)
-  }, [onPathChange, setColumnVisibility, toggleSidebar])
+    return () => {
+      root.removeEventListener("keydown", onKeyDownCapture, true)
+      root.removeEventListener("keydown", onKeyDown)
+    }
+  }, [setColumnVisibility, toggleSidebar])
 
   // A press outside an overlaid sidebar closes it.
   const overlayOpen = !compact && states.sidebar.placement === "overlay" && !states.sidebar.hidden
@@ -625,6 +784,14 @@ function NavigationSplitView({
       leadingIn,
       sidebarLeading: parts.sidebar?.props.toolbarLeading,
       onToggle,
+      platform,
+      detailPath,
+      setDetailPath,
+      inspectorOpen,
+      setInspectorOpen,
+      toggleInspector,
+      inspectorManaged,
+      reportInspector,
     }),
     // states and titles are read through their parts.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -651,6 +818,14 @@ function NavigationSplitView({
       leadingIn,
       parts.sidebar?.props.toolbarLeading,
       onToggle,
+      platform,
+      detailKey,
+      setDetailPath,
+      inspectorOpen,
+      setInspectorOpen,
+      toggleInspector,
+      inspectorManaged,
+      reportInspector,
     ]
   )
 
@@ -677,7 +852,7 @@ function NavigationSplitView({
       <SizeClassProvider value={sizeState}>
         <Context.Provider value={context}>
           {compact ? (
-            <NavigationStack path={compactPath} onPathChange={onPathChange} className="mb-navigation-split-view-stack">
+            <NavigationStack path={stackPath} onPathChange={onPathChange} className="mb-navigation-split-view-stack">
               {parts.sidebar}
               {parts.content}
               {parts.detail}
@@ -872,6 +1047,8 @@ function ColumnResizer({
   /** Reads the empty panel's width after ui-sdk lays it out, and gives it to the column. */
   const frame = React.useRef(0)
   const fromUser = React.useRef(false)
+  /** A drag ended before its last width was read: save once it is. */
+  const saveAfter = React.useRef(false)
   function measure(user: boolean) {
     fromUser.current ||= user
     if (frame.current) return
@@ -881,9 +1058,13 @@ function ColumnResizer({
       const px = pane?.getBoundingClientRect().width ?? 0
       const wasUser = fromUser.current
       fromUser.current = false
-      if (px < 1) return
-      if (wasUser) preferred.current[column] = Math.round(px)
-      write(column, px)
+      const pendingSave = saveAfter.current
+      saveAfter.current = false
+      if (px >= 1) {
+        if (wasUser) preferred.current[column] = Math.round(px)
+        write(column, px)
+      }
+      if (pendingSave) save()
     })
   }
   React.useEffect(() => () => cancelAnimationFrame(frame.current), [])
@@ -904,7 +1085,9 @@ function ColumnResizer({
       latest.current.onCollapse?.()
       return
     }
-    save()
+    // The drag's last width is read on the next frame; saving now would store the one before it.
+    if (frame.current) saveAfter.current = true
+    else save()
   }
 
   const start = clamp(preferred.current[column] ?? bounds.ideal, bounds.min, bounds.max)
@@ -996,6 +1179,8 @@ function inspectorName(inspector: React.ReactNode) {
   return label ?? "Inspector"
 }
 
+type InspectorElementProps = { collapsed?: boolean; onCollapsedChange?: (collapsed: boolean) => void }
+
 function Column({
   column,
   title,
@@ -1003,11 +1188,18 @@ function Column({
   toolbar,
   toolbarLeading,
   largeTitle,
+  disclosureIndicators,
   minWidth: _minWidth,
   idealWidth: _idealWidth,
   maxWidth: _maxWidth,
   inspector,
   inspectorSheet: Presenter = InspectorSheet,
+  inspectorOpen: _inspectorOpen,
+  defaultInspectorOpen: _defaultInspectorOpen,
+  onInspectorOpenChange: _onInspectorOpenChange,
+  path: _path,
+  defaultPath: _defaultPath,
+  onPathChange: _onPathChange,
   className,
   children,
   ...props
@@ -1020,31 +1212,81 @@ function Column({
   // one for the sheet in compact width, so the two never clear each other's entry as they swap.
   const [paneStore] = React.useState(createWindowStore)
   const [sheetStore] = React.useState(createWindowStore)
-  const [sheetOpen, setSheetOpen] = React.useState(false)
   const compactLayout = context?.layout === "compact"
+  const managed = column === "detail" && Boolean(context?.inspectorManaged)
+  const [ownSheetOpen, setOwnSheetOpen] = React.useState(false)
+  const sheetOpen = managed ? Boolean(context?.inspectorOpen) : ownSheetOpen
+  const sheetOpenRef = React.useRef(sheetOpen)
+  sheetOpenRef.current = sheetOpen
+  const setInspectorOpen = context?.setInspectorOpen
+  const setSheetOpen = React.useCallback(
+    (open: boolean) => (managed && setInspectorOpen ? setInspectorOpen(open) : setOwnSheetOpen(open)),
+    [managed, setInspectorOpen]
+  )
   useIsomorphicLayoutEffect(() => {
     if (!hasInspector || !compactLayout) {
-      setSheetOpen(false)
+      setOwnSheetOpen(false)
       return
     }
     sheetStore.set("inspector", {
       id: sheetId,
       expanded: sheetOpen,
       width: 0,
-      toggle: () => setSheetOpen((open) => !open),
+      toggle: () => setSheetOpen(!sheetOpenRef.current),
       close: () => setSheetOpen(false),
     })
-  }, [hasInspector, compactLayout, sheetOpen, sheetStore, sheetId])
+  }, [hasInspector, compactLayout, sheetOpen, sheetStore, sheetId, setSheetOpen])
   useIsomorphicLayoutEffect(() => () => sheetStore.set("inspector", undefined), [sheetStore])
+
+  // An inspector the detail doesn't drive still answers useNavigationSplitView(): it reports what shows.
+  const paneOpen = React.useSyncExternalStore(
+    paneStore.subscribe,
+    () => paneStore.get("inspector")?.expanded ?? false,
+    () => false
+  )
+  const report = column === "detail" && hasInspector && !managed ? context?.reportInspector : undefined
+  const setUnmanaged = React.useRef<(open: boolean) => void>(() => {})
+  setUnmanaged.current = (open) => {
+    if (compactLayout) setOwnSheetOpen(open)
+    else {
+      const entry = paneStore.get("inspector")
+      if (entry && entry.expanded !== open) entry.toggle()
+    }
+  }
+  const stableSet = React.useCallback((open: boolean) => setUnmanaged.current(open), [])
+  const openNow = compactLayout ? ownSheetOpen : paneOpen
+  useIsomorphicLayoutEffect(() => {
+    report?.({ open: openNow, set: stableSet })
+  }, [report, openNow, stableSet])
+  // A layout effect, so the columns' instance clears before the stack's reports, not after.
+  useIsomorphicLayoutEffect(() => (report ? () => report(null) : undefined), [report])
+
+  const paneInspector =
+    managed && React.isValidElement<InspectorElementProps>(inspector)
+      ? React.cloneElement(inspector, {
+          collapsed: !context?.inspectorOpen,
+          onCollapsedChange: (collapsed: boolean) => {
+            inspector.props.onCollapsedChange?.(collapsed)
+            setInspectorOpen?.(!collapsed)
+          },
+        })
+      : inspector
+
   // `column` is what the column is; `slot` is the place it takes in the layout. The list of a
   // content and detail view takes the sidebar's place.
   const slot: NavigationSplitViewColumn = column === "content" && context?.listMode ? "sidebar" : column
+  const { content, screens } = column === "detail" ? splitScreens(children) : { content: children, screens: [] }
+  // A Mac window keeps its traffic lights at the leading corner of every screen.
+  const lights = context?.platform === "macos" ? context.sidebarLeading : null
 
   if (context?.layout === "compact") {
     const previous: NavigationSplitViewColumn | null =
       slot === "sidebar" ? null : slot === "detail" && context.columns === 3 ? "content" : "sidebar"
     const previousTitle = previous ? context.titles[previous] : undefined
     const previousText = plainText(previousTitle)
+    const back = previous ? (
+      <NavigationBarBackButton aria-label={previousText ? `Back to ${previousText}` : undefined}>{previousTitle}</NavigationBarBackButton>
+    ) : null
     const screen = (
       <NavigationScreen
         {...props}
@@ -1052,19 +1294,23 @@ function Column({
         value={slot === "sidebar" ? undefined : slot}
         title={title}
         data-column={column}
+        data-disclosure-indicators={disclosureIndicators === false ? "none" : undefined}
         className={join("mb-navigation-split-view-screen", className)}
       >
         <NavigationBar largeTitle={largeTitle ?? column !== "detail"} subtitle={subtitle} headingLevel={2}>
-          {previous ? (
-            <NavigationBarBackButton aria-label={previousText ? `Back to ${previousText}` : undefined}>
-              {previousTitle}
-            </NavigationBarBackButton>
+          {back && lights ? (
+            <NavigationBarLeading>
+              {lights}
+              {back}
+            </NavigationBarLeading>
+          ) : back ? (
+            back
           ) : toolbarLeading ? (
             <NavigationBarLeading>{toolbarLeading}</NavigationBarLeading>
           ) : null}
           {toolbar ? <NavigationBarTrailing>{toolbar}</NavigationBarTrailing> : null}
         </NavigationBar>
-        {children}
+        {content}
         {hasInspector ? (
           <Presenter open={sheetOpen} onOpenChange={setSheetOpen} title={inspectorName(inspector)}>
             <InspectorStoreContext.Provider value={false}>{inspector}</InspectorStoreContext.Provider>
@@ -1072,7 +1318,35 @@ function Column({
         ) : null}
       </NavigationScreen>
     )
-    return hasInspector ? <InspectorStoreContext.Provider value={sheetStore}>{screen}</InspectorStoreContext.Provider> : screen
+    // Screens pushed over the detail continue the same stack.
+    const pushed = screens.map((child) => {
+      const value = DETAIL + child.props.value
+      if (hasOwnBar(child)) return React.cloneElement(child, { key: value, value })
+      return React.cloneElement(
+        child,
+        { key: value, value, className: join("mb-navigation-split-view-screen", child.props.className) },
+        <NavigationBar headingLevel={2}>
+          {lights ? (
+            <NavigationBarLeading>
+              {lights}
+              <NavigationBarBackButton />
+            </NavigationBarLeading>
+          ) : (
+            <NavigationBarBackButton />
+          )}
+        </NavigationBar>,
+        child.props.children
+      )
+    })
+    const own = hasInspector ? <InspectorStoreContext.Provider value={sheetStore}>{screen}</InspectorStoreContext.Provider> : screen
+    return pushed.length ? (
+      <>
+        {own}
+        {pushed}
+      </>
+    ) : (
+      own
+    )
   }
 
   const state = context?.states[slot] ?? { placement: "inline", hidden: false }
@@ -1088,44 +1362,127 @@ function Column({
         : toolbarLeading
   const trailingToggle = slot === "sidebar" ? toggle : null
   const label = props["aria-label"]
+  // iPadOS columns show their title large at the top, collapsing into the bar as they scroll.
+  const large = Boolean(context && context.platform !== "macos" && (largeTitle ?? column !== "detail") && title)
+  // A column whose content already draws its own LargeTitle (as apps did before beta.5) keeps that one.
+  const bodyRef = React.useRef<HTMLDivElement>(null)
+  const [foreignTitle, setForeignTitle] = React.useState(false)
+  useIsomorphicLayoutEffect(() => {
+    if (!large) return
+    const found = Boolean(bodyRef.current?.querySelector(".mb-large-title:not(.mb-navigation-split-view-large-title)"))
+    if (found !== foreignTitle) setForeignTitle(found)
+  })
+  const ownLarge = large && !foreignTitle
+
+  const renderBar = (
+    leadingItems: React.ReactNode,
+    heading: React.ReactNode,
+    trailingItems: React.ReactNode
+  ) => (
+    <div className="mb-navigation-split-view-bar">
+      {leadingItems ? <div className="mb-navigation-split-view-bar-leading">{leadingItems}</div> : null}
+      <div className="mb-navigation-split-view-bar-title">{heading}</div>
+      {trailingItems ? <div className="mb-navigation-split-view-bar-trailing">{trailingItems}</div> : null}
+    </div>
+  )
+
+  const ownHeading = large ? (
+    <div aria-hidden="true" data-large-title-target="" className="mb-navigation-split-view-bar-title-text">
+      {title}
+    </div>
+  ) : (
+    <>
+      {title ? (
+        <h2 id={titleId} className="mb-navigation-split-view-bar-title-text">
+          {title}
+        </h2>
+      ) : null}
+      {title && subtitle ? <p className="mb-navigation-split-view-bar-subtitle">{subtitle}</p> : null}
+    </>
+  )
+  const bar = renderBar(
+    leadingToggle || leading ? (
+      <>
+        {leading}
+        {leadingToggle}
+      </>
+    ) : null,
+    ownHeading,
+    toolbar || trailingToggle ? (
+      <>
+        {toolbar}
+        {trailingToggle}
+      </>
+    ) : null
+  )
+  const body = (
+    <div ref={bodyRef} className="mb-navigation-split-view-column-body">
+      {ownLarge ? (
+        <LargeTitle headingLevel={2} subtitle={subtitle} className="mb-navigation-split-view-large-title">
+          <span id={titleId}>{title}</span>
+        </LargeTitle>
+      ) : null}
+      {content}
+    </div>
+  )
+
+  // Screens pushed over the detail push inside its column, each with the detail's kind of bar.
+  const stack =
+    screens.length && context ? (
+      <NavigationStack path={context.detailPath} onPathChange={context.setDetailPath} className="mb-navigation-split-view-detail-stack">
+        <NavigationScreen title={title} aria-label={undefined} scroll={false} className="mb-navigation-split-view-detail-screen">
+          {bar}
+          {body}
+        </NavigationScreen>
+        {screens.map((child) =>
+          hasOwnBar(child)
+            ? React.cloneElement(child, { key: child.props.value })
+            : React.cloneElement(
+                child,
+                {
+                  key: child.props.value,
+                  scroll: false,
+                  className: join("mb-navigation-split-view-detail-screen", child.props.className),
+                },
+                renderBar(
+                  <>
+                    {context.leadingIn === slot ? context.sidebarLeading : toolbarLeading}
+                    {leadingToggle}
+                    <NavigationBarBackButton className="mb-navigation-split-view-back" />
+                  </>,
+                  child.props.title ? <h2 className="mb-navigation-split-view-bar-title-text">{child.props.title}</h2> : null,
+                  null
+                ),
+                <div className="mb-navigation-split-view-column-body">{child.props.children}</div>
+              )
+        )}
+      </NavigationStack>
+    ) : null
+
   const section = (
     <section
       id={slot === "sidebar" && context ? `${context.id}-sidebar` : undefined}
-      aria-labelledby={label || !title ? undefined : titleId}
+      aria-labelledby={label || !title || (large && !ownLarge) ? undefined : titleId}
+      aria-label={large && !ownLarge && !label ? plainText(title) : undefined}
+      data-large-title-scope={large ? "" : undefined}
       {...props}
       data-column={column}
       data-placement={state.placement}
       data-leading={context?.leadingIn === slot ? "" : undefined}
       data-hidden={state.hidden ? "" : undefined}
       data-compact-current={context?.compactSlot === slot ? "" : undefined}
+      data-large-title={large ? "" : undefined}
       inert={state.hidden || undefined}
       className={join("mb-navigation-split-view-column", className)}
     >
       <div ref={hasInspector ? paneStore.attach : undefined} className="mb-navigation-split-view-column-inner">
-        <div className="mb-navigation-split-view-bar">
-          {leadingToggle || leading ? (
-            <div className="mb-navigation-split-view-bar-leading">
-              {leading}
-              {leadingToggle}
-            </div>
-          ) : null}
-          <div className="mb-navigation-split-view-bar-title">
-            {title ? (
-              <h2 id={titleId} className="mb-navigation-split-view-bar-title-text">
-                {title}
-              </h2>
-            ) : null}
-            {title && subtitle ? <p className="mb-navigation-split-view-bar-subtitle">{subtitle}</p> : null}
-          </div>
-          {toolbar || trailingToggle ? (
-            <div className="mb-navigation-split-view-bar-trailing">
-              {toolbar}
-              {trailingToggle}
-            </div>
-          ) : null}
-        </div>
-        <div className="mb-navigation-split-view-column-body">{children}</div>
-        {hasInspector ? inspector : null}
+        {stack ?? (
+          <>
+            {bar}
+            {body}
+          </>
+        )}
+        {hasInspector ? paneInspector : null}
       </div>
     </section>
   )

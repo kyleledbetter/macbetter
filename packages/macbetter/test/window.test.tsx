@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from "@testing-library/react"
+import * as React from "react"
 import userEvent from "@testing-library/user-event"
 import { expect, test, vi } from "vitest"
 import { Menu, MenuContent, MenuItem, MenuTrigger } from "../src/components/menu"
@@ -307,4 +308,76 @@ test("autoSaveId restores the saved width and collapsed state", async () => {
   await settle()
   expect(JSON.parse(window.localStorage.getItem("macbetter:window-pane:mail-sidebar") ?? "{}").collapsed).toBe(false)
   window.localStorage.clear()
+})
+
+test("hiding the sidebar with focus inside hands focus to the toggle, and showing it from the keyboard puts it back", async () => {
+  const user = userEvent.setup()
+  const { container } = render(
+    <Window aria-label="Mail">
+      <WindowSidebar>
+        <button type="button">Inbox</button>
+        <button type="button">Drafts</button>
+      </WindowSidebar>
+      <WindowTitlebar>
+        <WindowSidebarToggle />
+      </WindowTitlebar>
+      <WindowBody>
+        <button type="button">Message</button>
+      </WindowBody>
+    </Window>
+  )
+  await settle()
+  const sidebar = container.querySelector(".mb-window-sidebar") as HTMLElement
+  const drafts = screen.getByRole("button", { name: "Drafts" })
+  drafts.focus()
+
+  await user.keyboard("{Control>}{Meta>}s{/Meta}{/Control}")
+  expect(sidebar.hasAttribute("data-collapsed")).toBe(true)
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Show Sidebar" }))
+
+  // The shortcut still works from where focus landed, and focus goes back to the row.
+  await user.keyboard("{Control>}{Meta>}s{/Meta}{/Control}")
+  expect(sidebar.hasAttribute("data-collapsed")).toBe(false)
+  expect(document.activeElement).toBe(drafts)
+
+  // Hidden and shown by the toggle from the keyboard: the same round trip.
+  drafts.focus()
+  await user.keyboard("{Control>}{Meta>}s{/Meta}{/Control}")
+  await user.keyboard("{Enter}")
+  expect(sidebar.hasAttribute("data-collapsed")).toBe(false)
+  expect(document.activeElement).toBe(drafts)
+})
+
+test("with no toggle, focus in a hidden sidebar moves to the window itself", async () => {
+  const user = userEvent.setup()
+  function Controlled() {
+    const [collapsed, setCollapsed] = React.useState(false)
+    return (
+      <Window aria-label="Mail">
+        <WindowSidebar collapsed={collapsed} onCollapsedChange={setCollapsed}>
+          <button type="button" onClick={() => setCollapsed(true)}>
+            Hide
+          </button>
+        </WindowSidebar>
+        <WindowBody />
+      </Window>
+    )
+  }
+  render(<Controlled />)
+  await settle()
+  screen.getByRole("button", { name: "Hide" }).focus()
+  await user.keyboard("{Enter}")
+  const win = screen.getByRole("group", { name: "Mail" })
+  expect(document.activeElement).toBe(win)
+  expect(win.getAttribute("tabindex")).toBe("-1")
+})
+
+test("Control-Command-S works from the page's body when the page has one window", async () => {
+  const user = userEvent.setup()
+  const { container } = render(<Collapsible />)
+  await settle()
+  ;(document.activeElement as HTMLElement | null)?.blur()
+  expect(document.activeElement).toBe(document.body)
+  await user.keyboard("{Control>}{Meta>}s{/Meta}{/Control}")
+  expect(container.querySelector(".mb-window-sidebar")?.hasAttribute("data-collapsed")).toBe(true)
 })

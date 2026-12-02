@@ -103,11 +103,11 @@ function App() {
       <NavigationSplitViewDetail
         title={<span data-large-title-target="">{current?.name ?? "Reminders"}</span>}
         toolbar={current ? <ListActions /> : undefined}
+        inspectorOpen={detailsOpen}
+        onInspectorOpenChange={setDetailsOpen}
         inspector={
           <Inspector
             resizable
-            collapsed={!detailsOpen}
-            onCollapsedChange={(collapsed) => setDetailsOpen(!collapsed)}
             defaultWidth={300}
             minWidth={260}
             maxWidth={420}

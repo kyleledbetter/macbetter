@@ -31,6 +31,12 @@ Each `Suggestion` is a button. Choosing one calls the group's `onSelect` with it
 
 Set `value` when the prompt it sends is longer than what it shows.
 
+### Long suggestions
+
+A cut-off prompt can't be read, so in compact width list rows wrap long text onto more lines, as assistant apps on a phone show their prompt starters. In regular width they truncate on one line. `wrap` sets it yourself: `true` always wraps, `false` always truncates, and `"auto"` (the default) decides by width. A row of one line keeps its height either way.
+
+<Demo name="ai/suggestion-wrap" platforms={["ios", "macos"]} />
+
 ### Chips
 
 `layout="chips"` is a row of capsules that wraps onto more lines. Add `overflow="scroll"` to keep them on one line that scrolls sideways, as under a reply on a phone.
@@ -45,7 +51,7 @@ Set `value` when the prompt it sends is longer than what it shows.
 
 ## Compact width
 
-Suggestion rows fill the column and truncate their text on one line. Chips wrap onto new lines. Nothing changes with width.
+Suggestion rows fill the column. Below 744 points wide (or inside a compact `SizeClassBoundary`) their text wraps onto more lines; wider, it truncates on one line. Set `wrap` to choose for yourself. Chips wrap onto new lines, or scroll with `overflow="scroll"`.
 
 ## Accessibility
 
@@ -62,6 +68,7 @@ Suggestion rows fill the column and truncate their text on one line. Chips wrap 
     { name: "onSelect", type: "(text: string) => void", description: "Runs with the chosen suggestion's text, or its value." },
     { name: "layout", type: '"list" | "chips"', default: '"list"', description: "Rows with hairlines, or capsules." },
     { name: "overflow", type: '"wrap" | "scroll"', default: '"wrap"', description: "For chips: wrap onto more lines, or scroll sideways." },
+    { name: "wrap", type: 'boolean | "auto"', default: '"auto"', description: "For list: wrap long text onto more lines, or truncate it. auto wraps in compact width." },
   ]}
 />
 
@@ -82,6 +89,7 @@ Suggestion rows fill the column and truncate their text on one line. Chips wrap 
 | --- | --- | --- |
 | `data-layout` | `Suggestions` | `list`, `chips` |
 | `data-overflow` | `Suggestions` | `wrap`, `scroll` (chips only) |
+| `data-wrap` | `Suggestions` | `auto`, `always`, `never` (list only) |
 
 | Variable | What it sets |
 | --- | --- |

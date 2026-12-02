@@ -235,7 +235,7 @@ function PhoneAssistant() {
         <NavigationScreen title="Chats" className="ex-grouped-stack">
           <History push={push} />
         </NavigationScreen>
-        <NavigationScreen value="chat" title={screen === "chat" ? titleOf(state) : "New chat"} className="ex-ai-chat-screen">
+        <NavigationScreen value="chat" title={screen === "chat" ? titleOf(state) : "New chat"} scroll={false}>
           <Conversation onShowDetails={showDetails} />
         </NavigationScreen>
         <NavigationScreen value="plugins" title="Plugins" className="ex-ai-directory-screen">

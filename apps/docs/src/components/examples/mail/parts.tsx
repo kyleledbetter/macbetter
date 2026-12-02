@@ -95,24 +95,33 @@ function Reader({ message, compact }: { message: Message | undefined; compact?: 
 }
 
 /** The actions on a message, shared by the context menu and the pull-down menus. */
-function MessageMenuItems({ message, reply = true }: { message: Message; reply?: boolean }) {
+/** Every action on a message, for its context menu and the reply menus. `onAction` gets the action's name. */
+function MessageMenuItems({
+  message,
+  reply = true,
+  onAction,
+}: {
+  message: Message
+  reply?: boolean
+  onAction: (action: string) => void
+}) {
   return (
     <>
       {reply ? (
         <>
-          <MenuItem value="reply">
+          <MenuItem onSelect={() => onAction("reply")}>
             <MenuItemIcon>
               <ReplyIcon />
             </MenuItemIcon>
             Reply
           </MenuItem>
-          <MenuItem value="reply-all">
+          <MenuItem onSelect={() => onAction("reply-all")}>
             <MenuItemIcon>
               <ReplyAllIcon />
             </MenuItemIcon>
             Reply All
           </MenuItem>
-          <MenuItem value="forward">
+          <MenuItem onSelect={() => onAction("forward")}>
             <MenuItemIcon>
               <ForwardIcon />
             </MenuItemIcon>
@@ -121,30 +130,30 @@ function MessageMenuItems({ message, reply = true }: { message: Message; reply?:
           <MenuSeparator />
         </>
       ) : null}
-      <MenuItem value="toggle-read">
+      <MenuItem onSelect={() => onAction("toggle-read")}>
         <MenuItemIcon>{message.unread ? <MailOpenIcon /> : <MailIcon />}</MenuItemIcon>
         {message.unread ? "Mark as Read" : "Mark as Unread"}
       </MenuItem>
-      <MenuItem value="toggle-flag">
+      <MenuItem onSelect={() => onAction("toggle-flag")}>
         <MenuItemIcon>
           <FlagIcon />
         </MenuItemIcon>
         {message.flagged ? "Unflag" : "Flag"}
       </MenuItem>
       <MenuSeparator />
-      <MenuItem value="archive">
+      <MenuItem onSelect={() => onAction("archive")}>
         <MenuItemIcon>
           <ArchiveIcon />
         </MenuItemIcon>
         Archive
       </MenuItem>
-      <MenuItem value="junk">
+      <MenuItem onSelect={() => onAction("junk")}>
         <MenuItemIcon>
           <OctagonXIcon />
         </MenuItemIcon>
         Move to Junk
       </MenuItem>
-      <MenuItem value="trash" className="ex-menu-destructive">
+      <MenuItem onSelect={() => onAction("trash")} className="ex-menu-destructive">
         <MenuItemIcon>
           <Trash2Icon />
         </MenuItemIcon>

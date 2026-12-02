@@ -1,8 +1,16 @@
-import { render, screen } from "@testing-library/react"
+import { fireEvent, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, test, vi } from "vitest"
 import { AutomationRow } from "../src/components/automation-row"
-import { List, ListSection } from "../src/components/list"
+import {
+  List,
+  ListRowContextMenu,
+  ListRowContextMenuActions,
+  ListRowSwipeAction,
+  ListRowSwipeActions,
+  ListSection,
+} from "../src/components/list"
+import { MenuItem } from "../src/components/menu"
 
 test("Space turns the automation off, and the row opens its editor", async () => {
   const user = userEvent.setup()
@@ -31,4 +39,36 @@ test("Space turns the automation off, and the row opens its editor", async () =>
   await user.click(screen.getByRole("button", { name: "When I arrive home" }))
   expect(onOpen).toHaveBeenCalledTimes(1)
   expect(document.querySelector(".mb-automation-row")?.className).toContain("mb-list-row")
+})
+
+test("passes swipe actions and a context menu through to its row", async () => {
+  const user = userEvent.setup()
+  const onDelete = vi.fn()
+  const { container } = render(
+    <List>
+      <ListSection>
+        <AutomationRow title="At sunset" detail="Turn on Sconces" defaultEnabled={false}>
+          <ListRowSwipeActions>
+            <ListRowSwipeAction role="destructive" removesRow={false} onAction={onDelete}>
+              Delete
+            </ListRowSwipeAction>
+          </ListRowSwipeActions>
+          <ListRowContextMenu>
+            <MenuItem>Test This Automation</MenuItem>
+            <ListRowContextMenuActions />
+          </ListRowContextMenu>
+        </AutomationRow>
+      </ListSection>
+    </List>
+  )
+  const item = container.querySelector(".mb-list-item") as HTMLElement
+  expect(item.hasAttribute("data-swipeable")).toBe(true)
+  const row = item.querySelector(":scope > .mb-list-row") as HTMLElement
+  expect(row.classList.contains("mb-automation-row")).toBe(true)
+  expect(item.querySelector(":scope > .mb-list-swipe-actions[data-side='end']")?.textContent).toBe("Delete")
+  row.focus()
+  fireEvent.contextMenu(row)
+  expect(screen.getAllByRole("menuitem").map((entry) => entry.textContent)).toEqual(["Test This Automation", "Delete"])
+  await user.click(screen.getByRole("menuitem", { name: "Delete" }))
+  expect(onDelete).toHaveBeenCalledTimes(1)
 })

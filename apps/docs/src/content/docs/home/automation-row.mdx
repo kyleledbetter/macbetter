@@ -12,7 +12,7 @@ Automations make accessories react to a situation: people arriving or leaving, a
 
 - Title the row with the trigger, in the Home app's words: "When I arrive home", "At sunset", "When Back door opens".
 - Put what it does in the detail: "Unlock Front door and turn on 3 lights".
-- Keep a turned-off automation in the list. Its title and icon step back, and the switch says it's off.
+- Keep a turned-off automation in the list. Its title and icon step back, and the switch says it's off. That works whether you control the switch or not.
 
 ## Usage
 
@@ -22,6 +22,12 @@ import { List, ListSection } from "macbetter/list"
 ```
 
 Put rows in a `ListSection`. Control the switch with `enabled` and `onEnabledChange`, and open an editor from `onOpen`.
+
+### Swipe actions and a context menu
+
+Children go into the row, so `ListRowSwipeActions` and `ListRowContextMenu` work inside an `AutomationRow` as they do in any [List row](/docs/components/list#swipe-actions), directly or from a component of your own.
+
+<Demo name="home/automation-row-actions" platforms={["ios", "macos"]} />
 
 ## Platform behavior
 
@@ -50,6 +56,8 @@ The row is a List row, so it fills the width it's given; the title and summary w
     { name: "onOpen", type: "() => void", description: "Runs when the row is pressed." },
     { name: "switchLabel", type: "string", description: "Names the switch. Defaults to the title." },
     { name: "disabled", type: "boolean", default: "false", description: "Stops both the row and the switch." },
+    { name: "children", type: "ReactNode", description: "Passed into the row: ListRowSwipeActions and ListRowContextMenu." },
+    { name: "actionsDescription", type: "string", default: '"Actions available"', description: "With swipe actions or a context menu: what screen readers hear after the row's name." },
   ]}
 />
 

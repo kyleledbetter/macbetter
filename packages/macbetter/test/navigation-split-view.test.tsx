@@ -13,6 +13,8 @@ import {
   useNavigationSplitView,
 } from "../src/components/navigation-split-view"
 import { Inspector, InspectorToggle } from "../src/components/inspector"
+import { Menu, MenuContent, MenuItem, MenuTrigger } from "../src/components/menu"
+import { NavigationScreen } from "../src/components/navigation-bar"
 import { Sidebar, SidebarItem, SidebarSection } from "../src/components/sidebar"
 
 /* jsdom has no layout: give the view a width, and a ResizeObserver the test can drive. */
@@ -228,9 +230,12 @@ test("going back in compact width clears the selection of the column it leaves",
   await waitFor(() => expect(screen.getByRole("region", { name: "Inbox" }).dataset.position).toBe("top"), { timeout: 3000 })
   expect(document.querySelector('[data-column="detail"]')).toBeNull()
 
-  // Escape goes back too, here to the mailboxes.
+  // Escape doesn't go back, as in UIKit; Command-[ does, here to the mailboxes.
   screen.getByRole("button", { name: "Back to Mailboxes" }).focus()
   await user.keyboard("{Escape}")
+  await new Promise((resolve) => setTimeout(resolve, 400))
+  expect(screen.getByRole("region", { name: "Inbox" }).dataset.position).toBe("top")
+  await user.keyboard("{Meta>}[[{/Meta}")
   await waitFor(() => expect(screen.getByRole("region", { name: "Mailboxes" }).dataset.position).toBe("top"), { timeout: 3000 })
   expect(document.querySelectorAll(".mb-navigation-screen")).toHaveLength(1)
 
@@ -510,4 +515,231 @@ test("in compact width the detail's inspector opens in a sheet", async () => {
   expect(screen.queryByRole("separator", { name: "Resize inspector" })).toBeNull()
   await user.click(screen.getByRole("button", { name: "Done" }))
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "Details" })).toBeNull())
+})
+
+/* ---------------------------------------------------------------------------------------------- */
+/* beta.5                                                                                         */
+/* ---------------------------------------------------------------------------------------------- */
+
+const panes = ["General", "Display"]
+
+/** Settings: a sidebar of panes, and General pushes About and then Legal inside the detail. */
+function SettingsSplit({ onPath }: { onPath?: (path: string[]) => void }) {
+  const [pane, setPane] = React.useState<string | null>("General")
+  const [path, setPath] = React.useState<string[]>([])
+  return (
+    <NavigationSplitView data-testid="view" sidebarSelection={pane} onSidebarSelectionChange={setPane}>
+      <NavigationSplitViewSidebar title="Settings">
+        <List aria-label="Panes">
+          <ListSection>
+            {panes.map((name) => (
+              <ListRow key={name} aria-current={name === pane || undefined} onClick={() => setPane(name)}>
+                <ListRowTitle>{name}</ListRowTitle>
+              </ListRow>
+            ))}
+          </ListSection>
+        </List>
+      </NavigationSplitViewSidebar>
+      <NavigationSplitViewDetail
+        title={pane ?? "Settings"}
+        path={path}
+        onPathChange={(next) => {
+          setPath(next)
+          onPath?.(next)
+        }}
+      >
+        <List aria-label={`${pane} settings`}>
+          <ListSection>
+            <ListRow onClick={() => setPath(["about"])}>
+              <ListRowTitle>About</ListRowTitle>
+            </ListRow>
+          </ListSection>
+        </List>
+        <NavigationScreen value="about" title="About">
+          <List aria-label="About">
+            <ListSection>
+              <ListRow onClick={() => setPath(["about", "legal"])}>
+                <ListRowTitle>Legal</ListRowTitle>
+              </ListRow>
+            </ListSection>
+          </List>
+        </NavigationScreen>
+        <NavigationScreen value="legal" title="Legal">
+          <p>License text</p>
+        </NavigationScreen>
+      </NavigationSplitViewDetail>
+    </NavigationSplitView>
+  )
+}
+
+test("in regular width, screens pushed over the detail push inside its column with a back button in its bar", async () => {
+  const user = userEvent.setup()
+  render(<SettingsSplit />)
+  const detail = screen.getByRole("region", { name: "General" })
+  expect(detail.querySelector(".mb-navigation-split-view-detail-stack")).toBeTruthy()
+
+  await user.click(screen.getByRole("button", { name: "About" }))
+  const about = screen.getByRole("region", { name: "About" })
+  expect(detail.contains(about)).toBe(true)
+  expect(about.dataset.position).toBe("top")
+  const back = about.querySelector<HTMLElement>(".mb-navigation-split-view-bar .mb-navigation-bar-back")
+  expect(back?.textContent).toBe("General")
+  // The sidebar stays beside it.
+  expect(screen.getByRole("region", { name: "Settings" }).dataset.column).toBe("sidebar")
+
+  await user.click(screen.getByRole("button", { name: "Legal" }))
+  expect(screen.getByRole("region", { name: "Legal" }).dataset.position).toBe("top")
+  // Command-[ goes back one screen.
+  await waitFor(() => expect(screen.getByRole("region", { name: "Legal" }).contains(document.activeElement)).toBe(true), { timeout: 3000 })
+  await user.keyboard("{Meta>}[[{/Meta}")
+  await waitFor(() => expect(screen.getByRole("region", { name: "About" }).dataset.position).toBe("top"), { timeout: 3000 })
+
+  // Choosing another pane starts the detail's stack over.
+  await user.click(screen.getByRole("button", { name: "Display" }))
+  await waitFor(() => expect(screen.queryByRole("region", { name: "About" })).toBeNull(), { timeout: 3000 })
+  expect(screen.getByRole("region", { name: "Display" }).dataset.column).toBe("detail")
+})
+
+test("in compact width, screens pushed over the detail continue the one stack", async () => {
+  const user = userEvent.setup()
+  width = 390
+  const onPath = vi.fn()
+  render(<SettingsSplit onPath={onPath} />)
+  await user.click(screen.getByRole("button", { name: "General" }))
+  expect(screen.getByRole("region", { name: "General" }).dataset.position).toBe("top")
+  await user.click(screen.getByRole("button", { name: "About" }))
+  const about = screen.getByRole("region", { name: "About" })
+  expect(about.dataset.position).toBe("top")
+  expect(about.parentElement?.classList.contains("mb-navigation-split-view-stack")).toBe(true)
+  expect(screen.getByRole("region", { name: "General", hidden: true }).dataset.position).toBe("below")
+
+  await waitFor(() => expect(about.contains(document.activeElement)).toBe(true), { timeout: 3000 })
+  await user.click(about.querySelector<HTMLElement>(".mb-navigation-bar-back")!)
+  await waitFor(() => expect(onPath).toHaveBeenLastCalledWith([]), { timeout: 3000 })
+  await waitFor(() => expect(screen.getByRole("region", { name: "General" }).dataset.position).toBe("top"))
+})
+
+test("Escape that closes a menu doesn't go back, and Escape alone doesn't either", async () => {
+  const user = userEvent.setup()
+  width = 390
+  function WithMenu() {
+    const [mailbox, setMailbox] = React.useState<string | null>("Inbox")
+    return (
+      <NavigationSplitView sidebarSelection={mailbox} onSidebarSelectionChange={setMailbox} defaultPreferredCompactColumn="detail">
+        <NavigationSplitViewSidebar title="Mailboxes">
+          <p>Mailboxes</p>
+        </NavigationSplitViewSidebar>
+        <NavigationSplitViewDetail
+          title="Inbox"
+          toolbar={
+            <Menu>
+              <MenuTrigger aria-label="More">More</MenuTrigger>
+              <MenuContent>
+                <MenuItem>Mark All as Read</MenuItem>
+              </MenuContent>
+            </Menu>
+          }
+        >
+          <p>Messages</p>
+        </NavigationSplitViewDetail>
+      </NavigationSplitView>
+    )
+  }
+  render(<WithMenu />)
+  await user.click(screen.getByRole("button", { name: "More" }))
+  expect(screen.getByRole("menu")).toBeTruthy()
+  await user.keyboard("{Escape}")
+  await waitFor(() => expect(screen.queryByRole("menu")).toBeNull())
+  await new Promise((resolve) => setTimeout(resolve, 300))
+  expect(screen.getByRole("region", { name: "Inbox" }).dataset.position).toBe("top")
+})
+
+function Inspected({ onOpen }: { onOpen?: (open: boolean) => void }) {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <NavigationSplitView sidebarSelection="a" defaultPreferredCompactColumn="detail" data-testid="view">
+      <NavigationSplitViewSidebar title="Lists">
+        <p>Lists</p>
+      </NavigationSplitViewSidebar>
+      <NavigationSplitViewDetail
+        title="Groceries"
+        inspectorOpen={open}
+        onInspectorOpenChange={(next) => {
+          setOpen(next)
+          onOpen?.(next)
+        }}
+        toolbar={<InspectorToggle />}
+        inspector={
+          <Inspector aria-label="Details">
+            <p>Due tomorrow</p>
+          </Inspector>
+        }
+      >
+        <OpenDetails />
+      </NavigationSplitViewDetail>
+    </NavigationSplitView>
+  )
+}
+
+function OpenDetails() {
+  const { setInspectorOpen, inspectorOpen } = useNavigationSplitView()
+  return (
+    <button type="button" onClick={() => setInspectorOpen(true)}>
+      Details {inspectorOpen ? "shown" : "hidden"}
+    </button>
+  )
+}
+
+test("the detail's inspector opens from code: a pane in regular width, a sheet in compact width, closed on narrowing", async () => {
+  const user = userEvent.setup()
+  const onOpen = vi.fn()
+  render(<Inspected onOpen={onOpen} />)
+  const pane = document.querySelector<HTMLElement>(".mb-inspector")!
+  expect(pane.hasAttribute("data-collapsed")).toBe(true)
+  await user.click(screen.getByRole("button", { name: "Details hidden" }))
+  expect(onOpen).toHaveBeenLastCalledWith(true)
+  expect(pane.hasAttribute("data-collapsed")).toBe(false)
+  expect(screen.getByRole("button", { name: "Details shown" })).toBeTruthy()
+
+  // Narrowing to compact width closes it rather than presenting it.
+  resize(390)
+  await waitFor(() => expect(onOpen).toHaveBeenLastCalledWith(false))
+  expect(screen.queryByRole("dialog")).toBeNull()
+
+  await user.click(screen.getByRole("button", { name: "Details hidden" }))
+  await waitFor(() => expect(screen.getByRole("dialog")).toBeTruthy())
+  expect(screen.getByText("Due tomorrow")).toBeTruthy()
+})
+
+test("on iPadOS the sidebar shows its title large in regular width, and the bar repeats it once it scrolls away", () => {
+  document.documentElement.dataset.platform = "ipados"
+  render(<Mail />)
+  const sidebar = screen.getByRole("region", { name: "Mailboxes" })
+  expect(sidebar.hasAttribute("data-large-title")).toBe(true)
+  expect(sidebar.hasAttribute("data-large-title-scope")).toBe(true)
+  expect(sidebar.querySelector(".mb-navigation-split-view-column-body > .mb-large-title h2")?.textContent).toBe("Mailboxes")
+  expect(sidebar.querySelector(".mb-navigation-split-view-bar [data-large-title-target]")?.getAttribute("aria-hidden")).toBe("true")
+  // The content column does too; the detail keeps its title in the bar.
+  expect(screen.getByRole("region", { name: "Inbox" }).hasAttribute("data-large-title")).toBe(true)
+  expect(document.querySelector('[data-column="detail"]')?.hasAttribute("data-large-title")).toBe(false)
+})
+
+test("on the Mac columns keep their titles in their bars", () => {
+  render(<Mail />)
+  expect(screen.getByRole("region", { name: "Mailboxes" }).hasAttribute("data-large-title")).toBe(false)
+})
+
+test("disclosureIndicators={false} marks a compact column so its rows draw no chevron", async () => {
+  width = 390
+  render(
+    <NavigationSplitView>
+      <NavigationSplitViewContent title="Inbox" disclosureIndicators={false}>
+        <p>Messages</p>
+      </NavigationSplitViewContent>
+      <NavigationSplitViewDetail title="Message">
+        <p>Body</p>
+      </NavigationSplitViewDetail>
+    </NavigationSplitView>
+  )
+  expect(screen.getByRole("region", { name: "Inbox" }).dataset.disclosureIndicators).toBe("none")
 })

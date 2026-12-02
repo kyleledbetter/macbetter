@@ -18,13 +18,7 @@ import {
   ListRowValue,
   ListSection,
 } from "macbetter/list"
-import {
-  LargeTitle,
-  NavigationBar,
-  NavigationBarBackButton,
-  NavigationScreen,
-  NavigationStack,
-} from "macbetter/navigation-bar"
+import { NavigationScreen } from "macbetter/navigation-bar"
 import {
   NavigationSplitView,
   NavigationSplitViewDetail,
@@ -32,7 +26,6 @@ import {
 } from "macbetter/navigation-split-view"
 import { SearchField } from "macbetter/search-field"
 import { Sidebar, SidebarItem, SidebarSection } from "macbetter/sidebar"
-import { useSizeClass } from "macbetter/size-class"
 import { Toolbar, ToolbarButton, ToolbarGroup, ToolbarTitle } from "macbetter/toolbar"
 import { Window, WindowBody, WindowSidebar, WindowTitlebar, WindowTrafficLights } from "macbetter/window"
 import { ChevronLeftIcon, ChevronRightIcon, SearchIcon } from "lucide-react"
@@ -246,20 +239,16 @@ function RootList({
   onQueryChange,
   current,
   onOpen,
-  largeTitle,
 }: {
-  /** Draws the large title in the list, for a sidebar whose bar shows it only once it scrolls away. */
-  largeTitle?: boolean
   s: SettingsState
   query: string
   onQueryChange: (query: string) => void
-  current?: PaneId
+  current?: PaneId | null
   onOpen: (id: PaneId) => void
 }) {
   const groups = groupsMatching(query)
   return (
     <>
-      {largeTitle ? <LargeTitle className="ex-settings-large-title">Settings</LargeTitle> : null}
       <div className="ex-ios-search ex-settings-ios-search">
         <SearchField aria-label="Search settings" value={query} onChange={(e) => onQueryChange(e.currentTarget.value)} />
       </div>
@@ -292,115 +281,49 @@ function RootList({
 }
 
 /**
- * Every screen that can be pushed. A stack only mounts the ones on its path (and one that's
- * leaving), so listing them all costs nothing and keeps a popped screen on the page as it slides out.
+ * iPhone and iPad from one tree: the list of panes as a sidebar beside the pane on iPad, and one push
+ * stack from the list on iPhone. Deeper screens push inside the detail column on iPad and continue
+ * the stack on iPhone. The path is `[pane, ...deeper]`.
  */
-function PushedScreens({ store, platform }: { store: Store; platform: Platform }) {
-  const { s, set, path, navigate } = store
-  return screenIds.map((id) => (
-    <NavigationScreen key={id} value={id} title={screenTitle(id)} className="ex-settings-screen">
-      <NavigationBar>
-        <NavigationBarBackButton />
-      </NavigationBar>
-      <PaneContent
-        id={id}
-        s={s}
-        set={set}
-        platform={platform}
-        open={(next) => navigate([...path.slice(0, path.indexOf(id) + 1), next])}
-      />
-    </NavigationScreen>
-  ))
-}
-
-/** iPhone, and iPad in compact width: one push stack from the list of panes. */
-function StackSettings({ store, platform }: { store: Store; platform: Platform }) {
-  const [query, setQuery] = React.useState("")
-  return (
-    <NavigationStack path={store.path} onPathChange={(next) => store.navigate(next as ScreenId[])} className="ex-settings-stack">
-      <NavigationScreen title="Settings" className="ex-settings-screen">
-        <NavigationBar largeTitle />
-        <RootList s={store.s} query={query} onQueryChange={setQuery} onOpen={(id) => store.navigate([id])} />
-      </NavigationScreen>
-      <PushedScreens store={store} platform={platform} />
-    </NavigationStack>
-  )
-}
-
-/** iPad in regular width: the list of panes as a sidebar, and each pane its own stack in the detail. */
-function SplitSettings({ store }: { store: Store }) {
-  const [query, setQuery] = React.useState("")
-  const { s, set, path, navigate } = store
-  const pane = (path[0] as PaneId | undefined) ?? defaultPane
-  const deeper = path.slice(1)
-  return (
-    <NavigationSplitView
-      aria-label="Settings"
-      className="ex-settings-split"
-      sidebarSelection={pane}
-      onSidebarSelectionChange={(id) => navigate(id ? [id as PaneId] : [])}
-      sidebarToggle={false}
-    >
-      <NavigationSplitViewSidebar title="Settings" className="ex-settings-split-sidebar">
-        <RootList
-          s={s}
-          query={query}
-          onQueryChange={setQuery}
-          current={pane}
-          onOpen={(id) => navigate([id])}
-          largeTitle
-        />
-      </NavigationSplitViewSidebar>
-      <NavigationSplitViewDetail title={screenTitle(pane)} className="ex-settings-split-detail">
-        <NavigationStack
-          key={pane}
-          path={deeper}
-          onPathChange={(next) => navigate([pane, ...(next as ScreenId[])])}
-          className="ex-settings-stack"
-        >
-          <NavigationScreen title={screenTitle(pane)} className="ex-settings-screen">
-            <NavigationBar />
-            <PaneContent
-              id={pane}
-              s={s}
-              set={set}
-              platform="ipados"
-              open={(next) => navigate([pane, next])}
-            />
-          </NavigationScreen>
-          {screenIds
-            .filter((id) => id !== pane)
-            .map((id) => (
-              <NavigationScreen key={id} value={id} title={screenTitle(id)} className="ex-settings-screen">
-                <NavigationBar>
-                  <NavigationBarBackButton />
-                </NavigationBar>
-                <PaneContent
-                  id={id}
-                  s={s}
-                  set={set}
-                  platform="ipados"
-                  open={(next) => navigate([pane, ...deeper.slice(0, deeper.indexOf(id) + 1), next])}
-                />
-              </NavigationScreen>
-            ))}
-        </NavigationStack>
-      </NavigationSplitViewDetail>
-    </NavigationSplitView>
-  )
-}
-
-/** One tree for touch: a split view in regular width, the iPhone stack in compact width. */
 function TouchSettings({ store, platform }: { store: Store; platform: Platform }) {
-  const sizeClass = useSizeClass()
-  const themeProps = useSettingsTheme(store.s, platform)
+  const [query, setQuery] = React.useState("")
+  const { s, set, path, navigate } = store
+  // iPad always shows a pane; iPhone opens on the list.
+  const pane = (path[0] as PaneId | undefined) ?? (platform === "ios" ? null : defaultPane)
+  const deeper = path.slice(1)
+  const themeProps = useSettingsTheme(s, platform)
   return (
     <div className="ex-app-root ex-settings-root" {...themeProps}>
-      {platform !== "ios" && sizeClass.horizontal === "regular" ? (
-        <SplitSettings store={store} />
-      ) : (
-        <StackSettings store={store} platform={platform} />
-      )}
+      <NavigationSplitView
+        aria-label="Settings"
+        className="ex-settings-split"
+        sidebarSelection={pane}
+        onSidebarSelectionChange={(id) => navigate(id ? [id as PaneId] : [])}
+        sidebarToggle={false}
+      >
+        <NavigationSplitViewSidebar title="Settings" className="ex-settings-split-sidebar">
+          <RootList s={s} query={query} onQueryChange={setQuery} current={pane} onOpen={(id) => navigate([id])} />
+        </NavigationSplitViewSidebar>
+        <NavigationSplitViewDetail
+          title={pane ? screenTitle(pane) : "Settings"}
+          path={deeper}
+          onPathChange={(next) => pane && navigate([pane, ...(next as ScreenId[])])}
+          className="ex-settings-split-detail"
+        >
+          {pane ? <PaneContent id={pane} s={s} set={set} platform={platform} open={(next) => navigate([pane, next])} /> : null}
+          {screenIds.map((id) => (
+            <NavigationScreen key={id} value={id} title={screenTitle(id)}>
+              <PaneContent
+                id={id}
+                s={s}
+                set={set}
+                platform={platform}
+                open={(next) => pane && navigate([pane, ...deeper.slice(0, deeper.indexOf(id) + 1), next])}
+              />
+            </NavigationScreen>
+          ))}
+        </NavigationSplitViewDetail>
+      </NavigationSplitView>
     </div>
   )
 }

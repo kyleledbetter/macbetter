@@ -183,7 +183,9 @@ A server can't read `localStorage`, so a server-rendered page draws the default 
 
 `WindowSidebarToggle` is the Show Sidebar and Hide Sidebar button. Put it at the start of the title bar, before the toolbar. It finds the sidebar of the window it's in, names itself for what it will do, and keeps `aria-expanded` and `aria-controls` up to date whether the sidebar was hidden by the button, by a drag, by the keyboard or by your own `collapsed` state.
 
-While focus is anywhere in the window, Control-Command-S shows and hides the sidebar, as on macOS. Pass `shortcut={false}` to turn it off, or another combination such as `shortcut="Alt+Meta+S"`. A hidden sidebar leaves its traffic lights where they were, and the title bar's content moves along to make room for them.
+While focus is anywhere in the window, Control-Command-S shows and hides the sidebar, as on macOS. It also works while nothing has focus (focus is on the page's `<body>`) if the page has only one window, as an app's own page does; on a page with several windows, like this one, focus has to be in the window. Pass `shortcut={false}` to turn it off, or another combination such as `shortcut="Alt+Meta+S"`. A hidden sidebar leaves its traffic lights where they were, and the title bar's content moves along to make room for them.
+
+If the sidebar hides while focus is inside it, focus moves to a Show Sidebar button that's still on screen, or to the window itself when there isn't one, so the shortcut keeps working and the keyboard isn't left on the page. Show the sidebar again from the keyboard, with the shortcut or the button, and focus goes back to the row it was on. An inspector and `InspectorToggle` work the same way.
 
 ```tsx
 <WindowTitlebar>
@@ -215,15 +217,16 @@ In a right-to-left language the window mirrors, as macOS does: the traffic light
 - A resizable sidebar's divider follows the WAI-ARIA window splitter pattern, from ui-sdk's Resizable. It's a focusable `separator` named "Resize sidebar" (change it with `dividerLabel`), with `aria-orientation`, `aria-valuenow`, `aria-valuemin` and `aria-valuemax`, and `aria-valuetext` that reads the width in pixels or "Collapsed". `aria-controls` points at the sidebar.
 - With the divider focused, Left and Right Arrow resize the sidebar by 10 points and Shift with an arrow by 50. Home collapses it (or goes to `minWidth` when it can't collapse), End goes to its widest, and Enter collapses it and restores it.
 - `WindowSidebarToggle` is named "Hide Sidebar" or "Show Sidebar", with `aria-expanded`, `aria-controls` and `aria-keyshortcuts`. A collapsed sidebar's content is hidden from assistive technology and leaves the tab order; the traffic lights stay.
-- When Show Sidebar is pressed from the keyboard in a narrow window, focus moves into the sidebar. Escape closes it and returns focus to the button.
+- Hiding the sidebar or an inspector while focus is inside moves focus to its toggle, or to the window (made focusable with `tabindex="-1"`) when there's no toggle on screen. Showing it again from the keyboard returns focus to where it was, if that element is still there.
+- When Show Sidebar is pressed from the keyboard in a narrow window, focus moves into the sidebar, to the current row if there is one. Choosing a row, Escape, a press outside, or focus moving outside closes it; focus that was inside returns to the button.
 
 ## Compact width
 
-Below 540 points the window hides its sidebar, as a Mac window does when you drag it small, and the divider goes with it. The sidebar's own `collapsed` state doesn't change, so it comes back as it was when the window widens. In the meantime `WindowSidebarToggle` shows the sidebar over the content, sliding in from the leading edge, and a press outside it or Escape closes it. `useWindowSidebar()` reports `compact: true` and whether the sidebar is shown, so a control of your own can follow.
+Below 540 points the window hides its sidebar, as a Mac window does when you drag it small, and the divider goes with it. The sidebar's own `collapsed` state doesn't change, so it comes back as it was when the window widens. In the meantime `WindowSidebarToggle` shows the sidebar over the content, sliding in from the leading edge. It closes when someone chooses a row (a link or button in it, but not a disclosure or a menu button), presses Escape, presses outside it, or moves focus outside it, and focus that was inside returns to the toggle. `useWindowSidebar()` reports `compact: true` and whether the sidebar is shown, so a control of your own can follow.
 
 The line is 540 points of the window's own width, not the screen's, and it's fixed. It sits below the 744-point compact size class because a Mac window that narrow still has room for its content beside a toolbar.
 
-Known gaps: the overlay doesn't trap focus, and nothing closes it when someone picks a row; close it yourself with `toggle()` if your rows navigate. At iPhone width a window is the wrong container: switch to the iOS layout, as the examples do, with a [navigation stack](/docs/components/navigation-bar) that lists the sidebar's rows, or a [tab bar](/docs/components/tab-bar). Choose by the width of your own container, for example with `useSizeClass()` from `macbetter/size-class`, and render that layout in place of the `Window`.
+Known gaps: the overlay is non-modal, like a Mac window's, so it doesn't trap focus; Tab past its last row closes it instead. At iPhone width a window is the wrong container: switch to the iOS layout, as the examples do, with a [navigation stack](/docs/components/navigation-bar) that lists the sidebar's rows, or a [tab bar](/docs/components/tab-bar). Choose by the width of your own container, for example with `useSizeClass()` from `macbetter/size-class`, and render that layout in place of the `Window`.
 
 ## API
 
@@ -319,7 +322,7 @@ A plain [Button](/docs/components/button) sized like a toolbar button, with the 
 
 <PropsTable
   rows={[
-    { name: "shortcut", type: "string | false", default: '"Control+Meta+S"', description: "Toggles the sidebar while focus is in the window, in aria-keyshortcuts form. false turns it off." },
+    { name: "shortcut", type: "string | false", default: '"Control+Meta+S"', description: "Toggles the sidebar while focus is in the window, or on the page's body when the page has one window, in aria-keyshortcuts form. false turns it off." },
     { name: "children", type: "ReactNode", description: "Replaces the glyph. The button keeps its Show Sidebar and Hide Sidebar name." },
   ]}
 />

@@ -5,12 +5,19 @@ import {
 } from "@ui-sdk/react/checkbox"
 import type * as React from "react"
 import { cx } from "../lib/cx"
+import type { SystemColor } from "../lib/theme"
 
 type CheckboxProps = Omit<React.ComponentProps<typeof CheckboxPrimitive>, "children"> & {
   /** The checkbox's title. With it, the box and its text are one label, as `NSButton(checkboxWithTitle:)` is. */
   children?: React.ReactNode
   /** A line of secondary text under the title. */
   description?: React.ReactNode
+  /** `circle` is the selection circle of Reminders, Mail and Notes on every platform. `square` is the Mac's box, which touch draws as a circle anyway. */
+  shape?: "square" | "circle"
+  /** The fill, from the system palette. Defaults to the accent. */
+  color?: SystemColor | "accent"
+  /** `ring` is Reminders' completion circle: checked, a tinted ring around a dot instead of a fill and a check. */
+  variant?: "fill" | "ring"
 }
 
 function CheckboxIndicator({ className, ...props }: React.ComponentProps<typeof CheckboxIndicatorPrimitive>) {
@@ -19,14 +26,22 @@ function CheckboxIndicator({ className, ...props }: React.ComponentProps<typeof 
       <svg viewBox="0 0 16 16" aria-hidden="true" className="mb-checkbox-glyph">
         <path className="mb-checkbox-check" pathLength={1} d="M4.25 8.4 6.9 11 11.75 5" />
         <path className="mb-checkbox-dash" pathLength={1} d="M4.5 8h7" />
+        <circle className="mb-checkbox-dot" cx="8" cy="8" r="5" />
       </svg>
     </CheckboxIndicatorPrimitive>
   )
 }
 
-function Checkbox({ className, children, description, ...props }: CheckboxProps) {
+function Checkbox({ className, children, description, shape, color, variant, ...props }: CheckboxProps) {
+  const ring = variant === "ring"
   const box = (
-    <CheckboxPrimitive className={cx("mb-checkbox", className)} {...props}>
+    <CheckboxPrimitive
+      data-shape={shape === "circle" || ring ? "circle" : undefined}
+      data-color={color}
+      data-variant={ring ? "ring" : undefined}
+      className={cx("mb-checkbox", className)}
+      {...props}
+    >
       <CheckboxIndicator />
     </CheckboxPrimitive>
   )
