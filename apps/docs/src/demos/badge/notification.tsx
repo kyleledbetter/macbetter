@@ -5,7 +5,7 @@ import { BellIcon, InboxIcon } from "lucide-react"
 
 export default function Example() {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 32 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 32 }}>
       <BadgeAnchor>
         <Avatar shape="app" size="xl" name="Mail" color="blue" />
         <NotificationBadge size="lg" count={12} label="unread messages" />

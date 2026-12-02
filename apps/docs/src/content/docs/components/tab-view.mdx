@@ -119,6 +119,25 @@ Render the tab view as the [window](/docs/components/window) with `render={<Wind
 </TabView>
 ```
 
+`sidebarProps` takes the [window sidebar's](/docs/components/window) width, collapse and saving props: `resizable`, `defaultWidth`, `minWidth`, `maxWidth`, `collapsible`, `collapsed`, `defaultCollapsed`, `onCollapsedChange`, `width`, `onWidthChange` and `autoSaveId`. A `WindowSidebarToggle` anywhere in the window shows and hides the sidebar and adds Control-Command-S. Put it in the sidebar's header after the traffic lights and it stays beside them while the sidebar is hidden, as in Mail; a split view's leading column moves over to clear them.
+
+```tsx
+<TabView
+  render={<Window aria-label="Mail" />}
+  sidebarHeader={
+    <WindowSidebarHeader>
+      <WindowTrafficLights />
+      <WindowSidebarToggle />
+    </WindowSidebarHeader>
+  }
+  sidebarProps={{ resizable: true, autoSaveId: "mail-sidebar" }}
+>
+  …
+</TabView>
+```
+
+When a narrow window switches to the tab bar there's no sidebar to hold the header, so it moves to a strip at the top of the window, where the title bar would be, and the content treats the strip as its top safe area: a navigation bar's material runs up behind the lights.
+
 ### Replacing two trees
 
 Before, an app that ran on Mac and iPhone kept two navigation trees and chose one by width, with every section and badge written twice:
@@ -171,6 +190,7 @@ Below 744 points of its own width, the tab view shows a `TabBar` at the bottom w
 - **First paint.** The server doesn't know the width, so it renders both the sidebar and the tab bar, and the tab view's container query shows the right one before any script runs: a phone never paints a sidebar first. Once the width is measured, the other one is removed.
 - **Selection.** One selection serves both layouts. A tab under More in compact width is the selected row in the sidebar in regular width, and the other way around, with More highlighted.
 - **Props.** `layout` forces `"sidebar"` or `"tab-bar"`; `tabBarLimit`, `tabBarVariant`, `moreLabel` and each tab's `placement` shape the bar.
+- **In a Mac window.** The `sidebarHeader` (the traffic lights) sits in a 28-point strip at the top of the window, and the content's `--mb-safe-top` is that strip's height. A sidebar button in the header is hidden there.
 - **Known gaps.** On a full-width iPad, iPadOS 18 shows a tab bar at the top that expands into the sidebar; the tab view shows the sidebar there instead. People can't customize the tab bar's items, as `TabViewCustomization` allows, and the More list doesn't have an Edit button.
 
 ## Accessibility
@@ -192,7 +212,8 @@ Below 744 points of its own width, the tab view shows a `TabBar` at the bottom w
     { name: "onValueChange", type: "(value: string) => void", description: "Runs when someone chooses a tab, in either layout or the More list." },
     { name: "aria-label", type: "string", description: "Names the navigation in both layouts." },
     { name: "layout", type: '"auto" | "sidebar" | "tab-bar"', default: '"auto"', description: "Forces a layout. Auto follows the tab view's own width." },
-    { name: "sidebarHeader", type: "ReactNode", description: "Above the sidebar's sections: traffic lights, the app's name." },
+    { name: "sidebarHeader", type: "ReactNode", description: "Above the sidebar's sections: traffic lights, the app's name. In a Window with a tab bar, at the top of the window." },
+    { name: "sidebarProps", type: "TabViewSidebarProps", description: "In a Window, the window sidebar's props: resizable, defaultWidth, minWidth, maxWidth, collapsible (default true), collapsed, defaultCollapsed, onCollapsedChange, width, onWidthChange, autoSaveId, dividerLabel, variant." },
     { name: "sidebarSelection", type: '"accent" | "gray"', default: '"accent"', description: "The sidebar's selection fill." },
     { name: "tabBarVariant", type: '"floating" | "classic"', default: '"floating"', description: "The tab bar's style." },
     { name: "tabBarLimit", type: "number", default: "5", description: "The most items in the tab bar, counting More." },

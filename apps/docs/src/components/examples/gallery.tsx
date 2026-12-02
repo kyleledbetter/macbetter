@@ -6,6 +6,7 @@ import { SiteFooter } from "@/components/site-footer"
 import { AnalyticsApp } from "./analytics/analytics"
 import { AssistantApp } from "./assistant/assistant"
 import { HomeApp } from "./home/home"
+import { InboxApp } from "./inbox/inbox"
 import { MailApp } from "./mail/mail"
 import { MusicApp } from "./music/music"
 import { SettingsApp } from "./settings/settings"
@@ -66,6 +67,15 @@ const examples = [
     App: AssistantApp,
     mac: { width: 1160, height: 760 },
   },
+  {
+    slug: "inbox",
+    title: "Inbox",
+    description:
+      "One app tree for every width: a sidebar that becomes a tab bar, a list and detail that become a push stack, swipe actions, pull to refresh, filters, an overflowing toolbar, an inspector, dashboards and settings.",
+    platforms: ["macOS", "iPadOS", "iOS"],
+    App: InboxApp,
+    mac: { width: 1160, height: 760 },
+  },
 ]
 
 function useWidth() {
@@ -122,7 +132,7 @@ function ExamplesGallery() {
             Better examples for better&nbsp;apps.
           </h1>
           <p className="stack-copy type-intro type-two-tone">
-            Settings, Mail, Analytics, Music, Home and AI Assistant, built only from macbetter components.{" "}
+            Settings, Mail, Analytics, Music, Home, AI Assistant and Inbox, built only from macbetter components.{" "}
             <strong>Each one runs live, keeps its own state, and changes idiom with the&nbsp;platform.</strong>
           </p>
         </header>

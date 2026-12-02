@@ -214,3 +214,50 @@ test("a destructive action collapses the row, then runs, and the row comes back 
   expect(animate).toHaveBeenCalledTimes(2)
   expect(item.hasAttribute("data-removing")).toBe(false)
 })
+
+/** Actions from a component of the app's own, which ListRow can't see by type. */
+function RowActions({ onTodo }: { onTodo: () => void }) {
+  return (
+    <>
+      <ListRowSwipeActions side="leading" allowsFullSwipe>
+        <ListRowSwipeAction tint="blue" onAction={onTodo}>
+          Todo
+        </ListRowSwipeAction>
+      </ListRowSwipeActions>
+      <ListRowSwipeActions>
+        <ListRowSwipeAction role="destructive" onAction={() => {}}>
+          Delete
+        </ListRowSwipeAction>
+      </ListRowSwipeActions>
+    </>
+  )
+}
+
+test("swipe actions rendered by a component of your own register with their row", async () => {
+  const user = userEvent.setup()
+  const onTodo = vi.fn()
+  const { container } = render(
+    <List variant="plain">
+      <ListSection>
+        <ListRow href="#invoice">
+          <ListRowTitle>Invoice 1042 is overdue</ListRowTitle>
+          <RowActions onTodo={onTodo} />
+        </ListRow>
+      </ListSection>
+    </List>
+  )
+  const item = container.querySelector(".mb-list-item") as HTMLElement
+  expect(item.hasAttribute("data-swipeable")).toBe(true)
+  const row = screen.getByRole("link", { name: /Invoice 1042/ })
+  expect(row.getAttribute("aria-description")).toBe("Actions available")
+  // The actions sit beside the row, not inside it.
+  expect(row.querySelector(".mb-list-swipe-actions")).toBeNull()
+  const sides = [...item.querySelectorAll<HTMLElement>(":scope > .mb-list-swipe-actions")].map((el) => el.dataset.side)
+  expect(sides).toEqual(["start", "end"])
+
+  row.focus()
+  fireEvent.contextMenu(row)
+  expect(screen.getAllByRole("menuitem").map((entry) => entry.textContent)).toEqual(["Todo", "Delete"])
+  await user.keyboard("{Enter}")
+  expect(onTodo).toHaveBeenCalledTimes(1)
+})

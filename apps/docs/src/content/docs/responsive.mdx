@@ -214,6 +214,12 @@ test("a phone gets iOS metrics and one column", async ({ page }) => {
 
 To test a narrow Mac window instead, keep the desktop device and set a small viewport with `page.setViewportSize({ width: 600, height: 800 })`.
 
+To check a pane rather than the window, wrap it in a `SizeClassBoundary` and give it a fixed width in a test page; its size class follows the pane.
+
+### Previews on this site
+
+Every preview here has a platform picker above it. iOS draws the demo in a 390-point column and iPadOS in an 820-point one, with that platform's metrics. Components that measure their own width, like Table, Toolbar, Tab View and Navigation Split View, turn compact in the iOS column. The iOS column is also a size-class boundary, so components that follow the size class, such as `Button labelVisibility="auto"`, `Disclosure defaultOpen="regular"` and `FilterMenu presentation="auto"`, are compact there too, and `usePlatform()` returns the platform you picked. The iPadOS column and the macOS preview keep the size class of your browser window; narrow the window or use the device toolbar to see them turn compact. The image button beside the picker copies or downloads the preview as a picture, for an issue or a design review.
+
 ### Screenshots of this site
 
 `scripts/shot.mjs` in the macbetter repository takes a screenshot of a docs page. `--mobile` uses a real phone viewport with touch, and clicking a preview's platform picker shows the iOS metrics:
@@ -223,13 +229,68 @@ node scripts/shot.mjs /docs/responsive /tmp/responsive.png --mobile
 node scripts/shot.mjs /docs/components/disclosure /tmp/ios.png --click '.docs-stage [role=radio]:has-text("iOS")'
 ```
 
+## Which one do I use
+
+Four components lay out an app's top level. Pick by what the app's sections are and whether it has to work on an iPhone.
+
+| Use | When | Below 744 points |
+| --- | --- | --- |
+| [Tab View](/docs/components/tab-view) | The app has a handful of peer sections, like Inbox, Calendar and Contacts, and runs at more than one width. | Becomes a tab bar with a More tab. A sidebar in regular width. |
+| [Navigation Split View](/docs/components/navigation-split-view) | People move down a hierarchy: a mailbox, then a message. Two or three columns. | Becomes a push stack with back buttons and swipe back. |
+| [Window](/docs/components/window) with `WindowSidebar` | A Mac app or Mac mock-up with a sidebar beside its content. | Keeps the sidebar to 540 points, then hides it behind a toggle. Not for iPhone. |
+| [Split View](/docs/components/split-view) | Resizable panes side by side that aren't a hierarchy, like an editor and a preview. | Doesn't collapse. Hide panes yourself or switch layouts. |
+
+They combine. A tab view's tab can hold a navigation split view, and a window can hold either. For an app that runs on an iPhone, start from a tab view or a navigation split view: they're the only two that turn into an iPhone layout without app code.
+
 ## Components that adapt
 
-What each component does in compact width on its own, and what's left to your code. Each component's page has a "Compact width" section with the details.
+What each component does at a compact width, and what's left to your code. Each component's page has a "Compact width" section with the details. Unless a row says otherwise, the line is 744 points, measured from the nearest size-class boundary or the window.
 
-{/* Add one line per component as compact-width behavior lands. Keep the list alphabetical. */}
+{/* Keep both tables alphabetical. */}
 
-- **Disclosure.** `defaultOpen="regular"` opens it in regular width and closes it in compact width, without a flash on first paint. [Disclosure](/docs/components/disclosure#compact-width)
-- **SafeArea.** Pads content clear of the notch and home indicator, inside a `DeviceFrame` or on a phone. [SafeArea](/docs/components/safe-area)
-- **SizeClassBoundary.** Gives a pane its own size class and a container to query. [Above](#size-class-boundaries)
-- **ViewThatFits.** Shows the first of its options that fits the width, such as labeled buttons that become icon buttons. [ViewThatFits](/docs/components/view-that-fits)
+### Adapt on their own
+
+These change layout at a compact width with no app code, or with a prop.
+
+| Component | What it does | Props |
+| --- | --- | --- |
+| [Button](/docs/components/button#compact-width) | Hides its label and keeps its icon. The label still names it. | `labelVisibility="auto"` |
+| [Calendar](/docs/components/calendar#compact-width) | Two months wrap into a column when they don't fit side by side. | `months` |
+| [Code Field](/docs/components/code-field#compact-width) | Cells narrow together when the row is wider than its container. | None |
+| [Combo Box](/docs/components/combo-box#compact-width), [Menu](/docs/components/menu#compact-width), [Popover](/docs/components/popover#compact-width), [Select](/docs/components/select#compact-width) | Open as a bottom sheet on small touch screens. | `presentation="auto"` |
+| [Command Palette](/docs/components/command-palette#compact-width), [Toast](/docs/components/toast#compact-width) | Shrink to the screen less a margin. | None |
+| [Date Picker](/docs/components/date-picker#compact-width) | Opens its calendar in a bottom sheet on small touch screens. | None |
+| [Disclosure](/docs/components/disclosure#compact-width) | Starts closed in compact width and open in regular width, without a flash on first paint. | `defaultOpen="regular"` |
+| [Filter Menu](/docs/components/filter-menu#compact-width) | Shows a row of chips in regular width and one filter button in compact width. | `presentation="auto"` |
+| [Menu](/docs/components/menu#compact-width) trigger | Hides the trigger's label, and optionally its chevron. | `labelVisibility="auto"`, `indicator={false}` |
+| [Navigation Split View](/docs/components/navigation-split-view#compact-width) | Collapses its columns into a push stack below 744 points of its own width, with back buttons, swipe back and the selection kept. | `columnVisibility`, each column's `title` and `largeTitle` |
+| [SafeArea](/docs/components/safe-area#compact-width) | Pads content clear of the Dynamic Island, the home indicator and the corners, on a phone or inside a `DeviceFrame`. | `edges`, `min` |
+| [SizeClassBoundary](#size-class-boundaries) | Gives a pane its own size class and a container to query. | `axis` |
+| [Tab View](/docs/components/tab-view#compact-width) | Shows a sidebar in regular width and a tab bar with a More tab below 744 points of its own width, from one list of tabs. | `layout`, `tabBarLimit`, `tabBarVariant`, `moreLabel`, `Tab placement` |
+| [Table](/docs/components/table#compact-width) | Stacks each row into a block below 560 points of its own container, with a Sort by menu in place of the headers. | `compact`, `TableColumn priority` and `label` |
+| [Toolbar](/docs/components/toolbar#compact-width) | Folds search into a button, hides labels, then moves items into a More menu, measured from its own width. | `overflow`, `priority`, `labelVisibility`, `overflowItem` |
+| [ViewThatFits](/docs/components/view-that-fits#compact-width) | Shows the first of its options that fits, such as labeled buttons that become icon buttons. | None |
+| [Window](/docs/components/window#compact-width) | Hides its sidebar below 540 points of its own width; `WindowSidebarToggle` shows it over the content. | `WindowSidebar collapsed`, `useWindowSidebar()` |
+
+Components that fill the width they're given, like List, Scroll View, Text Field, Search Field, Slider and Progress, need nothing extra. Their pages say so.
+
+### Need app code
+
+These keep their layout at every width, so a compact width needs a decision from you.
+
+| Component | What it does on its own | What to do in compact width |
+| --- | --- | --- |
+| [Carousel](/docs/components/carousel#compact-width) | Sizes cards by platform: one card on iOS, two on iPadOS and macOS, even in a narrow window. | Set `--mb-carousel-item-size` or `layout="full"` from `useSizeClass()`. |
+| [Description List](/docs/components/description-list#compact-width) | Keeps the label column. | Set `layout="stacked"` for long labels or wide values. |
+| [Device Frame](/docs/components/device-frame#compact-width) | Draws at its real size. | Set `scale` to fit the column. |
+| [Dock](/docs/components/dock#compact-width), [Menu Bar](/docs/components/menu-bar#compact-width) | Mac chrome that doesn't shrink or overflow. | Use a tab bar or toolbar on a phone. |
+| [Inspector](/docs/components/inspector#compact-width) | Stays beside the content. | Collapse it, or show its content in a [Sheet](/docs/components/sheet). |
+| [Navigation Bar](/docs/components/navigation-bar#compact-width) | Truncates the title, then the back button's label. Trailing actions don't overflow. | Keep two trailing icons on a phone. |
+| [Prompt Input](/docs/ai/prompt-input#compact-width) | Keeps its tools in one row, which can push the send button out at iPhone width. | Keep a phone's tools to add, model and send. |
+| [Segmented Control](/docs/components/segmented-control#compact-width), [Tabs](/docs/components/tabs#compact-width) | Labels don't truncate, so long ones overflow at iPhone width. | Short labels, or a pop-up button with `ViewThatFits`. |
+| [Sidebar](/docs/components/sidebar#compact-width) | Keeps its width and rows. | Use a [Tab View](/docs/components/tab-view) to get a tab bar in compact width. |
+| [Split View](/docs/components/split-view#compact-width) | Keeps its panes side by side. | Use a [Navigation Split View](/docs/components/navigation-split-view), or hide panes with a `controller`. |
+
+Some components change by platform rather than by width: [Alert](/docs/components/alert), [Dialog](/docs/components/dialog), [Sheet](/docs/components/sheet), [Tab Bar](/docs/components/tab-bar) and the iOS idioms on the other pages. A Mac window dragged narrow still shows a Mac dialog, centered and narrower. If a narrow Mac window should look like a phone, render the iOS layout yourself from `useSizeClass()`.
+
+For worked examples of these patterns on an iPhone, see [Recipes](/docs/recipes).

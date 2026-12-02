@@ -94,7 +94,7 @@
   overflow: hidden;
   background-image: linear-gradient(
     to bottom,
-    oklch(from var(--mb-avatar-color) clamp(0.44, calc(l + 0.06), 0.56) calc(c * 0.82) calc(h - 6)),
+    oklch(from var(--mb-avatar-color) clamp(0.44, calc(l + 0.06), 0.545) calc(c * 0.82) calc(h - 6)),
     oklch(from var(--mb-avatar-color) clamp(0.34, calc(l - 0.06), 0.48) c h)
   );
   color: #ffffff;

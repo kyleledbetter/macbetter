@@ -3,10 +3,16 @@
 import { SegmentedControl, SegmentedControlItem } from "macbetter/segmented-control"
 import { Button } from "macbetter/button"
 import { Toggle } from "macbetter/toggle"
-import type { Platform } from "macbetter"
+import {
+  type Platform,
+  PlatformProvider,
+  SizeClassProvider,
+  useSizeClassBoundary,
+  useSizeClassState,
+} from "macbetter"
 import { CodeIcon, ContrastIcon } from "lucide-react"
 import { usePreference } from "@ui-sdk/react/preferences"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { theme } from "@/lib/preferences"
 import { useStageScreen } from "@/components/use-stage-screen"
 import { StageImageMenu } from "@/components/preview-image"
@@ -54,6 +60,22 @@ function Stage({
   const stageRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
   useStageScreen(stageRef, canvasRef)
+
+  // The iPhone column is a size-class boundary, so components that follow the size class turn
+  // compact in it. The iPad column (a full-screen iPad is regular) and the Mac preview keep the
+  // page's: their padding would otherwise put a desktop's iPad column just under the line.
+  // It sets data-size-class and the context but isn't a CSS container, so a demo can still
+  // show a regular region inside the column with its own data-size-class.
+  const bounded = platform === "ios"
+  const screenRef = useRef<HTMLDivElement>(null)
+  const noScreenRef = useRef<HTMLDivElement>(null)
+  const device = useSizeClassBoundary(bounded ? screenRef : noScreenRef)
+  const page = useSizeClassState()
+  useLayoutEffect(() => {
+    if (bounded) return
+    screenRef.current?.removeAttribute("data-size-class")
+    screenRef.current?.removeAttribute("data-vertical-size-class")
+  }, [bounded])
 
   return (
     <>
@@ -123,6 +145,7 @@ function Stage({
         <div className="docs-stage-content">
           {wallpaper ? null : <div aria-hidden="true" className="docs-grid absolute inset-0" />}
           <div
+            ref={screenRef}
             data-platform={platform}
             data-macbetter=""
             data-device={width ? "" : undefined}
@@ -130,7 +153,9 @@ function Stage({
             className="docs-stage-screen"
             style={{ maxWidth: width, color: "var(--mb-label)" }}
           >
-            {children}
+            <PlatformProvider platform={platform}>
+              <SizeClassProvider value={bounded ? device : page}>{children}</SizeClassProvider>
+            </PlatformProvider>
           </div>
         </div>
       </div>

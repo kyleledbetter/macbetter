@@ -63,6 +63,10 @@ Linear and level gauges fill from the right in a right-to-left layout. The circu
 
 System yellow is under 3:1 against a white page, so in light mode a `suboptimal` reading gets a darker edge of the same yellow. The hue doesn't change, and dark mode needs no edge.
 
+## Compact width
+
+Linear and level gauges fill the width they're given; circular gauges are a fixed size. Nothing changes with width. A row of circular gauges doesn't wrap on its own, so let it wrap or use a grid on a phone.
+
 ## Accessibility
 
 - A gauge is a `meter`, named by `GaugeLabel` or `aria-label`, and reads its value. The visible value is hidden from screen readers so it isn't read twice.

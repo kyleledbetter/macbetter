@@ -11,6 +11,9 @@
   --mb-window-minimize: #febc2e;
   --mb-window-zoom: #28c840;
   --mb-window-light-inactive: light-dark(rgb(0 0 0 / 0.13), rgb(255 255 255 / 0.18));
+  /* How far the chrome a collapsed sidebar leaves behind (its lights, and a sidebar button beside
+     them) reaches into the window from its leading edge. 0 while the sidebar shows. */
+  --mb-window-leading-inset: 0px;
 
   position: relative;
   isolation: isolate;
@@ -66,13 +69,29 @@
 /*
  * A collapsed sidebar leaves its traffic lights where they were, over the title bar, and the
  * title bar's content moves along to clear them, as a Mac window does with its sidebar hidden.
+ * A sidebar button in the sidebar's header stays beside them, as in Mail.
  */
+.mb-window:has(
+    > .mb-window-sidebar[data-collapsed] > .mb-window-traffic-lights,
+    > .mb-window-sidebar[data-collapsed] > .mb-window-sidebar-header > .mb-window-traffic-lights
+  ) {
+  --mb-window-leading-inset: calc(var(--mb-space-6) + 3 * 12px + 2 * 8px);
+}
+
+.mb-window:has(
+    > .mb-window-sidebar[data-collapsed] > .mb-window-sidebar-header > .mb-window-traffic-lights ~ .mb-window-pane-toggle[data-pane="sidebar"]
+  ) {
+  --mb-window-leading-inset: calc(
+    var(--mb-space-6) + 3 * 12px + 2 * 8px + var(--mb-space-3) + var(--mb-toolbar-item-min-width, 32px)
+  );
+}
+
 .mb-window:has(
     > .mb-window-sidebar[data-collapsed] > .mb-window-traffic-lights,
     > .mb-window-sidebar[data-collapsed] > .mb-window-sidebar-header > .mb-window-traffic-lights
   )
   > .mb-window-titlebar {
-  --mb-window-titlebar-padding-start: calc(var(--mb-space-6) + 3 * 12px + 2 * 8px + var(--mb-space-6));
+  --mb-window-titlebar-padding-start: calc(var(--mb-window-leading-inset) + var(--mb-space-6));
 }
 
 .mb-window:has(> .mb-window-sidebar[data-animating]) > .mb-window-titlebar {
@@ -348,7 +367,9 @@ button.mb-window-traffic-light:focus-visible {
 }
 
 .mb-window-sidebar[data-collapsed] > :not(.mb-window-traffic-lights, .mb-window-sidebar-header),
-.mb-window-sidebar[data-collapsed] > .mb-window-sidebar-header > :not(.mb-window-traffic-lights) {
+.mb-window-sidebar[data-collapsed]
+  > .mb-window-sidebar-header
+  > :not(.mb-window-traffic-lights, .mb-window-traffic-lights ~ .mb-window-pane-toggle[data-pane="sidebar"]) {
   opacity: 0;
 }
 
@@ -366,6 +387,20 @@ button.mb-window-traffic-light:focus-visible {
 
 .mb-window-sidebar[data-collapsed] > .mb-window-sidebar-header {
   align-self: flex-end;
+}
+
+/* A sidebar button beside the lights stays with them, reachable, while the sidebar is hidden. */
+.mb-window-sidebar:is([data-collapsed], [data-animating])
+  > .mb-window-sidebar-header
+  > .mb-window-traffic-lights
+  ~ .mb-window-pane-toggle[data-pane="sidebar"] {
+  position: absolute;
+  z-index: 1;
+  inset-block-start: calc(var(--mb-window-titlebar-height) / 2 - var(--mb-window-sidebar-inset));
+  inset-inline-start: calc(var(--mb-space-6) - var(--mb-window-sidebar-inset) + 3 * 12px + 2 * 8px + var(--mb-space-3));
+  margin: 0;
+  translate: 0 -50%;
+  visibility: visible;
 }
 
 

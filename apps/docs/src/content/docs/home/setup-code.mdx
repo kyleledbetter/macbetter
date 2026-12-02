@@ -43,6 +43,10 @@ import { SetupCode, SetupCodeField, SetupCodeScanner } from "macbetter/setup-cod
 - **macOS.** Smaller digits and a 220-point frame, for codes shown in help or settings.
 - **Every platform.** Digits read left to right in right-to-left languages.
 
+## Compact width
+
+The scanner is 260 points on iOS and iPadOS and fits any iPhone. The code's digits don't wrap; an 11-digit code fits an iPhone in portrait. Nothing else changes with width.
+
 ## Accessibility
 
 - `SetupCode` reads as one image named "Setup code" followed by each digit, so screen readers say "4 8 2…" and not "four hundred eighty-two".

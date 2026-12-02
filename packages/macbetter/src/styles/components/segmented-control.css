@@ -34,6 +34,8 @@
   display: inline-flex;
   flex: none;
   align-items: stretch;
+  /* Never wider than its container: segments shrink in proportion and their labels truncate, like UIKit's. */
+  max-width: 100%;
   height: var(--mb-segmented-height);
   padding: var(--mb-segmented-inset);
   border-radius: var(--mb-segmented-radius);
@@ -93,7 +95,9 @@
 .mb-segmented-control-item {
   position: relative;
   display: inline-flex;
+  flex: 0 1 auto;
   align-items: center;
+  min-width: 0;
   justify-content: center;
   gap: var(--mb-control-gap);
   margin: 0;
@@ -108,6 +112,12 @@
   cursor: default;
   touch-action: manipulation;
   transition: color var(--mb-duration-fast) var(--mb-ease-out), opacity var(--mb-duration-fast) var(--mb-ease-out);
+}
+
+.mb-segmented-control-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 /* The hit area reaches the platform minimum vertically; neighbors already touch. */

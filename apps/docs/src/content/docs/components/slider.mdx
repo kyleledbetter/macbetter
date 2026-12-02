@@ -71,6 +71,10 @@ Pass `value` and `onValueChange`, which runs on every step of a drag. Use `onVal
 - **iPadOS and iOS.** A 6-point track and the 28-point UISlider thumb, which grows a little under the finger while you drag.
 - **Every platform.** The track is inset by half a thumb, so the thumb never hangs past the ends, and the control is at least as tall as the platform's touch target. Tick marks line up with the steps they mark.
 
+## Compact width
+
+A slider fills the width it's given, and its track stays inset by half a thumb so the thumb never hangs past the ends on a narrow screen. Vertical sliders are as tall as you make them. Nothing changes with width.
+
 ## Accessibility
 
 - Each thumb is a native range input, so the arrow keys, Page Up and Page Down, Home and End work, and screen readers on phones adjust it with their own gestures.

@@ -95,6 +95,39 @@ Leave out the content column for a sidebar and a detail. Here the sidebar is an 
 
 <Demo name="navigation-split-view/settings" platforms={["macos", "ipados"]} fill height={500} />
 
+### A list and its detail
+
+When the leading column is a list of items rather than an app's sections (Mail's message list next to a message, inside an app whose own sidebar is a [Tab View](/docs/components/tab-view)'s), use `NavigationSplitViewContent` and `NavigationSplitViewDetail` with no sidebar. The list is a content column: it keeps the window's background, shows its title and subtitle in its bar with a hairline under it, and doesn't collapse when its divider is dragged. There's no Show Sidebar button and Control-Command-S is left to the window or tab view around it, so the app's own sidebar answers it. In compact width the list is the root of the stack.
+
+```tsx
+<NavigationSplitView sidebarSelection={selected} onSidebarSelectionChange={setSelected}>
+  <NavigationSplitViewContent title="Inbox" subtitle="6 open" idealWidth={330}>…</NavigationSplitViewContent>
+  <NavigationSplitViewDetail title={item?.title}>…</NavigationSplitViewDetail>
+</NavigationSplitView>
+```
+
+The selection is still `sidebarSelection`: it's the selection of the leading column.
+
+### An inspector beside the detail
+
+Pass an `<Inspector>` as the detail's `inspector` and put an `InspectorToggle` in its `toolbar`. In regular width the inspector is a pane at the detail's trailing edge, under the detail's bar, resizable and collapsible as it is in a [Window](/docs/components/inspector), with its width saved by `autoSaveId`. In compact width the same toggle opens it in a sheet with medium and large detents. Pass `inspectorSheet` to present it yourself, for example inside a device frame's screen rather than over the page.
+
+```tsx
+<NavigationSplitViewDetail
+  title={item.title}
+  toolbar={<InspectorToggle />}
+  inspector={
+    <Inspector resizable defaultCollapsed autoSaveId="item-inspector" aria-label="Details">
+      <ItemInfo item={item} />
+    </Inspector>
+  }
+>
+  …
+</NavigationSplitViewDetail>
+```
+
+A `Toolbar` in a column's `toolbar` takes the room the title leaves, so its `labelVisibility="auto"` and overflow work there as in a window's title bar.
+
 ### Column widths
 
 The sidebar and content columns take `minWidth`, `idealWidth` and `maxWidth` in pixels, like SwiftUI's `navigationSplitViewColumnWidth(min:ideal:max:)`. On the Mac people drag the hairline between columns to resize them; the columns keep their widths in pixels as the window resizes, and the detail takes what's left. Set `autoSaveId` to save the widths people choose and restore them on the next visit.
@@ -136,7 +169,9 @@ The stack comes from the same selection as the columns:
 | Both selected | The detail, over the content column |
 | A sidebar selection, in a two-column view | The detail, over the sidebar |
 
-Going back clears the selection of the column you leave: back from a message sets `contentSelection` to `null`, back from a mailbox sets `sidebarSelection` to `null`. So when the view goes from regular to compact with a message selected, it opens on the message, as SwiftUI does, and when it goes back to regular nothing is lost. Drag the slider to watch it: select a message, narrow the view past 744px, and widen it again.
+Going back clears the selection of the column you leave: back from a message sets `contentSelection` to `null`, back from a mailbox sets `sidebarSelection` to `null`. So when the view goes from regular to compact with a message selected, it opens on the message, as SwiftUI does, and when it goes back to regular nothing is lost.
+
+A view that *starts* compact, like an app opening on an iPhone, opens on `preferredCompactColumn` instead, which is the sidebar by default, as SwiftUI's is: it clears the selections deeper than that column, so the phone shows the list even when the same code selects the first item on a Mac. Set `defaultPreferredCompactColumn="detail"` to open on the selection instead, or control `preferredCompactColumn` with `onPreferredCompactColumnChange`, which reports the column on top as people push and go back; setting it to a shallower column pops to it. Drag the slider to watch it: select a message, narrow the view past 744px, and widen it again.
 
 <Demo name="navigation-split-view/resizable" platforms={["macos", "ipados", "ios"]} fill height={560} />
 
@@ -187,7 +222,7 @@ Now the selection is the only state. The view measures itself, pushes and pops w
 
 ### Known gaps
 
-- Compact width always starts from the selection. There's no separate "preferred compact column" like SwiftUI's `preferredCompactColumn`; to open a phone on the sidebar, start with no sidebar selection there.
+- A controlled `preferredCompactColumn` can pop back to a column but can't push deeper on its own: a deeper column needs a selection to show.
 - Columns remount when the view crosses 744px, because the stack and the columns are different elements. Keep state that must survive in the app, not in the column's components.
 - On a pushed screen the column's `toolbarLeading` items are hidden behind the back button.
 - A narrow Mac window that turns compact loses its traffic lights once a column is pushed, for the same reason. Keep a Mac window at least 744px wide, or put the lights elsewhere.
@@ -224,7 +259,11 @@ Now the selection is the only state. The view measures itself, pushes and pops w
     { name: "defaultColumnVisibility", type: "NavigationSplitViewVisibility", default: '"automatic"', description: "The visibility at first, when uncontrolled." },
     { name: "onColumnVisibilityChange", type: "(visibility) => void", description: "Called when the sidebar button, Control-Command-S, a drag or the overlay changes the visibility." },
     { name: "autoSaveId", type: "string", description: "Saves dragged column widths in localStorage and restores them on the next visit." },
-    { name: "sidebarToggle", type: "boolean", default: "true", description: "Shows the Show and Hide Sidebar button in the column bars." },
+    { name: "sidebarToggle", type: "boolean", default: "true with a sidebar, false for content and detail", description: "Shows the Show and Hide Sidebar button in the column bars." },
+    { name: "sidebarShortcut", type: "string | false", default: '"Control+Meta+S" with a sidebar, false for content and detail', description: "The shortcut that shows and hides the sidebar while focus is in the view, in aria-keyshortcuts form. `false` turns it off, leaving it to a window or tab view around the view." },
+    { name: "preferredCompactColumn", type: '"sidebar" | "content" | "detail"', description: "The column a view that starts compact opens on. Controlled, with onPreferredCompactColumnChange." },
+    { name: "defaultPreferredCompactColumn", type: '"sidebar" | "content" | "detail"', default: '"sidebar"', description: "The same, uncontrolled." },
+    { name: "onPreferredCompactColumnChange", type: "(column) => void", description: "Called with the column on top of the compact stack as people push and go back." },
   ]}
 />
 
@@ -242,6 +281,8 @@ Each renders a `section`. They take the same props, and the sidebar and content 
     { name: "minWidth", type: "number", default: "180 / 240", description: "Sidebar and content only. The narrowest a drag makes the column." },
     { name: "idealWidth", type: "number", default: "220 / 300 on macOS", description: "Sidebar and content only. The width until someone resizes it." },
     { name: "maxWidth", type: "number", default: "320 / 480", description: "Sidebar and content only. The widest a drag makes the column." },
+    { name: "inspector", type: "ReactNode", description: "Detail only. An `<Inspector>`: a trailing pane in regular width, a sheet in compact width, toggled by an InspectorToggle in the toolbar." },
+    { name: "inspectorSheet", type: "ComponentType<{ open, onOpenChange, title, children }>", default: "a Sheet", description: "Detail only. Presents the inspector in compact width. `title` is the Inspector's aria-label." },
   ]}
 />
 

@@ -46,6 +46,10 @@ Set `state` to `allowed` or `denied` and the card folds to a single quiet line, 
 - **iOS and iPadOS.** The buttons stack full width with the default on top and Deny at the bottom, as in a system permission alert. The card fills the column.
 - Corners are continuous where the browser supports `corner-shape`.
 
+## Compact width
+
+The card fills the column on iOS and iPadOS, with its buttons stacked full width, and is at most 480 points wide on macOS. The stacking follows the platform rather than the width, so a narrow Mac window keeps the buttons in a row. Keep button labels short.
+
 ## Accessibility
 
 - The card is a group named by its title. Once answered, it's named by the outcome line.

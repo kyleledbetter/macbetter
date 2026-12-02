@@ -29,11 +29,12 @@ const exampleSources = {
   music: { title: "Music", entry: "music/music.tsx", folder: "music" },
   home: { title: "Home", entry: "home/home.tsx", folder: "home" },
   assistant: { title: "AI Assistant", entry: "assistant/assistant.tsx", folder: "assistant" },
+  inbox: { title: "Inbox", entry: "inbox/inbox.tsx", folder: "inbox" },
 } satisfies Record<string, ExampleSourceManifest>
 
 type ExampleSlug = keyof typeof exampleSources
 
-/** Files that belong to the gallery, not to any example. */
+/** Files that belong to the gallery, not to any one example. */
 const excludedSources = ["shell.tsx", "gallery.tsx"]
 
 export { excludedSources, exampleSources }

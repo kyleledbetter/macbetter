@@ -54,6 +54,10 @@ Pass `mono` to `DescriptionDetails` for ids, hashes and paths. Mono values break
 - **iOS and iPadOS.** 17-point values and 10 points between rows; 15 points at `sm`. Stacked labels are 15 points.
 - Labels sit on the leading side and follow the reading direction in right-to-left layouts.
 
+## Compact width
+
+The label column takes the width of the widest label, up to 40% of the list, and values wrap beside it, so a two-column list still fits an iPhone. When labels are long or values are wide, like ids and file paths, set `layout="stacked"` to put each label above its value. Known gap: the list doesn't switch to stacked on its own at compact width; choose the layout with `useSizeClass()` if you need both.
+
 ## Accessibility
 
 - A `<dl>` tells screen readers which text is a label and which is its value, and how many pairs there are.

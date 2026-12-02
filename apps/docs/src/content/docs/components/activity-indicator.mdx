@@ -41,6 +41,10 @@ The sizes follow each platform's native ones. On macOS, `sm`, `md` and `lg` are 
 
 The spokes are capsules, as on iOS 13 and later and macOS 11 and later. Each one lights fully and then fades until its turn comes round again, so the bright spoke travels clockwise with a fading tail. It keeps turning with Reduce Motion on, as the system spinner does: the motion is the message.
 
+## Compact width
+
+An activity indicator is a fixed size on every platform, so nothing changes at iPhone width. Pick its size with `size`, not the width of the screen.
+
 ## Accessibility
 
 - It's an indeterminate `progressbar`, named "Loading" unless you give it an `aria-label`. Name it for what's loading when that helps: "Loading messages".

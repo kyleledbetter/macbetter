@@ -81,6 +81,10 @@ async function remove(name: string) {
 - **Action sheet.** iPhone only. On iPad, where an action sheet would be a popover, and on the Mac, `variant="sheet"` shows the alert.
 - iOS and iPadOS dim the page with the scrim. macOS doesn’t dim the window behind an alert, so the Mac gets a lighter veil, just enough to show the page is blocked. The alert’s material is denser than a menu’s so the message reads over any backdrop. Reduced motion drops the scale; reduced transparency makes the material opaque.
 
+## Compact width
+
+The 270-point iOS alert fits every iPhone in portrait and landscape, so it doesn't change with width. Long titles and messages wrap. `variant="sheet"` follows the platform rather than the width: it's an action sheet on iOS and an alert on iPadOS and macOS, however narrow the window.
+
 ## Accessibility
 
 - The alert has the `alertdialog` role, is named by its title and described by its message.

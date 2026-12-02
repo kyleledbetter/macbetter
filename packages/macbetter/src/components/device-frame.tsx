@@ -1,5 +1,9 @@
-import type * as React from "react"
+"use client"
+
+import * as React from "react"
 import { join } from "../lib/cx"
+import { SizeClassProvider, useSizeClassBoundary } from "../lib/size-class-hooks"
+import { PlatformProvider } from "../lib/use-platform"
 
 type DeviceFrameProps = React.ComponentProps<"div"> & {
   device?: "iphone" | "ipad"
@@ -30,6 +34,9 @@ function DeviceFrame({
   ...props
 }: DeviceFrameProps) {
   const platform = device === "ipad" ? "ipados" : "ios"
+  // The screen is its own size class, so useSizeClass() inside follows the device, not the browser window.
+  const screen = React.useRef<HTMLDivElement>(null)
+  const sizeClass = useSizeClassBoundary(screen, { axis: "both" })
   return (
     <div
       data-device={device}
@@ -38,8 +45,10 @@ function DeviceFrame({
       style={scale ? ({ "--mb-device-scale": scale, ...style } as React.CSSProperties) : style}
       {...props}
     >
-      <div data-platform={platform} data-macbetter="" className="mb-device-frame-screen">
-        {children}
+      <div ref={screen} data-platform={platform} data-macbetter="" className="mb-device-frame-screen">
+        <PlatformProvider platform={platform}>
+          <SizeClassProvider value={sizeClass}>{children}</SizeClassProvider>
+        </PlatformProvider>
         {statusBar ? (
           <div aria-hidden="true" className="mb-device-frame-status-bar">
             <span className="mb-device-frame-time">{time}</span>

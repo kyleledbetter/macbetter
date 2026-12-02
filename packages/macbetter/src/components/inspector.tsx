@@ -20,7 +20,8 @@ type InspectorProps = React.ComponentProps<"aside"> &
 
 /**
  * A trailing panel with details about the selected content, like SwiftUI's inspector. Put it in a
- * Window after WindowBody. It's a complementary landmark named by its InspectorTitle.
+ * Window after WindowBody, or in a NavigationSplitViewDetail's `inspector`. It's a complementary
+ * landmark named by its InspectorTitle.
  */
 function Inspector({
   variant = "edge",
@@ -45,7 +46,8 @@ function Inspector({
   const titleId = React.useId()
   const id = idProp ?? `mb-inspector${titleId.replace(/:/g, "")}`
   // Only an edge inspector inside a window takes part in the window's layout.
-  const inWindow = useWindowStore() !== null && variant === "edge"
+  // In a split view's detail column, the column is the window it takes part in.
+  const inWindow = useWindowStore("inspector") !== null && variant === "edge"
   const pane = useWindowPane({
     side: "inspector",
     id,
@@ -97,7 +99,10 @@ type InspectorToggleProps = PaneToggleProps & {
   shortcut?: string
 }
 
-/** Shows and hides the window's inspector. Put it at the trailing end of the title bar. */
+/**
+ * Shows and hides the window's inspector. Put it at the trailing end of the title bar, or in the
+ * toolbar of a NavigationSplitViewDetail that has an `inspector`, where in compact width it opens the inspector's sheet.
+ */
 function InspectorToggle({ shortcut, ...props }: InspectorToggleProps) {
   return (
     <PaneToggle

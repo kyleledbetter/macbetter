@@ -103,6 +103,10 @@ On iOS and iPadOS the composer is Liquid Glass. Set `floating` to float it over 
 - **iOS and iPadOS.** Liquid Glass with 17-point text and 36-point tools inside 44-point hit areas. No focus ring: the caret shows where you are. The add menu and the model picker open as sheets on a phone.
 - **Every platform.** Corners are continuous, about 18 points (22 for `lg`) on macOS and 24 on touch.
 
+## Compact width
+
+The input fills the width it's given, and attachments scroll sideways in one row. The add menu and the model picker open as sheets on a phone. The toolbar row always fits the box: the add, tool and send buttons keep their size, and the model picker gives way. Below 400 points of width, which covers every iPhone, the picker shows only the model's name (the effort stays in its accessible name and its menu), and if that's still too long it truncates with an ellipsis. It's a container query on the input's own width, so a narrow Mac pane gets the same treatment. The accessory strip under the box wraps its buttons onto a second row. With many tools on a phone, move the rarer ones into the add menu.
+
 ## Accessibility
 
 - The field is named "Message" unless you pass `aria-label`. Use a placeholder as a hint, not as the name.

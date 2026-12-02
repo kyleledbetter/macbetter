@@ -62,6 +62,10 @@ Pass `render={<a href="…" />}` (or a button) to make the whole attachment a li
 - Tiles and thumbnails put a filled remove button over their top trailing corner, as Messages does. It moves to the other corner in right-to-left layouts.
 - Corners are continuous where the browser supports `corner-shape`.
 
+## Compact width
+
+Chips are at most 260 points wide on iOS (240 on macOS) and truncate long names, so a single chip always fits an iPhone. `Attachments` wraps them onto new lines by default; at iPhone width, `layout="scroll"` keeps a row of tiles on one line and scrolls it sideways, and `layout="column"` stacks chips full width.
+
 ## Accessibility
 
 - The remove button is named "Remove" followed by the file's name, like "Remove Festival brief.pdf". Pass `aria-label` to change the first word, like "Cancel upload of".

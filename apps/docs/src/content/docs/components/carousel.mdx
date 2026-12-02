@@ -46,6 +46,10 @@ Put the cards in `CarouselItem`s inside the viewport and content. `CarouselPrevi
 - The arrows use the regular material, so they turn opaque under Reduce Transparency. In right-to-left layouts the cards run from the right and the arrows mirror.
 - Arrows show only on devices with a fine pointer that hovers. Slides snap with the browser's scroll snapping, which follows the platform's own momentum.
 
+## Compact width
+
+Card width is a share of the carousel's own width: 86% on iOS, so one card shows with the next peeking in, and 44% to 46% on macOS and iPadOS. When the carousel itself is narrower than 500 points, as in a narrow Mac window, a slim pane or iPad Split View, cards widen to at least 86% on every platform, so you see one card and a peek instead of two small ones. It's a container query on the carousel's own width, so it follows the space you give it rather than the window. `--mb-carousel-item-size` still sets the width above that line, and `layout="full"` is always one page.
+
 ## Accessibility
 
 - The carousel follows the WAI-ARIA carousel pattern, from ui-sdk. Name it with `aria-label`, like "Featured stories".

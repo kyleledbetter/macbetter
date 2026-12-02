@@ -45,6 +45,10 @@ The `dot` variant puts a colored dot beside plain text, for a status in a table 
 
 Labels are 18 points tall with 11-point semibold text on macOS, and 22 points with 13-point text on iOS and iPadOS, so they sit level with each platform's body text. Notification badges are the same on every platform: `sm` for a toolbar icon, `md` for a tab bar or a sidebar row, `lg` for an app icon.
 
+## Compact width
+
+Badges are fixed sizes and don't change with width. A label badge doesn't truncate, so keep its text to a word or two; a notification badge caps its count with `max` (99+), so it stays small on a tab bar or toolbar icon.
+
 ## Accessibility
 
 - The visible digits are hidden from screen readers; a hidden sentence reads instead: "12 unread messages", or "More than 99 updates".

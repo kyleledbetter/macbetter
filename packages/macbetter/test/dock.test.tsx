@@ -111,3 +111,51 @@ test("doesn't magnify under Reduce Motion", () => {
   media.mockRestore()
   raf.mockRestore()
 })
+
+test("shrinks its icons to fit a container narrower than itself, and stops when it fits", () => {
+  const callbacks: Array<() => void> = []
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        callbacks.push(callback)
+      }
+      observe() {}
+      disconnect() {}
+    }
+  )
+  let room = 200
+  const width = vi.spyOn(HTMLElement.prototype, "clientWidth", "get").mockImplementation(function (this: HTMLElement) {
+    return "room" in this.dataset ? room : 0
+  })
+  const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+    const fit = Number.parseFloat(this.closest<HTMLElement>(".mb-dock")?.style.getPropertyValue("--mb-dock-fit-size") ?? "")
+    const icon = fit || 48
+    const w = this.classList.contains("mb-dock") ? 3 * icon + 40 : this.classList.contains("mb-dock-item") ? icon : 0
+    return { width: w, height: 0, top: 0, left: 0, right: w, bottom: 0, x: 0, y: 0, toJSON() {} }
+  })
+  try {
+    render(
+      <div data-room="">
+        <Example />
+      </div>
+    )
+    const dock = screen.getByRole("toolbar", { name: "Dock" })
+    act(() => callbacks.forEach((callback) => callback()))
+    // 200px of room, 40px of padding and gaps: three icons of 53px would fit, but never larger than 48.
+    expect(dock.style.getPropertyValue("--mb-dock-fit-size")).toBe("")
+    room = 130
+    act(() => callbacks.forEach((callback) => callback()))
+    expect(dock.style.getPropertyValue("--mb-dock-fit-size")).toBe("30px")
+    room = 40
+    act(() => callbacks.forEach((callback) => callback()))
+    expect(dock.style.getPropertyValue("--mb-dock-fit-size")).toBe("24px")
+    room = 400
+    act(() => callbacks.forEach((callback) => callback()))
+    expect(dock.style.getPropertyValue("--mb-dock-fit-size")).toBe("")
+  } finally {
+    width.mockRestore()
+    rect.mockRestore()
+    vi.unstubAllGlobals()
+  }
+})

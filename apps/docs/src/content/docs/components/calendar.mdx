@@ -41,6 +41,10 @@ Values are ISO strings like `"2026-11-20"`. With no children, `Calendar` draws i
 - **iPadOS and iOS.** 20-point days in 40-point circles, a 17-point semibold title, uppercase weekday abbreviations, and accent chevrons with 44-point touch targets, as in the iOS graphical date picker.
 - **Every platform.** Pressing a day gives a small, instant squeeze. Days from neighboring months are hidden unless you pass `showOutsideDays`.
 
+## Compact width
+
+One month fits an iPhone in portrait with 40-point days. With `months={2}`, the months sit side by side when there's room and wrap into a column when there isn't, so a range picker stacks its two months on an iPhone. Inside a [Date Picker](/docs/components/date-picker) on a small touch screen, the calendar opens in a bottom sheet instead of a popover.
+
 ## Accessibility
 
 - The month is a `grid` named by its title, and the title is announced as it changes.

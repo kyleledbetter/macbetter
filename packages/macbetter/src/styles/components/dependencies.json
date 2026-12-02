@@ -93,7 +93,8 @@
   ],
   "navigation-split-view": [
     "button",
-    "navigation-bar"
+    "navigation-bar",
+    "sheet"
   ],
   "prompt-input": [
     "attachment",

@@ -12,7 +12,7 @@ import { List, ListRow, ListRowAccessory, ListRowIcon, ListRowTitle, ListRowValu
 import { NavigationBar, NavigationStack } from "./navigation-bar"
 import { Sidebar, SidebarItem, SidebarSection } from "./sidebar"
 import { TabBarItem, type TabBarItemProps, TabBarList } from "./tab-bar"
-import { WindowSidebar } from "./window"
+import { WindowSidebar, type WindowSidebarProps } from "./window"
 
 /**
  * Where a tab goes, after SwiftUI's `TabPlacement`. `auto` takes a place in the tab bar while there's
@@ -135,6 +135,24 @@ const moreGlyph = (
 
 type TabViewLayout = "sidebar" | "tab-bar"
 
+/** The window sidebar's width, collapse and saving, for a TabView rendered as a Window. */
+type TabViewSidebarProps = Pick<
+  WindowSidebarProps,
+  | "variant"
+  | "resizable"
+  | "defaultWidth"
+  | "minWidth"
+  | "maxWidth"
+  | "collapsible"
+  | "collapsed"
+  | "defaultCollapsed"
+  | "onCollapsedChange"
+  | "width"
+  | "onWidthChange"
+  | "autoSaveId"
+  | "dividerLabel"
+>
+
 type TabViewContextValue = {
   /** The selected tab. */
   value: string | undefined
@@ -162,8 +180,17 @@ type TabViewProps = Omit<React.ComponentProps<"div">, "defaultValue" | "onChange
   onValueChange?: (value: string) => void
   /** Forces one layout. By default it follows the tab view's own width: a sidebar from 744 points, a tab bar below. */
   layout?: "auto" | TabViewLayout
-  /** What sits above the sidebar's sections: traffic lights in a Mac window, or the app's name. */
+  /**
+   * What sits above the sidebar's sections: traffic lights in a Mac window, or the app's name. In a
+   * Window, when the layout is a tab bar, it moves to the top of the window, where the title bar would be.
+   */
   sidebarHeader?: React.ReactNode
+  /**
+   * In a Window, the window sidebar's props: `resizable`, `defaultWidth`, `minWidth`, `maxWidth`,
+   * `collapsible`, `collapsed`/`defaultCollapsed`/`onCollapsedChange`, `width`/`onWidthChange`,
+   * `autoSaveId`. A `WindowSidebarToggle` anywhere in the window shows and hides it, and adds Control-Command-S.
+   */
+  sidebarProps?: TabViewSidebarProps
   /** How the sidebar fills the selected row. */
   sidebarSelection?: "accent" | "gray"
   tabBarVariant?: "floating" | "classic"
@@ -182,11 +209,19 @@ function setRef<T>(ref: React.Ref<T> | undefined, value: T) {
   else if (ref) ref.current = value
 }
 
-function SidebarColumn({ header, children }: { header: React.ReactNode; children: React.ReactNode }) {
+function SidebarColumn({
+  header,
+  sidebarProps,
+  children,
+}: {
+  header: React.ReactNode
+  sidebarProps: TabViewSidebarProps | undefined
+  children: React.ReactNode
+}) {
   const inWindow = React.useContext(WindowStoreContext) !== null
   if (inWindow) {
     return (
-      <WindowSidebar className="mb-tab-view-sidebar" collapsible={false}>
+      <WindowSidebar {...sidebarProps} className="mb-tab-view-sidebar">
         {header}
         {children}
       </WindowSidebar>
@@ -198,6 +233,13 @@ function SidebarColumn({ header, children }: { header: React.ReactNode; children
       {children}
     </div>
   )
+}
+
+/** In a Window with a tab bar, the sidebar's header (the traffic lights) at the top of the window. */
+function WindowHeader({ children }: { children: React.ReactNode }) {
+  const inWindow = React.useContext(WindowStoreContext) !== null
+  if (!inWindow || children == null) return null
+  return <div className="mb-tab-view-titlebar">{children}</div>
 }
 
 function sidebarBadge(badge: TabBarBadge) {
@@ -212,6 +254,7 @@ function TabView({
   onValueChange,
   layout: layoutProp = "auto",
   sidebarHeader,
+  sidebarProps,
   sidebarSelection,
   tabBarVariant = "floating",
   tabBarLimit = 5,
@@ -300,7 +343,7 @@ function TabView({
 
   const sidebar =
     layout === "tab-bar" ? null : (
-      <SidebarColumn header={sidebarHeader}>
+      <SidebarColumn header={sidebarHeader} sidebarProps={sidebarProps}>
         <Sidebar
           aria-label={ariaLabel}
           aria-labelledby={ariaLabelledby}
@@ -458,6 +501,7 @@ function TabView({
           children: (
             <SizeClassProvider value={sizeClass}>
               {sidebar}
+              {layout === "tab-bar" ? <WindowHeader>{sidebarHeader}</WindowHeader> : null}
               <div className="mb-tab-view-content">
                 {panels}
                 {content.length > 0 ? (
@@ -489,4 +533,12 @@ function groupsOf(tabs: TabEntry[]) {
 }
 
 export { Tab, TabSection, TabView, useTabView }
-export type { TabPlacement, TabProps, TabSectionProps, TabViewContextValue, TabViewLayout, TabViewProps }
+export type {
+  TabPlacement,
+  TabProps,
+  TabSectionProps,
+  TabViewContextValue,
+  TabViewLayout,
+  TabViewProps,
+  TabViewSidebarProps,
+}

@@ -39,6 +39,10 @@ Pass `pageCount`, then control the page with `page` and `onPageChange`, or start
 - **macOS**: slightly smaller 7px dots, with a hover state under the pointer.
 - The current dot is the label color, the others 30% of it, so the control follows light and dark and any theme.
 
+## Compact width
+
+The dots are a fixed size and don't change with width. With many pages the row grows wider than a phone; keep it under about ten pages, or show a count instead.
+
 ## Accessibility
 
 - The control is a `navigation` landmark with a list of buttons, from ui-sdk Pagination. Name it with `aria-label`, like "Welcome pages".

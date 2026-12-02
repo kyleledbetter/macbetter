@@ -8,9 +8,11 @@ import {
   NavigationSplitViewContent,
   NavigationSplitViewDetail,
   NavigationSplitViewSidebar,
+  type NavigationSplitViewColumn,
   type NavigationSplitViewVisibility,
   useNavigationSplitView,
 } from "../src/components/navigation-split-view"
+import { Inspector, InspectorToggle } from "../src/components/inspector"
 import { Sidebar, SidebarItem, SidebarSection } from "../src/components/sidebar"
 
 /* jsdom has no layout: give the view a width, and a ResizeObserver the test can drive. */
@@ -82,9 +84,10 @@ type MailProps = {
   initialMessage?: string | null
   onVisibility?: (visibility: NavigationSplitViewVisibility) => void
   defaultColumnVisibility?: NavigationSplitViewVisibility
+  preferred?: NavigationSplitViewColumn
 }
 
-function Mail({ initialMailbox = "Inbox", initialMessage = null, onVisibility, defaultColumnVisibility }: MailProps) {
+function Mail({ initialMailbox = "Inbox", initialMessage = null, onVisibility, defaultColumnVisibility, preferred }: MailProps) {
   const [mailbox, setMailbox] = React.useState<string | null>(initialMailbox)
   const [message, setMessage] = React.useState<string | null>(initialMessage)
   const selected = messages.find((m) => m.id === message)
@@ -98,6 +101,7 @@ function Mail({ initialMailbox = "Inbox", initialMessage = null, onVisibility, d
       onContentSelectionChange={setMessage}
       defaultColumnVisibility={defaultColumnVisibility}
       onColumnVisibilityChange={onVisibility}
+      defaultPreferredCompactColumn={preferred}
     >
       <NavigationSplitViewSidebar title="Mailboxes">
         <Sidebar aria-label="Mailboxes">
@@ -201,7 +205,7 @@ test("on iPad, between regular and wide, the sidebar of three columns opens over
 
 test("compact width is a push stack showing the deepest selected column, with a back button named for where it goes", async () => {
   width = 390
-  render(<Mail initialMessage="m2" />)
+  render(<Mail initialMessage="m2" preferred="detail" />)
   const view = screen.getByTestId("view")
   expect(view.dataset.layout).toBe("compact")
   expect(view.querySelector(".mb-navigation-stack")).toBeTruthy()
@@ -218,7 +222,7 @@ test("compact width is a push stack showing the deepest selected column, with a 
 test("going back in compact width clears the selection of the column it leaves", async () => {
   const user = userEvent.setup()
   width = 390
-  render(<Mail initialMessage="m1" />)
+  render(<Mail initialMessage="m1" preferred="detail" />)
 
   await user.click(screen.getByRole("button", { name: "Back to Inbox" }))
   await waitFor(() => expect(screen.getByRole("region", { name: "Inbox" }).dataset.position).toBe("top"), { timeout: 3000 })
@@ -323,4 +327,187 @@ test("a column's width props set its starting width", () => {
     </NavigationSplitView>
   )
   expect(screen.getByTestId("view").style.getPropertyValue("--mb-navigation-split-view-sidebar-width")).toBe("260px")
+})
+
+test("a view that starts compact opens on its root list, even with something selected", () => {
+  width = 390
+  render(<Mail initialMessage="m2" />)
+  expect(screen.getByRole("region", { name: "Mailboxes" }).dataset.position).toBe("top")
+  expect(document.querySelector('[data-column="detail"]')).toBeNull()
+})
+
+test("preferredCompactColumn picks where a compact start opens and reports where people go", async () => {
+  const user = userEvent.setup()
+  width = 390
+  const onChange = vi.fn()
+  function Controlled() {
+    const [column, setColumn] = React.useState<NavigationSplitViewColumn>("content")
+    const [message, setMessage] = React.useState<string | null>("m1")
+    return (
+      <NavigationSplitView
+        aria-label="Mail"
+        defaultSidebarSelection="Inbox"
+        contentSelection={message}
+        onContentSelectionChange={setMessage}
+        preferredCompactColumn={column}
+        onPreferredCompactColumnChange={(next) => {
+          onChange(next)
+          setColumn(next)
+        }}
+      >
+        <NavigationSplitViewSidebar title="Mailboxes">
+          <p>Mailboxes</p>
+        </NavigationSplitViewSidebar>
+        <NavigationSplitViewContent title="Inbox">
+          <button type="button" onClick={() => setMessage("m1")}>
+            Launch checklist
+          </button>
+        </NavigationSplitViewContent>
+        <NavigationSplitViewDetail title="Launch checklist">
+          <button type="button" onClick={() => setColumn("sidebar")}>
+            All Mailboxes
+          </button>
+        </NavigationSplitViewDetail>
+      </NavigationSplitView>
+    )
+  }
+  render(<Controlled />)
+  expect(screen.getByRole("region", { name: "Inbox" }).dataset.position).toBe("top")
+  await user.click(screen.getByRole("button", { name: "Launch checklist" }))
+  expect(screen.getByRole("region", { name: "Launch checklist" }).dataset.position).toBe("top")
+  expect(onChange).toHaveBeenLastCalledWith("detail")
+  // Setting it back pops to that column.
+  await user.click(screen.getByRole("button", { name: "All Mailboxes" }))
+  await waitFor(() => expect(screen.getByRole("region", { name: "Mailboxes" }).dataset.position).toBe("top"), { timeout: 3000 })
+})
+
+function Triage({ sidebarShortcut }: { sidebarShortcut?: string | false }) {
+  const [selected, setSelected] = React.useState<string | null>("m1")
+  const message = messages.find((m) => m.id === selected)
+  return (
+    <NavigationSplitView data-testid="view" sidebarSelection={selected} onSidebarSelectionChange={setSelected} sidebarShortcut={sidebarShortcut}>
+      <NavigationSplitViewContent title="Inbox" subtitle="2 open" idealWidth={320}>
+        <List variant="plain" aria-label="Messages">
+          <ListSection>
+            {messages.map((m) => (
+              <ListRow key={m.id} aria-current={m.id === selected || undefined} onClick={() => setSelected(m.id)}>
+                <ListRowTitle>{m.subject}</ListRowTitle>
+              </ListRow>
+            ))}
+          </ListSection>
+        </List>
+      </NavigationSplitViewContent>
+      <NavigationSplitViewDetail title={message?.subject ?? "Inbox"}>
+        <p>{message ? `Body of ${message.subject}` : "Nothing selected"}</p>
+      </NavigationSplitViewDetail>
+    </NavigationSplitView>
+  )
+}
+
+test("content and detail with no sidebar: the list is a content column, with no sidebar button or shortcut", async () => {
+  const user = userEvent.setup()
+  const outer = vi.fn((event: KeyboardEvent) => event.defaultPrevented)
+  document.addEventListener("keydown", outer)
+  render(<Triage />)
+  const view = screen.getByTestId("view")
+  expect(view.dataset.columns).toBe("2")
+  expect(view.dataset.leadingColumn).toBe("content")
+  expect(view.style.getPropertyValue("--mb-navigation-split-view-content-width")).toBe("320px")
+  const list = screen.getByRole("region", { name: "Inbox" })
+  expect(list.dataset.column).toBe("content")
+  expect(list.hasAttribute("data-leading")).toBe(true)
+  expect(list.querySelector(".mb-navigation-split-view-bar-subtitle")?.textContent).toBe("2 open")
+  expect(screen.queryByRole("button", { name: /Sidebar/ })).toBeNull()
+
+  // Control-Command-S is left to the window or tab view around it.
+  screen.getByRole("button", { name: "Launch checklist" }).focus()
+  await user.keyboard("{Control>}{Meta>}s{/Meta}{/Control}")
+  expect(outer).toHaveLastReturnedWith(false)
+  expect(list.hasAttribute("data-hidden")).toBe(false)
+  document.removeEventListener("keydown", outer)
+})
+
+test("content and detail in compact width: the list is the root and the detail goes back to it", async () => {
+  const user = userEvent.setup()
+  width = 390
+  render(<Triage />)
+  const list = screen.getByRole("region", { name: "Inbox" })
+  expect(list.dataset.column).toBe("content")
+  expect(list.dataset.position).toBe("top")
+  await user.click(screen.getByRole("button", { name: "Q3 dashboard" }))
+  expect(screen.getByRole("region", { name: "Q3 dashboard" }).dataset.position).toBe("top")
+  expect(screen.getByRole("button", { name: "Back to Inbox" })).toBeTruthy()
+})
+
+test("sidebarShortcut turns Control-Command-S off or changes it", async () => {
+  const user = userEvent.setup()
+  const onVisibility = vi.fn()
+  function Off() {
+    return (
+      <NavigationSplitView sidebarShortcut={false} onColumnVisibilityChange={onVisibility}>
+        <NavigationSplitViewSidebar title="Mailboxes">
+          <button type="button">Inbox</button>
+        </NavigationSplitViewSidebar>
+        <NavigationSplitViewDetail title="Detail">
+          <p>Detail</p>
+        </NavigationSplitViewDetail>
+      </NavigationSplitView>
+    )
+  }
+  render(<Off />)
+  screen.getByRole("button", { name: "Inbox" }).focus()
+  await user.keyboard("{Control>}{Meta>}s{/Meta}{/Control}")
+  expect(onVisibility).not.toHaveBeenCalled()
+  // The button still works.
+  await user.click(screen.getByRole("button", { name: "Hide Sidebar" }))
+  expect(onVisibility).toHaveBeenLastCalledWith("detailOnly")
+})
+
+function Item({ preferred }: { preferred?: NavigationSplitViewColumn }) {
+  return (
+    <NavigationSplitView defaultSidebarSelection="m1" defaultPreferredCompactColumn={preferred}>
+      <NavigationSplitViewContent title="Inbox">
+        <p>Messages</p>
+      </NavigationSplitViewContent>
+      <NavigationSplitViewDetail
+        title="Launch checklist"
+        toolbar={<InspectorToggle />}
+        inspector={
+          <Inspector resizable aria-label="Details">
+            <p>Requester</p>
+          </Inspector>
+        }
+      >
+        <p>Body</p>
+      </NavigationSplitViewDetail>
+    </NavigationSplitView>
+  )
+}
+
+test("a detail's inspector is a pane beside it in regular width, toggled from the detail's toolbar", async () => {
+  const user = userEvent.setup()
+  render(<Item />)
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+  const panel = screen.getByRole("complementary", { name: "Details" })
+  expect(panel.parentElement?.className).toBe("mb-navigation-split-view-column-inner")
+  expect(screen.getByRole("separator", { name: "Resize inspector" })).toBeTruthy()
+  const toggle = screen.getByRole("button", { name: "Hide Inspector" })
+  expect(toggle.getAttribute("aria-controls")).toBe(panel.id)
+  await user.click(toggle)
+  expect(panel.hasAttribute("data-collapsed")).toBe(true)
+  expect(screen.getByRole("button", { name: "Show Inspector" }).getAttribute("aria-expanded")).toBe("false")
+})
+
+test("in compact width the detail's inspector opens in a sheet", async () => {
+  const user = userEvent.setup()
+  width = 390
+  render(<Item preferred="detail" />)
+  expect(screen.queryByRole("complementary", { name: "Details" })).toBeNull()
+  await user.click(screen.getByRole("button", { name: "Show Inspector" }))
+  const sheet = await screen.findByRole("dialog", { name: "Details" })
+  expect(sheet.querySelector(".mb-inspector")).not.toBeNull()
+  // The inspector in the sheet isn't a pane: no divider.
+  expect(screen.queryByRole("separator", { name: "Resize inspector" })).toBeNull()
+  await user.click(screen.getByRole("button", { name: "Done" }))
+  await waitFor(() => expect(screen.queryByRole("dialog", { name: "Details" })).toBeNull())
 })

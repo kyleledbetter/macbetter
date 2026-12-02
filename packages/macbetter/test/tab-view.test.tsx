@@ -146,3 +146,44 @@ test("router mode: tabs render as links and other children are the content", () 
   expect(screen.getByRole("link", { name: "Sent" }).getAttribute("href")).toBe("/sent")
   expect(screen.getByRole("main").closest(".mb-tab-view-outlet")).not.toBeNull()
 })
+
+test("in a Window, the sidebar takes the window sidebar's props and a WindowSidebarToggle hides it", async () => {
+  const { Window, WindowSidebarHeader, WindowSidebarToggle, WindowTrafficLights } = await import("../src/components/window")
+  const user = userEvent.setup()
+  const onCollapsedChange = (collapsed: boolean) => calls.push(collapsed)
+  const calls: boolean[] = []
+  const { container } = render(
+    <Mail
+      layout="sidebar"
+      render={<Window aria-label="Mail" />}
+      sidebarHeader={
+        <WindowSidebarHeader>
+          <WindowTrafficLights />
+          <WindowSidebarToggle />
+        </WindowSidebarHeader>
+      }
+      sidebarProps={{ defaultWidth: 240, onCollapsedChange }}
+    />
+  )
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)))
+  const sidebar = container.querySelector(".mb-window-sidebar.mb-tab-view-sidebar") as HTMLElement
+  expect(sidebar.style.getPropertyValue("--mb-window-sidebar-width")).toBe("240px")
+
+  await user.click(screen.getByRole("button", { name: "Hide Sidebar" }))
+  expect(sidebar.hasAttribute("data-collapsed")).toBe(true)
+  expect(calls).toEqual([true])
+  await user.keyboard("{Control>}{Meta>}s{/Meta}{/Control}")
+  expect(sidebar.hasAttribute("data-collapsed")).toBe(false)
+  expect(calls).toEqual([true, false])
+})
+
+test("in a Window with a tab bar, the sidebar's header moves to the top of the window", async () => {
+  const { Window, WindowTrafficLights } = await import("../src/components/window")
+  const { container } = render(<Mail layout="tab-bar" render={<Window aria-label="Mail" />} sidebarHeader={<WindowTrafficLights />} />)
+  const strip = container.querySelector(".mb-tab-view-titlebar")
+  expect(strip?.querySelector(".mb-window-traffic-lights")).not.toBeNull()
+  expect(container.querySelector(".mb-window-sidebar")).toBeNull()
+  // Outside a Window there's no title bar to move to.
+  const plain = render(<Mail layout="tab-bar" sidebarHeader={<WindowTrafficLights />} />)
+  expect(plain.container.querySelector(".mb-tab-view-titlebar")).toBeNull()
+})

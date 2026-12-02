@@ -161,6 +161,8 @@ function FilterGlyph() {
   )
 }
 
+type MenuContentProps = React.ComponentProps<typeof MenuContent>
+
 type FilterMenuProps = {
   /** The filters as data. Without it, FilterMenu reads FilterMenuGroup and FilterMenuOption children. */
   groups?: readonly FilterMenuGroupData[]
@@ -177,6 +179,19 @@ type FilterMenuProps = {
   /** The button's look while no filter is on. */
   variant?: ButtonVariant
   size?: ButtonSize
+  /** Which side of the button the menu opens on. It flips when there isn't room. */
+  side?: MenuContentProps["side"]
+  /**
+   * How the menu lines up with its button. By default it opens toward the middle of the screen it's
+   * on: from the button's leading edge in the leading half, from its trailing edge in the trailing half.
+   */
+  align?: MenuContentProps["align"]
+  /** Gap between the button and the menu, in pixels. */
+  sideOffset?: number
+  /** Shift along the button, in pixels. */
+  alignOffset?: number
+  /** Space the menu keeps from the edges of the viewport, in pixels. */
+  collisionPadding?: number
   /** In a Toolbar: where the button goes when the toolbar runs out of room. */
   overflow?: ToolbarOverflow
   priority?: number
@@ -195,6 +210,11 @@ function FilterMenu({
   presentation = "menu",
   variant = "plain",
   size = "md",
+  side,
+  align: alignProp,
+  sideOffset,
+  alignOffset,
+  collisionPadding,
   overflow,
   priority,
   className,
@@ -209,6 +229,27 @@ function FilterMenu({
   const active = count > 0
   const name = active ? activeLabel(count) : label
   const inToolbar = useInToolbar()
+  const triggers = React.useRef(new Map<string, HTMLElement>())
+  const [aligns, setAligns] = React.useState<Record<string, "start" | "end">>({})
+  const trigger = (key: string) => (node: HTMLElement | null) => {
+    if (node) triggers.current.set(key, node)
+    else triggers.current.delete(key)
+  }
+  // Read where the button is as the menu opens, before it's positioned.
+  const onOpenChange = (key: string) => (open: boolean) => {
+    if (!open || alignProp) return
+    const el = triggers.current.get(key)
+    if (!el) return
+    const next = towardMiddle(el)
+    setAligns((current) => (current[key] === next ? current : { ...current, [key]: next }))
+  }
+  const placement = (key: string) => ({
+    side,
+    align: alignProp ?? aligns[key] ?? "start",
+    sideOffset,
+    alignOffset,
+    collisionPadding,
+  })
 
   const change = (next: FilterMenuValue, group: string | null) => {
     if (valueProp === undefined) setOwn(next)
@@ -303,8 +344,9 @@ function FilterMenu({
   }
 
   const button = (
-    <Menu>
+    <Menu onOpenChange={onOpenChange("button")}>
       <MenuTrigger
+        ref={trigger("button")}
         variant={active ? "tinted" : variant}
         tone={active ? "accent" : "neutral"}
         size={size}
@@ -317,7 +359,7 @@ function FilterMenu({
         <FilterGlyph />
         {badge}
       </MenuTrigger>
-      <MenuContent align="start">{items}</MenuContent>
+      <MenuContent {...placement("button")}>{items}</MenuContent>
     </Menu>
   )
   if (presentation === "menu") return button
@@ -350,8 +392,9 @@ function FilterMenu({
         }
         const text = on.length === 0 ? group.title : on.length === 1 ? on[0].label : `${group.title} (${on.length})`
         return (
-          <Menu key={group.name}>
+          <Menu key={group.name} onOpenChange={onOpenChange(group.name)}>
             <ToolbarButtonPrimitive
+              ref={trigger(group.name)}
               render={<MenuTriggerPrimitive />}
               aria-label={on.length ? `${group.title}: ${on.map((option) => option.label).join(", ")}` : undefined}
               data-variant={on.length ? "tinted" : "bezeled"}
@@ -365,7 +408,7 @@ function FilterMenu({
                 <ChevronGlyph direction="down" />
               </span>
             </ToolbarButtonPrimitive>
-            <MenuContent align="start">
+            <MenuContent {...placement(group.name)}>
               {itemsFor(group)}
               {active ? (
                 <>
@@ -401,6 +444,20 @@ function FilterMenu({
       {button}
     </div>
   )
+}
+
+/**
+ * `end` when the button sits in the trailing half of the screen it's on (a device frame's screen, or
+ * the viewport), so the menu opens toward the middle rather than off the edge.
+ */
+function towardMiddle(el: HTMLElement): "start" | "end" {
+  const screen = el.closest(".mb-device-frame-screen")
+  const bounds = screen ? screen.getBoundingClientRect() : { left: 0, width: el.ownerDocument.documentElement.clientWidth }
+  if (!bounds.width) return "start"
+  const box = el.getBoundingClientRect()
+  const middle = (box.left + box.width / 2 - bounds.left) / bounds.width
+  const rtl = getComputedStyle(el).direction === "rtl"
+  return (rtl ? middle < 0.5 : middle > 0.5) ? "end" : "start"
 }
 
 type FilterMenuSummaryProps = Omit<React.ComponentProps<"p">, "children"> &

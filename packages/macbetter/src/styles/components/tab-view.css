@@ -111,6 +111,49 @@
   stroke-width: 1.8;
 }
 
+/*
+ * A Window with a tab bar has no sidebar for its traffic lights, so the sidebar's header moves to the
+ * top of the window, where the title bar would be. The content treats that strip as a safe area: a
+ * navigation bar's material runs up behind the lights and its buttons start below them.
+ */
+.mb-tab-view {
+  --mb-tab-view-titlebar-height: 28px;
+}
+
+.mb-tab-view-titlebar {
+  position: absolute;
+  z-index: calc(var(--mb-z-chrome) + 1);
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  display: flex;
+  align-items: center;
+  height: var(--mb-tab-view-titlebar-height);
+  padding-inline: var(--mb-space-6);
+  pointer-events: none;
+}
+
+.mb-tab-view-titlebar > * {
+  pointer-events: auto;
+}
+
+.mb-tab-view-titlebar > .mb-window-sidebar-header {
+  height: 100%;
+  padding: 0;
+}
+
+.mb-tab-view-titlebar .mb-window-traffic-lights {
+  margin: 0;
+}
+
+/* Without a sidebar there's nothing for a sidebar button to show. */
+.mb-tab-view-titlebar .mb-window-pane-toggle[data-pane="sidebar"] {
+  display: none;
+}
+
+.mb-tab-view:has(> .mb-tab-view-titlebar) > .mb-tab-view-content {
+  --mb-safe-top: var(--mb-tab-view-titlebar-height);
+}
+
 /* Compact width: the tab bar, and the space content leaves for it. */
 .mb-tab-view[data-layout="tab-bar"] > .mb-tab-view-content {
   --mb-content-inset-bottom: calc(62px + max(12px, calc(var(--mb-safe-bottom, 0px) - 13px)) + 12px);

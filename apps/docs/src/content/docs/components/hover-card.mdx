@@ -28,6 +28,10 @@ For a feed with many links, connect them all to one card with `createHoverCardCo
 - **macOS and iPadOS with a pointer.** Thick material with 16pt (macOS) or 22pt (iPadOS) corners, growing out of the link on a quick spring. No arrow by default, like Safari’s link previews; pass `arrow` to add one.
 - **Touch.** There’s no hover: a tap follows the link. People can still reach the card’s content on the destination page.
 
+## Compact width
+
+A hover card needs a pointer, so on an iPhone it never opens: a tap follows the link. Put anything people need on the destination page. On iPadOS with a pointer, and on macOS, the card stays inside the window at any width.
+
 ## Accessibility
 
 - The trigger stays a link with its own name; the card is a preview, not a dialog.

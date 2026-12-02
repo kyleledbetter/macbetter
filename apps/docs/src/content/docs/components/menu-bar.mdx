@@ -29,6 +29,10 @@ Put one `Menu` per title inside `MenuBar`, with a `MenuBarTrigger` and a `MenuBa
 - **iPadOS**: the menu bar people pull down from the top of the screen, with taller titles, capsule highlights and iPad-sized menus.
 - **iOS**: there's no menu bar. Put the commands in toolbars and pull-down buttons.
 
+## Compact width
+
+The menu bar is for macOS and iPadOS. Its titles don't wrap, shrink or move into an overflow menu, so a bar with many menus runs out of room in a narrow window. On an iPhone there's no menu bar: put the commands in a [Toolbar](/docs/components/toolbar), whose items overflow into a More menu, or in pull-down [Menus](/docs/components/menu).
+
 ## Accessibility
 
 The bar is one tab stop with `role="menubar"`; name it with `aria-label`. Left and Right move between titles, Down or Enter opens a menu, Left and Right in an open menu move to the next one, and Escape closes it and returns focus to its title.

@@ -69,6 +69,10 @@ On iPhone, present the inspector's content in a [Sheet](/docs/components/sheet),
 
 <Demo name="inspector/sheet" platforms={["ios", "ipados"]} height={560} />
 
+### Beside a split view's detail
+
+An app built on a [Navigation Split View](/docs/components/navigation-split-view#an-inspector-beside-the-detail) passes the inspector as its detail's `inspector`, with an `InspectorToggle` in the detail's `toolbar`. It's then a pane beside the detail in regular width, with the same resizing, collapsing and saving as in a window, and a sheet in compact width, opened by the same toggle.
+
 ## Platform behavior
 
 - **macOS.** A 264-point column with a hairline on its leading edge, 13-point section titles and 16 points of padding. A `resizable` inspector can be dragged from that edge.
@@ -89,7 +93,7 @@ On iPhone, present the inspector's content in a [Sheet](/docs/components/sheet),
 
 ## Compact width
 
-The inspector doesn't change at a compact width by itself: in a window narrower than its content allows, collapse it, or present its content in a [Sheet](/docs/components/sheet) as SwiftUI does on iPhone (see [On iPhone and iPad](#on-iphone-and-ipad)). A drag never leaves the content between a sidebar and the inspector narrower than 240 points, or the `min-width` of `WindowBody`. Known gap: the inspector doesn't collapse on its own when the window gets narrow.
+In a Window, the inspector doesn't change at a compact width by itself: in a window narrower than its content allows, collapse it, or present its content in a [Sheet](/docs/components/sheet) as SwiftUI does on iPhone (see [On iPhone and iPad](#on-iphone-and-ipad)). As a split view detail's `inspector` it becomes a sheet in compact width on its own (see [Beside a split view's detail](#beside-a-split-views-detail)). A drag never leaves the content between a sidebar and the inspector narrower than 240 points, or the `min-width` of `WindowBody`. Known gap: the inspector doesn't collapse on its own when the window gets narrow.
 
 ## API
 

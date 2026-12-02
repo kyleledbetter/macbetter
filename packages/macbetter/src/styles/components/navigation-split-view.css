@@ -250,6 +250,23 @@
   box-shadow: inset 0 calc(-1 * var(--mb-hairline)) 0 var(--mb-separator);
 }
 
+/* The leading column's bar clears what a collapsed window sidebar leaves at the window's corner:
+   its traffic lights, and a sidebar button beside them. Nothing deeper inherits it. */
+.mb-navigation-split-view-column:not([data-leading]),
+.mb-navigation-split-view-column-body {
+  --mb-window-leading-inset: 0px;
+}
+
+/* Low specificity, so the iPadOS bar's own padding still wins there. */
+:where(.mb-navigation-split-view-column[data-leading] > .mb-navigation-split-view-column-inner) > .mb-navigation-split-view-bar {
+  padding-inline-start: calc(var(--mb-navigation-split-view-bar-padding) + var(--mb-window-leading-inset, 0px));
+}
+
+:where(.mb-window:has(> .mb-window-sidebar[data-animating]) .mb-navigation-split-view-column[data-leading] > .mb-navigation-split-view-column-inner)
+  > .mb-navigation-split-view-bar {
+  transition: padding-inline-start var(--mb-spring-smooth-duration) var(--mb-spring-smooth);
+}
+
 .mb-navigation-split-view-bar-leading,
 .mb-navigation-split-view-bar-trailing {
   display: flex;
@@ -260,6 +277,25 @@
 
 .mb-navigation-split-view-bar-trailing {
   margin-inline-start: auto;
+}
+
+/* A toolbar in the bar takes the room the title leaves and moves what doesn't fit into More; the
+   title keeps a share of the bar and truncates. */
+.mb-navigation-split-view-bar:has(> .mb-navigation-split-view-bar-trailing > .mb-toolbar) > .mb-navigation-split-view-bar-title {
+  flex: 0 1 auto;
+  max-width: 35%;
+}
+
+.mb-navigation-split-view-bar-trailing:has(> .mb-toolbar) {
+  flex: 1 1 0;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.mb-navigation-split-view-bar-trailing > .mb-toolbar {
+  flex: 1 1 auto;
+  min-width: 0;
+  justify-content: flex-end;
 }
 
 .mb-navigation-split-view-bar-leading > .mb-window-traffic-lights {
@@ -348,6 +384,16 @@
   .mb-navigation-split-view-bar-trailing {
     grid-column: 3;
     justify-self: end;
+  }
+
+  /* A toolbar needs the bar's width to fit its items, so the title moves to the leading side, as in an editor's bar. */
+  .mb-navigation-split-view-bar:has(> .mb-navigation-split-view-bar-trailing > .mb-toolbar) {
+    display: flex;
+  }
+
+  .mb-navigation-split-view-bar:has(> .mb-navigation-split-view-bar-trailing > .mb-toolbar) > .mb-navigation-split-view-bar-title {
+    align-items: flex-start;
+    text-align: start;
   }
 
   .mb-navigation-split-view-column:is([data-column="content"], [data-column="detail"]) .mb-navigation-split-view-bar {

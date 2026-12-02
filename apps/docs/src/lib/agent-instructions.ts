@@ -27,6 +27,7 @@ Rules while you build:
 - Create render elements in a client component: a file that passes render={<Link />} or similar needs "use client".
 - Use the --mb-* tokens for color, radius and spacing. Don't hard-code colors.
 - Don't restyle components to look less like the platform. Change the theme instead.
+- For layouts that must work from a Mac window down to an iPhone, use TabView for top-level sections and NavigationSplitView for list and detail: they switch to a tab bar or a push stack in compact width on their own. Branch on width with useSizeClass() from "macbetter/size-class" rather than your own width hooks or media queries. Read https://macbetter.dev/docs/raw/responsive first.
 
 When you're done, run the project's typecheck and tell me what you installed, which files you changed, and anything you couldn't verify.`
 

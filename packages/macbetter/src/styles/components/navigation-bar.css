@@ -345,13 +345,18 @@
   color: var(--mb-label);
 }
 
+/* A long title wraps to a second line, as UIKit's large title does, and truncates after that. */
 .mb-large-title-text {
+  display: -webkit-box;
   margin: 0;
   overflow: hidden;
   font: var(--mb-text-large-title);
   letter-spacing: var(--mb-tracking-large-title);
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   animation: mb-navigation-collapse linear both;
   animation-timeline: view(block var(--mb-large-title-inset, var(--mb-content-inset-top, 0px)) 0px);
   animation-range: exit-crossing 0% exit-crossing 100%;
@@ -367,6 +372,18 @@
 /* Two attributes put a large title's collapse into any bar: the scope holds both, the target fades in. */
 [data-large-title-target] {
   transition: opacity var(--mb-duration-base) var(--mb-ease-out);
+}
+
+/* A target inside a truncating title carries the ellipsis itself, so none is left behind while it's hidden. */
+:is(.mb-navigation-bar-title, .mb-navigation-bar-title-text, .mb-window-title-text, .mb-navigation-split-view-bar-title-text):has(> [data-large-title-target]) {
+  text-overflow: clip;
+}
+
+:is(.mb-navigation-bar-title, .mb-navigation-bar-title-text, .mb-window-title-text, .mb-navigation-split-view-bar-title-text) > [data-large-title-target] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 @scope ([data-large-title-scope]:not([data-title-collapsed])) to (:scope [data-large-title-scope]) {

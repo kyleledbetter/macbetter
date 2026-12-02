@@ -41,6 +41,10 @@ The default `bordered` variant is the macOS tab view: a segmented strip sits on 
 - **iPadOS and iOS**: the strip stretches to the width of the content as a segmented control, 34pt tall, and the panel becomes an inset grouped surface below it. The selected segment gives a little under the finger.
 - A vertical tab view (`orientation="vertical"`) puts the strip beside its panel on every platform.
 
+## Compact width
+
+On iOS and iPadOS the `bordered` strip stretches across its container as a segmented control and every tab gets an equal share of it; a label longer than its share truncates with an ellipsis, and icons keep their size. The `plain` variant is a row of chips: on iOS and iPadOS, when the tabs don't fit, the row scrolls sideways with each label whole, like a scope bar, and selecting a tab scrolls it into view. On macOS both variants stay a centered strip and truncate labels when a narrow window squeezes them. In every case the full label stays the tab's accessible name. For more than four or five tabs on a phone, or for top-level sections, use a [Tab Bar](/docs/components/tab-bar).
+
 ## Accessibility
 
 - The list is a `tablist`; each tab controls its panel, and each panel is labelled by its tab. Name the list with `aria-label`.
@@ -91,3 +95,4 @@ Renders the sliding indicator for you. Takes the props of a `div`; name it with 
 | `--mb-tabs-height` | inherited | Height of the strip: 24px on macOS, 34pt on touch |
 | `--mb-tabs-padding` | inherited | Horizontal padding inside each tab |
 | `--active-tab-left`, `--active-tab-width`… | `.mb-tabs-indicator` | The selected tab's box, from ui-sdk |
+| `.mb-tabs-tab-label` | inside `.mb-tabs-tab` | Wraps the text you pass to `TabsTab`, so it can truncate; elements pass through unchanged |

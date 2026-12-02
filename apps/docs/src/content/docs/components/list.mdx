@@ -62,6 +62,8 @@ Each `ListRowSwipeAction` takes a `tint` from the system colors and an `icon` dr
 
 <Demo name="list/swipe-inbox" platforms={["ios", "ipados", "macos"]} fill />
 
+`ListRowSwipeActions` can sit directly in the row or in a component of your own inside it, like `<ItemActions item={item} />`: it hands itself to the row, which draws it at the row's edge and lists its actions in the context menu. Put the `ListRowSwipeAction` elements directly inside `ListRowSwipeActions` (fragments are fine), since the context menu reads their props.
+
 Rows shorter than two lines show an action's icon alone, as UIKit does; the label still names the button. Swipe actions work on rows that are links, buttons, or static rows holding a control like a switch, in every list style. In `inset-grouped` lists the actions are clipped to the group's rounded corners.
 
 <Demo name="list/swipe-variants" platforms={["ios", "macos"]} fill />
@@ -124,7 +126,7 @@ An element that isn't one of these parts lands in the first free cell and can st
 
 ## Compact width
 
-A list fills whatever width it's given, so it needs no changes at iPhone width: rows wrap their titles and the value truncates before the title does. Inset-grouped lists keep their side margins (16 points on iOS). Swipe actions and pull to refresh are made for this width. Known gaps: there's no editing mode with reorder handles or a delete button per row; use swipe actions or the context menu instead.
+A list fills whatever width it's given, so it needs no changes at iPhone width: rows wrap their titles and the value truncates before the title does. Inset-grouped lists keep their side margins (16 points on iOS). Swipe actions and pull to refresh are made for this width. Closed actions paint nothing, so no tint shows at a row's edge in a scaled device frame. Known gaps: there's no editing mode with reorder handles or a delete button per row; use swipe actions or the context menu instead.
 
 ## API
 

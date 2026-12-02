@@ -307,6 +307,8 @@ function Toolbar({ variant = "unified", labelVisibility = "always", moreLabel = 
   const root = React.useRef<HTMLDivElement>(null)
   const mergedRef = useMergedRef<HTMLDivElement>(root, ref)
   const cache = React.useRef<Measurement | null>(null)
+  /** The width the current layout was fitted to. */
+  const fittedWidth = React.useRef<number | null>(null)
   const context = React.useMemo(() => ({ store, labelVisibility }), [store, labelVisibility])
 
   const layout = React.useCallback(
@@ -320,6 +322,7 @@ function Toolbar({ variant = "unified", labelVisibility = "always", moreLabel = 
       }
       if (remeasure || !cache.current) cache.current = measure(el, store)
       const available = layoutWidth(el)
+      fittedWidth.current = available
       const next = { ...fit(cache.current, available), order: cache.current.order }
       const focused = document.activeElement instanceof HTMLElement && el.contains(document.activeElement) ? document.activeElement : null
       const focusedUnit = focused?.closest<HTMLElement>("[data-toolbar-unit]")?.dataset.toolbarUnit
@@ -347,11 +350,11 @@ function Toolbar({ variant = "unified", labelVisibility = "always", moreLabel = 
   React.useEffect(() => {
     const el = root.current
     if (!el) return
-    let width = layoutWidth(el)
+    // Compared with the width the layout was last fitted to, not the width when this effect ran: the
+    // bar can change size between the layout effect and this one (a column restoring its saved width),
+    // and that change must still be fitted.
     const resize = new ResizeObserver(() => {
-      const next = layoutWidth(el)
-      if (next === width) return
-      width = next
+      if (layoutWidth(el) === fittedWidth.current) return
       layout(false, true)
     })
     // An item that changes size on its own (new text, a platform's larger metrics, a font that

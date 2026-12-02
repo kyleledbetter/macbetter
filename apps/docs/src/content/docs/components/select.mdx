@@ -65,6 +65,10 @@ import { Listbox, ListboxItem } from "macbetter/listbox"
 - `presentation="auto"` on `Select` shows the list as a bottom sheet on small touch screens.
 - Right to left, the check column and the Mac's text alignment mirror.
 
+## Compact width
+
+The button is as wide as its value and truncates it when the container is narrower. The list opens as a menu; set `presentation="auto"` on `Select` to show it as a bottom sheet on small touch screens, which suits long lists on an iPhone.
+
 ## Accessibility
 
 The trigger is a combobox named by `SelectLabel`. Enter, Space and the arrow keys open the list, typing selects by name even while it's closed, Enter chooses, and Escape closes without changing the value. With `name`, the value submits with a form.

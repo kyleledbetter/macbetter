@@ -63,7 +63,7 @@ Inside a [Toolbar](/docs/components/toolbar), the button joins the toolbar's arr
 
 ## Compact width
 
-At iPhone width, use the default `presentation="menu"`, or `presentation="auto"` to show chips only when there's room. `auto` switches at the 744 point line the size classes use: inside a compact `SizeClassBoundary` (see [Responsive layout](/docs/responsive)), under an element with `data-size-class="compact"`, or in a window narrower than that. The chip row scrolls sideways rather than wrapping. Known gap: `auto` doesn't measure the chips themselves, so a regular-width pane with many groups scrolls rather than falling back to the button.
+At iPhone width, use the default `presentation="menu"`, or `presentation="auto"` to show chips only when there's room. `auto` switches at the 744 point line the size classes use: inside a compact `SizeClassBoundary` (see [Responsive layout](/docs/responsive)), under an element with `data-size-class="compact"`, or in a window narrower than that. The chip row scrolls sideways rather than wrapping. A button near the trailing edge opens its menu from its trailing edge, so the menu stays on a phone's screen, inside a device frame too; set `align` to choose yourself. Known gap: `auto` doesn't measure the chips themselves, so a regular-width pane with many groups scrolls rather than falling back to the button.
 
 ## Accessibility
 
@@ -89,6 +89,11 @@ At iPhone width, use the default `presentation="menu"`, or `presentation="auto"`
     { name: "size", type: '"sm" | "md" | "lg"', default: '"md"', description: "The button's size." },
     { name: "overflow", type: '"never" | "auto" | "always"', description: "In a Toolbar: where the button goes when the toolbar runs out of room." },
     { name: "priority", type: "number", default: "0", description: "In a Toolbar: higher stays in the bar longer." },
+    { name: "side", type: "MenuContent side", default: '"bottom"', description: "Which side of the button the menu opens on. It flips when there isn't room." },
+    { name: "align", type: '"start" | "center" | "end"', description: "How the menu lines up with its button. By default it opens toward the middle of the screen it's on (a device frame's screen or the viewport): from the button's leading edge in the leading half, its trailing edge in the trailing half." },
+    { name: "sideOffset", type: "number", default: "4", description: "Gap between the button and the menu, in pixels." },
+    { name: "alignOffset", type: "number", description: "Shift along the button, in pixels." },
+    { name: "collisionPadding", type: "number", description: "Space the menu keeps from the viewport's edges, in pixels." },
   ]}
 />
 

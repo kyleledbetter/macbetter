@@ -63,6 +63,10 @@ In a right-to-left layout the bar fills from the right and the indeterminate seg
 
 With Reduce Motion on, the indeterminate segment stops sliding and fills the track, dimmed, so it still reads as busy without moving. A spinning ring holds still the same way.
 
+## Compact width
+
+Bars fill the width they're given and their labels sit on one line above, truncating before the value. Rings are a fixed size. Nothing changes with width.
+
 ## Accessibility
 
 - `Progress` is a `progressbar`, named by `ProgressLabel` or `aria-label`. The value is part of its description, so the visible `ProgressValue` is hidden from screen readers to avoid reading it twice.

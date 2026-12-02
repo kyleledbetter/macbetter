@@ -48,6 +48,10 @@ import {
 - Corners are continuous where the browser supports `corner-shape`, so the curve eases into the straight edge as Apple's do. Elsewhere they're round.
 - Under Reduce Transparency or Increase Contrast, the material card turns opaque.
 
+## Compact width
+
+A card fills the width it's given and its text wraps, so it needs nothing extra at iPhone width. A row of cards doesn't reflow on its own: use a grid with `repeat(auto-fill, minmax(…))`, or a [Carousel](/docs/components/carousel) to swipe through them on a phone.
+
 ## Accessibility
 
 - A card is a plain container. It adds no role: its title is a heading, so people using screen readers can find it.

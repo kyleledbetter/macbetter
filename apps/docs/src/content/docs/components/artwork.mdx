@@ -135,6 +135,10 @@ A background exists to be read over, so keep it quiet. `dim`, from 0 to 1, lays 
 
 Artwork looks the same on every platform: its size follows the layout, not the platform's text size. Corners are proportional, so a cover keeps the same shape from a 36-point mini player to a full-width Now Playing screen. Under Increase Contrast and Reduce Transparency nothing changes, because the picture isn't a material.
 
+## Compact width
+
+Artwork has no width-dependent behavior: it takes the size its container gives it, and its corners stay proportional at any size. In a grid of covers, let the columns drop as the screen narrows, for example with `grid-template-columns: repeat(auto-fill, minmax(150px, 1fr))`, which gives two across on an iPhone.
+
 ## Accessibility
 
 - By default artwork is decorative: the SVG is hidden from assistive technology, because the title next to it already names the item.

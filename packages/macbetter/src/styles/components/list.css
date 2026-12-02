@@ -498,6 +498,16 @@
   grid-auto-columns: 1fr;
 }
 
+/*
+ * Closed actions paint nothing. At rest they sit just past the row's edge and its clip, but under a
+ * scale (a device frame) a fractional pixel of their tint can show at each separator; they hide once
+ * the row has settled closed and show the moment a swipe starts.
+ */
+.mb-list-item:not([data-swipe], [data-swiping], [data-removing]) > .mb-list-swipe-actions {
+  visibility: hidden;
+  transition: visibility 0s linear var(--mb-swipe-settle-duration, var(--mb-spring-snappy-duration));
+}
+
 .mb-list-swipe-actions[data-side="end"] {
   inset-inline-end: 0;
 }

@@ -12,7 +12,9 @@ import { breakpoints } from "../lib/breakpoints"
 import { join } from "../lib/cx"
 import { SizeClassProvider, useSizeClassBoundary } from "../lib/size-class-hooks"
 import { usePlatform } from "../lib/use-platform"
+import { createWindowStore, InspectorStoreContext, matchShortcut } from "../lib/window-pane"
 import { Button } from "./button"
+import { Sheet, SheetBody, SheetClose, SheetContent, SheetHeader, SheetTitle } from "./sheet"
 import {
   NavigationBar,
   NavigationBarBackButton,
@@ -53,8 +55,27 @@ type NavigationSplitViewProps = Omit<React.ComponentProps<"div">, "children"> & 
   onColumnVisibilityChange?: (visibility: NavigationSplitViewVisibility) => void
   /** Saves the column widths people drag to, and restores them on the next visit. */
   autoSaveId?: string
-  /** Shows a Show and Hide Sidebar button in the column bars. Control-Command-S works either way. */
+  /**
+   * Shows a Show and Hide Sidebar button in the column bars. On by default with a sidebar, off for a
+   * two-column view of content and detail.
+   */
   sidebarToggle?: boolean
+  /**
+   * The key combination that shows and hides the sidebar while focus is in the view, in
+   * `aria-keyshortcuts` form. Control-Command-S by default with a sidebar, as on the Mac; `false`
+   * turns it off. A content and detail view has no sidebar, so the shortcut is left to the window
+   * or tab view around it.
+   */
+  sidebarShortcut?: string | false
+  /**
+   * SwiftUI's `preferredCompactColumn`: the column compact width shows when the view starts compact.
+   * `sidebar` (the default) starts on the root list even when something is selected, as an iPhone app
+   * does; a selection made in regular width still shows its detail when the view narrows later.
+   */
+  preferredCompactColumn?: NavigationSplitViewColumn
+  defaultPreferredCompactColumn?: NavigationSplitViewColumn
+  /** Called with the column compact width shows, as people push and go back. */
+  onPreferredCompactColumnChange?: (column: NavigationSplitViewColumn) => void
 }
 
 type NavigationSplitViewColumnProps = Omit<React.ComponentProps<"section">, "title"> & {
@@ -79,6 +100,29 @@ type NavigationSplitViewResizableColumnProps = NavigationSplitViewColumnProps & 
   maxWidth?: number
 }
 
+/** What a component that presents the detail's inspector in compact width gets. */
+type NavigationSplitViewInspectorSheetProps = {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  /** The inspector's name, from its `aria-label`. */
+  title: string
+  children: React.ReactNode
+}
+
+type NavigationSplitViewDetailProps = NavigationSplitViewColumnProps & {
+  /**
+   * An `<Inspector>` for the detail: a trailing pane beside it in regular width, resizable and
+   * collapsible as in a Window, under the detail's bar; a sheet in compact width. An
+   * `InspectorToggle` in the detail's `toolbar` shows and hides it either way.
+   */
+  inspector?: React.ReactNode
+  /**
+   * Presents the inspector in compact width. A `Sheet` with medium and large detents by default;
+   * pass your own to present it somewhere else, like inside a device frame's screen.
+   */
+  inspectorSheet?: React.ComponentType<NavigationSplitViewInspectorSheetProps>
+}
+
 type ColumnState = { placement: "inline" | "overlay"; hidden: boolean }
 
 type NavigationSplitViewContextValue = {
@@ -87,6 +131,11 @@ type NavigationSplitViewContextValue = {
   /** False on the server and until the view has measured itself. */
   resolved: boolean
   columns: 2 | 3
+  /**
+   * `content` for a two-column view of a list and its detail (`NavigationSplitViewContent` and
+   * `NavigationSplitViewDetail` with no sidebar); `sidebar` otherwise.
+   */
+  leadingColumn: "sidebar" | "content"
   /** The column a compact layout shows on top. */
   compactColumn: NavigationSplitViewColumn
   sidebarSelection: string | null
@@ -101,6 +150,10 @@ type NavigationSplitViewContextValue = {
 
 type InternalContextValue = NavigationSplitViewContextValue & {
   id: string
+  /** The leading column of a content and detail view, which takes the sidebar's place in the layout. */
+  listMode: boolean
+  /** The compact layout's top column, in layout terms (the list of a content and detail view is "sidebar"). */
+  compactSlot: NavigationSplitViewColumn
   states: Record<NavigationSplitViewColumn, ColumnState>
   titles: Record<NavigationSplitViewColumn, React.ReactNode>
   /** Where the sidebar button goes: the sidebar's own bar, or the leading end of the first column after it. */
@@ -259,7 +312,11 @@ function NavigationSplitView({
   defaultColumnVisibility = "automatic",
   onColumnVisibilityChange,
   autoSaveId,
-  sidebarToggle = true,
+  sidebarToggle,
+  sidebarShortcut,
+  preferredCompactColumn: preferredProp,
+  defaultPreferredCompactColumn = "sidebar",
+  onPreferredCompactColumnChange,
   className,
   style,
   ref: forwardedRef,
@@ -275,8 +332,14 @@ function NavigationSplitView({
     [forwardedRef]
   )
 
-  const parts = collectParts(children)
+  const found = collectParts(children)
+  // Content and detail with no sidebar: the content column is the leading one, a list beside its
+  // detail (Mail's message list), and takes the sidebar's place in the layout without being one.
+  const listMode = !found.sidebar && Boolean(found.content) && Boolean(found.detail)
+  const parts: Parts = listMode ? { sidebar: found.content, detail: found.detail } : found
   const columns: 2 | 3 = parts.content ? 3 : 2
+  const shortcut = sidebarShortcut === undefined ? (listMode ? false : "Control+Meta+S") : sidebarShortcut
+  const showToggle = sidebarToggle ?? !listMode
   const id = React.useId()
 
   const [sidebarSelection, setSidebarSelection] = useControllable(
@@ -326,15 +389,45 @@ function NavigationSplitView({
         : "regular"
   const compact = layout === "compact"
 
-  const path = compactPathFor(columns, sidebarSelection, contentSelection)
+  // preferredCompactColumn: where a view that starts compact opens, and the column it shows after that.
+  const toSlot = (column: NavigationSplitViewColumn): NavigationSplitViewColumn =>
+    listMode && column === "content" ? "sidebar" : column
+  const depthOf = (column: NavigationSplitViewColumn) => {
+    const slot = toSlot(column)
+    return slot === "sidebar" ? 0 : slot === "content" || columns === 2 ? 1 : 2
+  }
+  const [preferredOwn, setPreferredOwn] = React.useState(defaultPreferredCompactColumn)
+  const preferred = preferredProp ?? preferredOwn
+  // Only a view that starts compact opens on the preferred column; one that narrows later keeps
+  // showing what was selected. The first compact paint already shows it, so nothing animates.
+  const [started, setStarted] = React.useState(false)
+  const startDepth = !started && resolved && compact ? depthOf(preferred) : null
+  useIsomorphicLayoutEffect(() => {
+    if (!resolved || started) return
+    setStarted(true)
+    if (compact && selectedPath.length > depthOf(preferred)) onPathChange(selectedPath.slice(0, depthOf(preferred)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resolved])
+  // A controlled preferredCompactColumn that moves back pops to it.
+  const lastPreferred = React.useRef(preferredProp)
+  useIsomorphicLayoutEffect(() => {
+    if (lastPreferred.current === preferredProp) return
+    lastPreferred.current = preferredProp
+    if (preferredProp && compact && selectedPath.length > depthOf(preferredProp)) onPathChange(selectedPath.slice(0, depthOf(preferredProp)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preferredProp])
+  const selectedPath = compactPathFor(columns, sidebarSelection, contentSelection)
+  const path = startDepth === null ? selectedPath : selectedPath.slice(0, startDepth)
   const pathKey = path.join("/")
   const compactPath = React.useMemo(() => (pathKey ? pathKey.split("/") : []), [pathKey])
-  const compactColumn = (path[path.length - 1] ?? "sidebar") as NavigationSplitViewColumn
+  const compactSlot = (path[path.length - 1] ?? "sidebar") as NavigationSplitViewColumn
+  const compactColumn: NavigationSplitViewColumn = listMode && compactSlot === "sidebar" ? "content" : compactSlot
 
   const states = columnStatesFor(columns, compact ? "wide" : layout, columnVisibility)
 
-  const latest = React.useRef({ columns, layout, states, sidebarSelection, contentSelection, path })
-  latest.current = { columns, layout, states, sidebarSelection, contentSelection, path }
+  const shortcutMatch = React.useMemo(() => (shortcut ? matchShortcut(shortcut) : null), [shortcut])
+  const latest = React.useRef({ columns, layout, states, sidebarSelection, contentSelection, path, shortcut: shortcutMatch })
+  latest.current = { columns, layout, states, sidebarSelection, contentSelection, path, shortcut: shortcutMatch }
 
   /** Going back in compact width clears the selection of the column it leaves. */
   const onPathChange = React.useCallback(
@@ -345,6 +438,20 @@ function NavigationSplitView({
     },
     [setContentSelection, setSidebarSelection]
   )
+
+  const reported = React.useRef<NavigationSplitViewColumn | null>(null)
+  React.useEffect(() => {
+    if (!compact || !resolved || !started) return
+    if (reported.current === null) {
+      reported.current = compactColumn
+      return
+    }
+    if (reported.current === compactColumn) return
+    reported.current = compactColumn
+    if (preferredProp === undefined) setPreferredOwn(compactColumn)
+    onPreferredCompactColumnChange?.(compactColumn)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [compactColumn, compact, resolved, started])
 
   const pendingFocus = React.useRef<"toggle" | "sidebar" | "content" | null>(null)
   const focusFrame = React.useRef(0)
@@ -401,7 +508,7 @@ function NavigationSplitView({
         }
         return
       }
-      if (event.code === "KeyS" && event.ctrlKey && event.metaKey && !event.altKey && !event.shiftKey) {
+      if (now.shortcut && now.shortcut(event)) {
         if (now.layout === "compact" || event.repeat) return
         event.preventDefault()
         pendingFocus.current = now.states.sidebar.hidden && now.states.sidebar.placement === "overlay" ? "sidebar" : "toggle"
@@ -472,7 +579,7 @@ function NavigationSplitView({
   }, [shownKey, compact, resolved])
 
   const toggleIn: NavigationSplitViewColumn | null =
-    !sidebarToggle || compact
+    !showToggle || compact
       ? null
       : states.sidebar.placement === "inline" && !states.sidebar.hidden
         ? "sidebar"
@@ -501,7 +608,10 @@ function NavigationSplitView({
       layout,
       resolved,
       columns,
+      leadingColumn: listMode ? "content" : "sidebar",
+      listMode,
       compactColumn,
+      compactSlot,
       sidebarSelection,
       contentSelection,
       setSidebarSelection,
@@ -523,7 +633,9 @@ function NavigationSplitView({
       layout,
       resolved,
       columns,
+      listMode,
       compactColumn,
+      compactSlot,
       sidebarSelection,
       contentSelection,
       setSidebarSelection,
@@ -542,10 +654,12 @@ function NavigationSplitView({
     ]
   )
 
-  const sidebarBounds = boundsOf(parts.sidebar?.props, DEFAULTS.sidebar)
+  const sidebarBounds = boundsOf(parts.sidebar?.props, listMode ? DEFAULTS.content : DEFAULTS.sidebar)
   const contentBounds = boundsOf(parts.content?.props, DEFAULTS.content)
   const widths: Record<string, string> = {}
-  if (parts.sidebar?.props.idealWidth !== undefined) widths["--mb-navigation-split-view-sidebar-width"] = `${sidebarBounds.ideal}px`
+  if (parts.sidebar?.props.idealWidth !== undefined) {
+    widths[listMode ? "--mb-navigation-split-view-content-width" : "--mb-navigation-split-view-sidebar-width"] = `${sidebarBounds.ideal}px`
+  }
   if (parts.content?.props.idealWidth !== undefined) widths["--mb-navigation-split-view-content-width"] = `${contentBounds.ideal}px`
 
   return (
@@ -555,6 +669,7 @@ function NavigationSplitView({
       data-layout={resolved ? (compact ? "compact" : "regular") : undefined}
       data-width={resolved ? layout : undefined}
       data-columns={columns}
+      data-leading-column={listMode ? "content" : undefined}
       data-visibility={columnVisibility}
       style={{ ...widths, ...style } as React.CSSProperties}
       className={join("mb-navigation-split-view", className)}
@@ -578,7 +693,8 @@ function NavigationSplitView({
                 sidebar={parts.sidebar && states.sidebar.placement === "inline" && !states.sidebar.hidden ? sidebarBounds : null}
                 content={parts.content && !states.content.hidden ? contentBounds : null}
                 enabled={resolved}
-                onCollapseSidebar={() => setColumnVisibility(columns === 3 ? "doubleColumn" : "detailOnly")}
+                listMode={listMode}
+                onCollapseSidebar={listMode ? undefined : () => setColumnVisibility(columns === 3 ? "doubleColumn" : "detailOnly")}
               />
             </div>
           )}
@@ -608,6 +724,7 @@ function Resizers({
   sidebar,
   content,
   enabled,
+  listMode,
   onCollapseSidebar,
 }: {
   root: React.RefObject<HTMLDivElement | null>
@@ -615,7 +732,9 @@ function Resizers({
   sidebar: Bounds | null
   content: Bounds | null
   enabled: boolean
-  onCollapseSidebar: () => void
+  /** The leading column is a content list: it's sized by the content column's variables and doesn't collapse. */
+  listMode: boolean
+  onCollapseSidebar: (() => void) | undefined
 }) {
   const platform = usePlatform(root)
   const preferred = React.useRef<Preferred>({ sidebar: null, content: null })
@@ -627,9 +746,10 @@ function Resizers({
       if (px == null) return
       const limits = bounds.current[column]
       const value = limits ? clamp(px, limits.min, limits.max) : px
-      root.current?.style.setProperty(`--mb-navigation-split-view-${column}-live`, `${Math.round(value)}px`)
+      const name = listMode && column === "sidebar" ? "content" : column
+      root.current?.style.setProperty(`--mb-navigation-split-view-${name}-live`, `${Math.round(value)}px`)
     },
-    [root]
+    [root, listMode]
   )
 
   // Restore saved widths before the first paint on the client; the server renders the ideal widths.
@@ -662,6 +782,7 @@ function Resizers({
           write={write}
           save={save}
           onCollapse={onCollapseSidebar}
+          label={listMode ? "Resize content column" : undefined}
         />
       ) : null}
       {content ? (
@@ -688,8 +809,10 @@ function ColumnResizer({
   write,
   save,
   onCollapse,
+  label,
 }: {
   column: ResizableColumn
+  label?: string
   bounds: Bounds
   restMin: number
   /** Starts the group after this column instead of at the view's leading edge. */
@@ -807,7 +930,7 @@ function ColumnResizer({
         collapsedSize={0}
       />
       <ResizableHandle
-        aria-label={column === "sidebar" ? "Resize sidebar" : "Resize content column"}
+        aria-label={label ?? (column === "sidebar" ? "Resize sidebar" : "Resize content column")}
         className="mb-navigation-split-view-divider"
         data-column={column}
       />
@@ -853,6 +976,26 @@ function plainText(node: React.ReactNode): string | undefined {
   return typeof node === "string" || typeof node === "number" ? String(node) : undefined
 }
 
+/** The inspector of a compact detail, in a sheet. */
+function InspectorSheet({ open, onOpenChange, title, children }: NavigationSplitViewInspectorSheetProps) {
+  return (
+    <Sheet open={open} onOpenChange={(next) => onOpenChange(next)} detents={["medium", "large"]}>
+      <SheetContent className="mb-navigation-split-view-inspector-sheet">
+        <SheetHeader>
+          <SheetTitle>{title}</SheetTitle>
+          <SheetClose variant="primary">Done</SheetClose>
+        </SheetHeader>
+        <SheetBody>{children}</SheetBody>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+function inspectorName(inspector: React.ReactNode) {
+  const label = React.isValidElement<{ "aria-label"?: string }>(inspector) ? inspector.props["aria-label"] : undefined
+  return label ?? "Inspector"
+}
+
 function Column({
   column,
   title,
@@ -863,22 +1006,50 @@ function Column({
   minWidth: _minWidth,
   idealWidth: _idealWidth,
   maxWidth: _maxWidth,
+  inspector,
+  inspectorSheet: Presenter = InspectorSheet,
   className,
   children,
   ...props
-}: NavigationSplitViewResizableColumnProps & { column: NavigationSplitViewColumn }) {
+}: NavigationSplitViewResizableColumnProps & NavigationSplitViewDetailProps & { column: NavigationSplitViewColumn }) {
   const context = React.useContext(Context)
   const titleId = React.useId()
+  const sheetId = React.useId()
+  const hasInspector = inspector != null && inspector !== false
+  // The detail hosts its inspector's pane, as a Window does: one store for the pane beside it, and
+  // one for the sheet in compact width, so the two never clear each other's entry as they swap.
+  const [paneStore] = React.useState(createWindowStore)
+  const [sheetStore] = React.useState(createWindowStore)
+  const [sheetOpen, setSheetOpen] = React.useState(false)
+  const compactLayout = context?.layout === "compact"
+  useIsomorphicLayoutEffect(() => {
+    if (!hasInspector || !compactLayout) {
+      setSheetOpen(false)
+      return
+    }
+    sheetStore.set("inspector", {
+      id: sheetId,
+      expanded: sheetOpen,
+      width: 0,
+      toggle: () => setSheetOpen((open) => !open),
+      close: () => setSheetOpen(false),
+    })
+  }, [hasInspector, compactLayout, sheetOpen, sheetStore, sheetId])
+  useIsomorphicLayoutEffect(() => () => sheetStore.set("inspector", undefined), [sheetStore])
+  // `column` is what the column is; `slot` is the place it takes in the layout. The list of a
+  // content and detail view takes the sidebar's place.
+  const slot: NavigationSplitViewColumn = column === "content" && context?.listMode ? "sidebar" : column
 
   if (context?.layout === "compact") {
     const previous: NavigationSplitViewColumn | null =
-      column === "sidebar" ? null : column === "detail" && context.columns === 3 ? "content" : "sidebar"
+      slot === "sidebar" ? null : slot === "detail" && context.columns === 3 ? "content" : "sidebar"
     const previousTitle = previous ? context.titles[previous] : undefined
     const previousText = plainText(previousTitle)
-    return (
+    const screen = (
       <NavigationScreen
         {...props}
-        value={column === "sidebar" ? undefined : column}
+        ref={hasInspector ? sheetStore.attach : props.ref}
+        value={slot === "sidebar" ? undefined : slot}
         title={title}
         data-column={column}
         className={join("mb-navigation-split-view-screen", className)}
@@ -894,36 +1065,43 @@ function Column({
           {toolbar ? <NavigationBarTrailing>{toolbar}</NavigationBarTrailing> : null}
         </NavigationBar>
         {children}
+        {hasInspector ? (
+          <Presenter open={sheetOpen} onOpenChange={setSheetOpen} title={inspectorName(inspector)}>
+            <InspectorStoreContext.Provider value={false}>{inspector}</InspectorStoreContext.Provider>
+          </Presenter>
+        ) : null}
       </NavigationScreen>
     )
+    return hasInspector ? <InspectorStoreContext.Provider value={sheetStore}>{screen}</InspectorStoreContext.Provider> : screen
   }
 
-  const state = context?.states[column] ?? { placement: "inline", hidden: false }
-  const toggle = context && context.toggleIn === column ? <SidebarToggle context={context} /> : null
-  const leadingToggle = column !== "sidebar" ? toggle : null
+  const state = context?.states[slot] ?? { placement: "inline", hidden: false }
+  const toggle = context && context.toggleIn === slot ? <SidebarToggle context={context} /> : null
+  const leadingToggle = slot !== "sidebar" ? toggle : null
   const leading =
-    column === "sidebar"
+    slot === "sidebar"
       ? context && context.leadingIn !== "sidebar"
         ? null
         : toolbarLeading
-      : context?.leadingIn === column
+      : context?.leadingIn === slot
         ? context.sidebarLeading
         : toolbarLeading
-  const trailingToggle = column === "sidebar" ? toggle : null
+  const trailingToggle = slot === "sidebar" ? toggle : null
   const label = props["aria-label"]
-  return (
+  const section = (
     <section
-      id={column === "sidebar" && context ? `${context.id}-sidebar` : undefined}
+      id={slot === "sidebar" && context ? `${context.id}-sidebar` : undefined}
       aria-labelledby={label || !title ? undefined : titleId}
       {...props}
       data-column={column}
       data-placement={state.placement}
+      data-leading={context?.leadingIn === slot ? "" : undefined}
       data-hidden={state.hidden ? "" : undefined}
-      data-compact-current={context?.compactColumn === column ? "" : undefined}
+      data-compact-current={context?.compactSlot === slot ? "" : undefined}
       inert={state.hidden || undefined}
       className={join("mb-navigation-split-view-column", className)}
     >
-      <div className="mb-navigation-split-view-column-inner">
+      <div ref={hasInspector ? paneStore.attach : undefined} className="mb-navigation-split-view-column-inner">
         <div className="mb-navigation-split-view-bar">
           {leadingToggle || leading ? (
             <div className="mb-navigation-split-view-bar-leading">
@@ -947,9 +1125,11 @@ function Column({
           ) : null}
         </div>
         <div className="mb-navigation-split-view-column-body">{children}</div>
+        {hasInspector ? inspector : null}
       </div>
     </section>
   )
+  return hasInspector ? <InspectorStoreContext.Provider value={paneStore}>{section}</InspectorStoreContext.Provider> : section
 }
 
 /** The leading column: the app's sections, like mailboxes. The root of the stack in compact width. */
@@ -962,8 +1142,8 @@ function NavigationSplitViewContent(props: NavigationSplitViewResizableColumnPro
   return <Column {...props} column="content" />
 }
 
-/** The trailing column: what's selected, like a message. It takes the width that's left. */
-function NavigationSplitViewDetail(props: NavigationSplitViewColumnProps) {
+/** The trailing column: what's selected, like a message. It takes the width that's left, less an inspector's. */
+function NavigationSplitViewDetail(props: NavigationSplitViewDetailProps) {
   return <Column {...props} column="detail" />
 }
 
@@ -978,6 +1158,8 @@ export type {
   NavigationSplitViewColumn,
   NavigationSplitViewColumnProps,
   NavigationSplitViewContextValue,
+  NavigationSplitViewDetailProps,
+  NavigationSplitViewInspectorSheetProps,
   NavigationSplitViewLayout,
   NavigationSplitViewProps,
   NavigationSplitViewResizableColumnProps,

@@ -45,7 +45,7 @@ function createWindowStore() {
     if (!element || observer || typeof ResizeObserver === "undefined") return
     observer = new ResizeObserver(([entry]) => {
       const next = Math.round(entry.contentRect.width)
-      const body = element?.querySelector(":scope > .mb-window-body")
+      const body = element?.querySelector(":scope > :is(.mb-window-body, .mb-navigation-split-view-column-body)")
       const min = body ? Number.parseFloat(getComputedStyle(body).minWidth) || BODY_MIN_WIDTH : BODY_MIN_WIDTH
       if (next !== width || min !== bodyMin) {
         width = next
@@ -101,15 +101,26 @@ type WindowStore = ReturnType<typeof createWindowStore>
 
 const WindowStoreContext = React.createContext<WindowStore | null>(null)
 
+/**
+ * Where an Inspector and InspectorToggle find their pane when it isn't the window's: a split view's
+ * detail column hosts its own. `false` means none (an inspector shown in a sheet), so the window's
+ * own isn't used by mistake.
+ */
+const InspectorStoreContext = React.createContext<WindowStore | false | null>(null)
+
 const noop = () => () => {}
 
-function useWindowStore() {
-  return React.useContext(WindowStoreContext)
+/** The window's store, or for the inspector side the nearest host's, when there is one. */
+function useWindowStore(side?: PaneSide) {
+  const host = React.useContext(InspectorStoreContext)
+  const owner = React.useContext(WindowStoreContext)
+  if (side === "inspector" && host !== null) return host || null
+  return owner
 }
 
 /** Re-renders only when what `select` reads from the window changes. */
-function useWindowSelector<T>(select: (store: WindowStore) => T, server: T): T {
-  const store = useWindowStore()
+function useWindowSelector<T>(select: (store: WindowStore) => T, server: T, side?: PaneSide): T {
+  const store = useWindowStore(side)
   return React.useSyncExternalStore(
     store ? store.subscribe : noop,
     () => (store ? select(store) : server),
@@ -129,8 +140,9 @@ function paneDuration() {
   return reducedMotion() ? 150 : 600
 }
 
+/** What a collapsing sidebar leaves in place: its traffic lights, and a sidebar button beside them. */
 function isTrafficLights(node: Element) {
-  return node.classList.contains("mb-window-traffic-lights")
+  return node.classList.contains("mb-window-traffic-lights") || node.matches('.mb-window-traffic-lights ~ .mb-window-pane-toggle[data-pane="sidebar"]')
 }
 
 // Fades a pane's content while its column animates. Web Animations, because base.css cuts every
@@ -209,7 +221,7 @@ type PaneControl = {
 
 function useWindowPane(options: PaneOptions): PaneControl {
   const { side, id, property, resizable, minWidth, collapsible, overlay } = options
-  const store = useWindowStore()
+  const store = useWindowStore(side)
   const maxWidth = Math.max(options.maxWidth, minWidth)
   const defaultWidth = clamp(options.defaultWidth, minWidth, maxWidth)
   const latest = React.useRef(options)
@@ -233,13 +245,13 @@ function useWindowPane(options: PaneOptions): PaneControl {
   const animating = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const [controller] = React.useState(createResizableController)
 
-  const compact = useWindowSelector((s) => overlay && s.width > 0 && s.width < COMPACT_WIDTH, false)
+  const compact = useWindowSelector((s) => overlay && s.width > 0 && s.width < COMPACT_WIDTH, false, side)
   // The most this pane may take: its own maximum, less what the other pane and the body need.
   const fit = useWindowSelector((s) => {
     if (!s.width) return maxWidth
     const other = s.get(side === "sidebar" ? "inspector" : "sidebar")
     return Math.round(clamp(s.width - s.bodyMin - (other?.width ?? 0), minWidth, maxWidth))
-  }, maxWidth)
+  }, maxWidth, side)
 
   // The group spans the pane's largest width plus the divider, so its percentages map to fixed pixels.
   const span = maxWidth + HANDLE_WIDTH
@@ -528,9 +540,9 @@ function useWindowPane(options: PaneOptions): PaneControl {
 
 /** What a pane toggle needs: whether its pane is shown, the pane's id, and how to toggle it. */
 function usePaneToggle(side: PaneSide) {
-  const store = useWindowStore()
-  const expanded = useWindowSelector((s) => s.get(side)?.expanded, undefined)
-  const controls = useWindowSelector((s) => s.get(side)?.id, undefined)
+  const store = useWindowStore(side)
+  const expanded = useWindowSelector((s) => s.get(side)?.expanded, undefined, side)
+  const controls = useWindowSelector((s) => s.get(side)?.id, undefined, side)
   const toggle = React.useCallback((options?: { focus?: boolean }) => store?.get(side)?.toggle(options), [side, store])
   return { store, expanded, controls, toggle }
 }
@@ -571,6 +583,7 @@ export {
   BODY_MIN_WIDTH,
   COMPACT_WIDTH,
   createWindowStore,
+  InspectorStoreContext,
   matchShortcut,
   usePaneToggle,
   useWindowPane,
@@ -579,4 +592,4 @@ export {
   useWindowStore,
   WindowStoreContext,
 }
-export type { PaneSide, WindowStore }
+export type { PaneEntry, PaneSide, WindowStore }

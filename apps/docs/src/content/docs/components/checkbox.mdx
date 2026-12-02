@@ -59,6 +59,10 @@ Pass `checked` and `onCheckedChange`. The value is `true`, `false` or `"indeterm
 - **iPadOS and iOS.** iOS has no square checkbox, so macbetter draws the 22-point selection circle: an outlined ring that fills with the accent and a checkmark, with a small pop. Titles use 17-point body text and the rows space out for touch.
 - **Every platform.** The checkmark uses the theme's on-accent color, so it reads on any accent. The hit area extends to the platform minimum.
 
+## Compact width
+
+A checkbox keeps its size at every width and its label wraps under itself, so it needs nothing extra on an iPhone. Long descriptions wrap too. On iOS it's already the 22-point selection circle with full touch targets.
+
 ## Accessibility
 
 - Renders a button with the `checkbox` role and `aria-checked` (`mixed` for indeterminate), plus a hidden native checkbox for forms.

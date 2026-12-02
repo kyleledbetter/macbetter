@@ -14,6 +14,7 @@ import { Menu, MenuContextTrigger } from "@ui-sdk/react/menu"
 import { createParts, type PartProps } from "@ui-sdk/react/primitive"
 import * as React from "react"
 import { cx, join } from "../lib/cx"
+import { dev } from "../lib/label-visibility"
 import { springTiming } from "../lib/spring-timing"
 import type { SystemColor } from "../lib/theme"
 import { ContextMenuContent } from "./context-menu"
@@ -333,11 +334,23 @@ type ListRowSwipeActionsProps = Omit<PartProps<"div">, "children"> & {
 }
 
 type SwipeAction = ListRowSwipeActionProps & { side: "leading" | "trailing" }
-type SwipeGroup = { side: "leading" | "trailing"; allowsFullSwipe: boolean; actions: SwipeAction[] }
+type SwipeGroup = {
+  side: "leading" | "trailing"
+  allowsFullSwipe: boolean
+  actions: SwipeAction[]
+  /** The ListRowSwipeActions props, to render the group with. */
+  props: ListRowSwipeActionsProps
+}
 
 type RowContextValue = { key: string; run: (action: SwipeAction, via: "swipe" | "menu") => void }
 const RowContext = React.createContext<RowContextValue | null>(null)
 const ActionContext = React.createContext<{ index: number; side: "leading" | "trailing" }>({ index: 0, side: "trailing" })
+
+/** How a ListRowSwipeActions rendered by a component of your own tells its row about itself. */
+type RegisterSwipeGroup = (id: string, group: SwipeGroup | null) => void
+const RegisterContext = React.createContext<RegisterSwipeGroup | null>(null)
+
+const useIsomorphicLayoutEffect = typeof window === "undefined" ? React.useEffect : React.useLayoutEffect
 
 function flatten(children: React.ReactNode): React.ReactNode[] {
   const out: React.ReactNode[] = []
@@ -349,17 +362,34 @@ function flatten(children: React.ReactNode): React.ReactNode[] {
   return out
 }
 
+let warnedWrappedAction = false
+
+function groupOf(props: ListRowSwipeActionsProps): SwipeGroup {
+  const side = props.side ?? "trailing"
+  const elements = flatten(props.children).filter((action): action is React.ReactElement<ListRowSwipeActionProps> =>
+    React.isValidElement(action)
+  )
+  if (dev && !warnedWrappedAction && elements.some((action) => action.type !== ListRowSwipeAction)) {
+    warnedWrappedAction = true
+    console.warn(
+      "macbetter: ListRowSwipeActions lists its actions in the row's context menu from their props, so put ListRowSwipeAction elements directly inside it (fragments are fine), not inside a component of your own."
+    )
+  }
+  return {
+    side,
+    allowsFullSwipe: props.allowsFullSwipe === true,
+    actions: elements.map((action) => ({ ...action.props, side })),
+    props,
+  }
+}
+
+/** The row's content, and the swipe actions placed directly in it. Actions a component renders register themselves. */
 function swipeGroups(children: React.ReactNode) {
   const content: React.ReactNode[] = []
   const groups: SwipeGroup[] = []
   for (const child of flatten(children)) {
     if (React.isValidElement<ListRowSwipeActionsProps>(child) && child.type === ListRowSwipeActions) {
-      const side = child.props.side ?? "trailing"
-      const actions = flatten(child.props.children)
-        .filter((action): action is React.ReactElement<ListRowSwipeActionProps> => React.isValidElement(action))
-        .map((action) => ({ ...action.props, side }))
-      groups.push({ side, allowsFullSwipe: child.props.allowsFullSwipe === true, actions })
-      content.push(child)
+      groups.push(groupOf(child.props))
     } else content.push(child)
   }
   return { content, groups }
@@ -368,11 +398,29 @@ function swipeGroups(children: React.ReactNode) {
 /**
  * A row. It's a button with `onClick`, a link with `href` or `render`, and
  * static otherwise, which is what a row holding its own control (a Switch) needs.
- * Put `ListRowSwipeActions` inside to give it swipe actions.
+ * Put `ListRowSwipeActions` inside to give it swipe actions, directly or from a component of your own.
  */
 function ListRow(props: ListRowProps) {
-  const { groups } = swipeGroups(props.children as React.ReactNode)
-  if (groups.length > 0) return <SwipeRow {...props} />
+  const { content, groups: placed } = swipeGroups(props.children as React.ReactNode)
+  const [registered, setRegistered] = React.useState<ReadonlyMap<string, SwipeGroup>>(() => new Map())
+  const register = React.useCallback<RegisterSwipeGroup>((id, group) => {
+    setRegistered((current) => {
+      if (!group && !current.has(id)) return current
+      const next = new Map(current)
+      if (group) next.set(id, group)
+      else next.delete(id)
+      return next
+    })
+  }, [])
+  const groups = registered.size > 0 ? [...placed, ...registered.values()] : placed
+  return (
+    <RegisterContext.Provider value={register}>
+      {groups.length > 0 ? <SwipeRow {...props} rowContent={content} groups={groups} /> : <PlainRow {...props} />}
+    </RegisterContext.Provider>
+  )
+}
+
+function PlainRow(props: ListRowProps) {
   const { href, render, onClick, className, children, disabled, actionsDescription: _, ...rest } = props
   const interactive = href !== undefined || render !== undefined || onClick !== undefined
   return (
@@ -413,12 +461,13 @@ function SwipeRow({
   render,
   onClick,
   className,
-  children,
+  children: _children,
   disabled,
   actionsDescription = "Actions available",
+  rowContent,
+  groups,
   ...props
-}: ListRowProps) {
-  const { content, groups } = swipeGroups(children as React.ReactNode)
+}: ListRowProps & { rowContent: React.ReactNode[]; groups: SwipeGroup[] }) {
   const key = React.useId()
   const item = React.useRef<HTMLDivElement>(null)
   const swipe = React.useRef<ListSwipe | null>(null)
@@ -534,7 +583,7 @@ function SwipeRow({
       >
         <Menu>
           <MenuContextTrigger disabled={disabled} render={row}>
-            {content.filter((child) => !(React.isValidElement(child) && child.type === ListRowSwipeActions))}
+            {rowContent}
           </MenuContextTrigger>
           <ContextMenuContent>
             {menuItems(leading)}
@@ -542,7 +591,8 @@ function SwipeRow({
             {menuItems(trailing)}
           </ContextMenuContent>
         </Menu>
-        {content.filter((child) => React.isValidElement(child) && child.type === ListRowSwipeActions)}
+        {leading ? <SwipeActionsPart group={leading} row={key} /> : null}
+        {trailing ? <SwipeActionsPart group={trailing} row={key} /> : null}
       </parts.Row>
     </RowContext.Provider>
   )
@@ -551,29 +601,35 @@ function SwipeRow({
 /**
  * The actions behind one edge of a row, revealed by swiping the row aside:
  * SwiftUI's `.swipeActions(edge:allowsFullSwipe:)`. The first action sits at
- * the outer edge and is the one a full swipe runs.
+ * the outer edge and is the one a full swipe runs. It can sit directly in the
+ * row or in a component of your own inside it: it hands itself to the row,
+ * which draws it at the row's edge and lists its actions in the context menu.
  */
-function ListRowSwipeActions({
-  side = "trailing",
-  allowsFullSwipe = false,
-  className,
-  style,
-  children,
-  ...props
-}: ListRowSwipeActionsProps) {
-  const row = React.useContext(RowContext)
-  if (!row) return null
+function ListRowSwipeActions(props: ListRowSwipeActionsProps) {
+  const register = React.useContext(RegisterContext)
+  const id = React.useId()
+  // Every render: the row re-renders only itself, so this doesn't loop back here.
+  useIsomorphicLayoutEffect(() => {
+    register?.(id, groupOf(props))
+  })
+  useIsomorphicLayoutEffect(() => () => register?.(id, null), [register, id])
+  return null
+}
+
+function SwipeActionsPart({ group, row }: { group: SwipeGroup; row: string }) {
+  const { side, allowsFullSwipe, className, style, children, ...props } = group.props
+  const at = side ?? "trailing"
   const actions = flatten(children).filter(React.isValidElement)
   const placed = actions.map((action, index) => (
-    <ActionContext.Provider key={action.key ?? index} value={{ index, side }}>
+    <ActionContext.Provider key={action.key ?? index} value={{ index, side: at }}>
       {action}
     </ActionContext.Provider>
   ))
   return (
     <parts.Actions
-      value={`${row.key}:${side}`}
-      row={row.key}
-      side={swipeSide[side]}
+      value={`${row}:${at}`}
+      row={row}
+      side={swipeSide[at]}
       data-full-swipe={allowsFullSwipe ? "" : undefined}
       className={cx("mb-list-swipe-actions", className)}
       style={(state) => ({
@@ -583,7 +639,7 @@ function ListRowSwipeActions({
       {...props}
     >
       {/* The first action sits at the outer edge, which is the end of the line for trailing actions. */}
-      {side === "trailing" ? placed.reverse() : placed}
+      {at === "trailing" ? placed.reverse() : placed}
     </parts.Actions>
   )
 }

@@ -68,6 +68,10 @@ Pass an `action` for one follow-up, like Undo.
 - **iOS and iPadOS.** A banner that drops from the top of the screen, centered, with larger corners and 15pt text. Swipe it up to dismiss it. The close button stays hidden unless you reach it with the keyboard.
 - `Toaster` reads the platform where it’s mounted, so a host inside a phone preview behaves like a phone and drops its banners from the top of that preview rather than the window. Reduced motion fades notifications in place instead of sliding them.
 
+## Compact width
+
+On iOS and iPadOS a toast is a banner that drops from the top, centered, as wide as the screen less a margin, up to 400 points. On macOS it's a 344-point card at the top right that also shrinks to the window. `Toaster` measures the screen it's mounted in, so a host inside a phone preview fits that preview.
+
 ## Accessibility
 
 - Each notification is announced once through a live region: politely, or right away for errors. The region doesn’t take focus.

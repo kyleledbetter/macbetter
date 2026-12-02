@@ -14,6 +14,43 @@ type DockProps = React.ComponentProps<typeof Toolbar> & {
 }
 
 const ITEM = ".mb-dock-item"
+/** The smallest the icons get when the Dock is fitted to a narrow container. */
+const MIN_FIT_SIZE = 24
+
+function iconSize(root: HTMLElement) {
+  return Number.parseFloat(getComputedStyle(root).getPropertyValue("--mb-dock-icon-size")) || 48
+}
+
+/**
+ * The room the Dock has: the narrowest content box among its ancestors, up to the
+ * first one that scrolls. A parent that shrink-wraps the Dock doesn't count as its limit.
+ */
+function availableWidth(root: HTMLElement) {
+  let available = Number.POSITIVE_INFINITY
+  for (let node = root.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+    const style = getComputedStyle(node)
+    const width =
+      node.clientWidth - (Number.parseFloat(style.paddingLeft) || 0) - (Number.parseFloat(style.paddingRight) || 0)
+    if (width > 0) available = Math.min(available, width)
+    if (style.overflowX === "auto" || style.overflowX === "scroll") break
+  }
+  return available
+}
+
+/** Shrinks the icons when the Dock is wider than its room, as the macOS Dock does when it's full. */
+function fitToContainer(root: HTMLElement) {
+  const available = availableWidth(root)
+  const items = root.querySelectorAll<HTMLElement>(ITEM)
+  if (!items.length || !Number.isFinite(available) || root.hasAttribute("data-magnifying")) return
+  let icons = 0
+  for (const item of items) icons += item.getBoundingClientRect().width
+  // Padding, gaps and separators: everything but the icons.
+  const fixed = root.getBoundingClientRect().width - icons
+  const size = iconSize(root)
+  const fit = Math.max(MIN_FIT_SIZE, Math.floor((available - fixed) / items.length))
+  if (fit < size) root.style.setProperty("--mb-dock-fit-size", `${fit}px`)
+  else root.style.removeProperty("--mb-dock-fit-size")
+}
 
 function Dock({
   magnification = 1.75,
@@ -29,6 +66,22 @@ function Dock({
 
   React.useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
+  React.useLayoutEffect(() => {
+    const root = ref.current
+    if (!root || typeof ResizeObserver === "undefined") return
+    const observer = new ResizeObserver(() => fitToContainer(root))
+    for (let node = root.parentElement; node && node !== document.documentElement; node = node.parentElement) {
+      observer.observe(node)
+    }
+    // Items coming and going change the Dock's width but not its container's.
+    const mutations = new MutationObserver(() => fitToContainer(root))
+    mutations.observe(root, { childList: true })
+    return () => {
+      observer.disconnect()
+      mutations.disconnect()
+    }
+  }, [])
+
   const update = React.useCallback(() => {
     frame.current = 0
     const root = ref.current
@@ -41,7 +94,8 @@ function Dock({
       return
     }
     root.setAttribute("data-magnifying", "")
-    const base = Number.parseFloat(getComputedStyle(root).getPropertyValue("--mb-dock-icon-size")) || 48
+    const fit = Number.parseFloat(root.style.getPropertyValue("--mb-dock-fit-size"))
+    const base = Math.min(iconSize(root), fit || Number.POSITIVE_INFINITY)
     const reach = base * 3
     for (const item of items) {
       const rect = item.getBoundingClientRect()

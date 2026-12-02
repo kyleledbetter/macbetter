@@ -83,7 +83,7 @@ Turn the swipe off for a whole stack with `swipeBack={false}`, or for one screen
 
 ### Large title in any scroll view
 
-`LargeTitle` is a large title with an optional subtitle for any scroll view: a window's body, a [scroll view](/docs/components/scroll-view) or a plain scrolling `div`, on any platform. Put it first in the scrolling content. It collapses as it scrolls under the top edge, or under a navigation bar pinned in the same scroll view, and the subtitle wraps instead of truncating.
+`LargeTitle` is a large title with an optional subtitle for any scroll view: a window's body, a [scroll view](/docs/components/scroll-view) or a plain scrolling `div`, on any platform. Put it first in the scrolling content. It collapses as it scrolls under the top edge, or under a navigation bar pinned in the same scroll view. A long title wraps to a second line, as UIKit's does, and truncates after that; the subtitle wraps instead of truncating.
 
 To have a bar's title take over once the large title has scrolled away, add two attributes: `data-large-title-scope` on an element that holds both the bar and the scroll view, and `data-large-title-target` on the bar's title. The target stays hidden while the large title is in view and fades in once it's gone.
 

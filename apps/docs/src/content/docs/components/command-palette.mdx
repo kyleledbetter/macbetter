@@ -41,6 +41,10 @@ import {
 - **macOS**: a large translucent panel near the top of the screen, like Spotlight, with a 22-point search field, a hairline under it, and results whose highlighted row fills with the accent. Shortcuts sit at the trailing edge.
 - **iOS and iPadOS**: a rounded card with a capsule search field and 48-point rows. The highlight is gray, as touch highlights are. iOS hides shortcuts; iPadOS shows them.
 
+## Compact width
+
+The panel is 560 points wide and shrinks to the window less 12 points on each side, so on an iPhone it fills the screen with a small margin. Its list is at most 420 points tall, or 60% of the screen's height. Shortcuts are hidden on iOS, where there's no keyboard to use them.
+
 ## Accessibility
 
 The palette is a modal dialog named by `title`, and focus starts in the search field. Arrow keys move the highlight while focus stays in the field, Enter runs the highlighted command, Escape clears the search and then closes the palette, and focus returns to the trigger. Result counts are announced after typing pauses.

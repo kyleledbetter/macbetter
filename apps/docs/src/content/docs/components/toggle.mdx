@@ -67,6 +67,10 @@ Pass `pressed` and `onPressedChange` to keep the state yourself. In a group, use
 - **iPadOS and iOS.** Capsules, and a pressed toggle is tinted with the accent: an accent-colored label on a light accent fill, in semibold. A bezeled group becomes a gray capsule with tinted capsules inside. Presses give a small, springy scale.
 - **Every platform.** Toggles smaller than the touch minimum still answer presses across the full target.
 
+## Compact width
+
+Toggles are a fixed size and don't change with width. A toggle group doesn't wrap or overflow into a menu, so keep a group to four or five toggles on an iPhone; in a [Toolbar](/docs/components/toolbar), mark it `overflow="auto"` to move it into More as a radio group (checkboxes with `multiple`) when space runs out.
+
 ## Accessibility
 
 - Renders a native button with `aria-pressed`. Enter and Space press it.

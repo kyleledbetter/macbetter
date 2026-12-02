@@ -2,10 +2,12 @@
 
 .mb-dock {
   --mb-dock-icon-size: 48px;
+  /* The size icons are drawn at: the set size, or smaller when the Dock is fitted to a narrow container. */
+  --mb-dock-size: min(var(--mb-dock-icon-size), var(--mb-dock-fit-size, var(--mb-dock-icon-size)));
   --mb-dock-padding: 6px;
   /* The ends get the same room as the running dots below, so the first and last icons don't crowd the curve. */
   --mb-dock-padding-inline: calc(var(--mb-dock-padding) + 4px);
-  --mb-dock-radius: calc(var(--mb-dock-icon-size) * 0.36 + var(--mb-dock-padding));
+  --mb-dock-radius: calc(var(--mb-dock-size) * 0.36 + var(--mb-dock-padding));
   /* The one color every icon takes in the tinted appearance. */
   --mb-dock-tint: var(--mb-accent);
 
@@ -28,7 +30,7 @@
   flex: none;
   align-items: flex-end;
   gap: 4px;
-  height: calc(var(--mb-dock-icon-size) + var(--mb-dock-padding) * 2 + 4px);
+  height: calc(var(--mb-dock-size) + var(--mb-dock-padding) * 2 + 4px);
   padding: var(--mb-dock-padding) var(--mb-dock-padding-inline) calc(var(--mb-dock-padding) + 4px);
   border-radius: var(--mb-dock-radius);
   background-color: var(--mb-dock-fill);
@@ -76,13 +78,13 @@
 .mb-dock-item {
   --mb-dock-scale: 1;
   /* One point of the icon at its current size: 1px at 48px, so the bevel and shadows grow with magnification. */
-  --mb-dock-unit: calc(var(--mb-dock-icon-size) * var(--mb-dock-scale) / 48);
+  --mb-dock-unit: calc(var(--mb-dock-size) * var(--mb-dock-scale) / 48);
 
   position: relative;
   display: block;
   flex: none;
-  width: calc(var(--mb-dock-icon-size) * var(--mb-dock-scale));
-  height: calc(var(--mb-dock-icon-size) * var(--mb-dock-scale));
+  width: calc(var(--mb-dock-size) * var(--mb-dock-scale));
+  height: calc(var(--mb-dock-size) * var(--mb-dock-scale));
   margin: 0;
   padding: 0;
   border: 0;
@@ -312,7 +314,7 @@
     animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
   }
   25%, 75% {
-    translate: 0 calc(var(--mb-dock-icon-size) * -0.55);
+    translate: 0 calc(var(--mb-dock-size) * -0.55);
     animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.3);
   }
 }
