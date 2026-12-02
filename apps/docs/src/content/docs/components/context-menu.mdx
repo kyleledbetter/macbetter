@@ -28,6 +28,10 @@ import { MenuItem, MenuSeparator } from "macbetter/menu"
 - **macOS**: the menu opens at the pointer, at full size, with no scale. While it's open, the area gets an accent ring, as Finder rings the file you right-clicked.
 - **iOS and iPadOS**: a long press first presses the area down a little, then lifts it with a shadow while the menu springs open beside it, in the roomy iOS menu style.
 
+## Compact width
+
+The menu opens beside what you pressed and stays inside the screen, at any width. On iOS it's the roomy touch menu opened with a long press,. Keep context menus short on a phone; for a long list of actions, use a [Menu](/docs/components/menu) with `presentation="auto"`, which becomes a bottom sheet there.
+
 ## Accessibility
 
 The context-menu key opens the menu for the focused area, with focus on its first item. Shift+F10 does too in browsers that turn it into a context-menu event, as on Windows and Linux. Arrow keys, typeahead, Enter and Escape work as in any menu, and Escape returns focus to the area. Set `disabled` on the trigger to let the browser's own menu through.

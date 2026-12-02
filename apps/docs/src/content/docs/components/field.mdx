@@ -54,6 +54,10 @@ Native constraints like `required` and `type="email"` work as they do in HTML. E
 - **iPadOS and iOS.** Stacked labels are footnote-sized secondary text, inset to line up with the text inside the field, like a grouped list's header. Horizontal labels are left-aligned, as in a Contacts edit row. Descriptions are footnotes.
 - **Every platform.** Error text uses the destructive color and stays 4.5:1 against the background in light and dark.
 
+## Compact width
+
+Stacked fields fill the width they're given and their descriptions wrap, which is the usual layout on an iPhone. Side-by-side fields keep the label column as wide as the longest label, so at iPhone width a long label leaves little room for the control. Use `layout="horizontal"` for short labels only on a phone, or set `layout="stacked"` on a field in a horizontal group to stack just that one.
+
 ## Accessibility
 
 - The label names the control through `aria-labelledby` and a native `for`, so clicking it focuses the control or toggles a checkbox.

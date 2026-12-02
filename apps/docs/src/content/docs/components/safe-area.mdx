@@ -1,0 +1,111 @@
+export const metadata = {
+  title: "Safe Area",
+  description: "Pad content clear of the notch, the Dynamic Island, the home indicator and rounded corners.",
+}
+
+# Safe Area
+
+<Lead>Pad content clear of the notch, the Dynamic Island, the home indicator and rounded corners.</Lead>
+
+<Demo name="safe-area/basic" platforms={["ios"]} wallpaper height={620} />
+
+## When to use it
+
+Use a safe area around content that runs edge to edge on a phone: a full-screen page, a custom bottom bar, a player. Backgrounds can fill the whole screen; text and controls belong inside the safe area, as Apple's guidelines ask.
+
+- Pad only the sides your content touches. A bar pinned to the bottom needs `edges="bottom"`, not all four.
+- Bars that already handle the insets, such as `NavigationBar` and `TabBar`, don't need one.
+
+## Usage
+
+```tsx
+import { SafeArea } from "macbetter/safe-area"
+```
+
+### Set up the viewport
+
+Insets are only reported when the page draws under the hardware. Add `viewport-fit=cover` to the viewport meta tag once, at the root of your app:
+
+```html
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+```
+
+In Next.js, export it from the root layout:
+
+```tsx
+export const viewport = { viewportFit: "cover" }
+```
+
+Without it the browser keeps the page inside the safe area itself, and every inset is zero.
+
+### Pick the edges
+
+`edges` takes `"top"`, `"bottom"`, `"left"`, `"right"`, `"horizontal"`, `"vertical"` or `"all"` (the default), or an array of them:
+
+```tsx
+<SafeArea edges={["bottom", "horizontal"]}>
+  <Player />
+</SafeArea>
+```
+
+Left and right are physical sides, like the hardware, so they don't flip in right-to-left layouts.
+
+### Keep some padding everywhere
+
+`min` sets the least padding on each padded side, for screens where the inset is zero, such as a Mac or a phone in a browser with its own toolbars. Pass a number of pixels or any CSS length:
+
+```tsx
+<SafeArea edges="bottom" min={16}>
+  <Button variant="filled" block>Continue</Button>
+</SafeArea>
+```
+
+Each side gets the larger of the two, `max(min, inset)`, not their sum.
+
+### Nesting
+
+The sides a safe area pads count as zero for its direct children and everything below them, as in SwiftUI. A `NavigationBar` or another `SafeArea` inside doesn't pad a second time.
+
+## Platform behavior
+
+- **iOS and iPadOS.** On a device the insets come from `env(safe-area-inset-*)`. Inside a [Device Frame](/docs/components/device-frame) they're the frame's own: 59 points at the top and 34 at the bottom on an iPhone, 24 and 20 on an iPad.
+- **macOS.** The insets are zero, so only `min` applies.
+
+### Which components pad for you
+
+| Component | Safe areas |
+| --- | --- |
+| `NavigationBar` | Pads the top, left and right, and sets the content inset below it. |
+| `TabBar` | Pads the bottom. |
+| `Sheet` | Pads the bottom on a phone, from the device insets only (not a `DeviceFrame`'s). |
+| `Window`, `Toolbar` | Don't pad; they're desktop chrome. Wrap a full-screen phone layout in `SafeArea`. |
+
+## Compact width
+
+`SafeArea` doesn't change with the size class. On an iPhone in landscape the left and right insets clear the Dynamic Island and the rounded corners, so use `edges="horizontal"` (or `"all"`) for content that runs the full width.
+
+## Accessibility
+
+A safe area is plain layout: it adds no role and no name. Pass `render` to make it a landmark, such as `render={<main />}` or `render={<footer />}`, from a client component.
+
+## API
+
+### SafeArea
+
+Takes every prop of a `div`, plus:
+
+<PropsTable
+  rows={[
+    { name: "edges", type: '"top" | "bottom" | "left" | "right" | "horizontal" | "vertical" | "all" | Array<…>', default: '"all"', description: "The sides to pad by the safe-area insets." },
+    { name: "min", type: "number | string", default: "—", description: "The least padding on each padded side, in pixels or as a CSS length." },
+    { name: "render", type: "ReactElement | (props) => ReactElement", default: "—", description: "Renders a different element with the safe area's props." },
+  ]}
+/>
+
+### Data attributes and CSS variables
+
+| Attribute or variable | On | Meaning |
+| --- | --- | --- |
+| `data-edges` | `.mb-safe-area` | The padded sides, space-separated, such as `top bottom`. |
+| `--mb-safe-area-min` | `.mb-safe-area` | The `min` padding. |
+| `--mb-safe-top`, `--mb-safe-bottom`, `--mb-safe-left`, `--mb-safe-right` | inherited | The insets: `env(safe-area-inset-*)`, a `DeviceFrame`'s own, or zero inside a safe area that already padded that side. |

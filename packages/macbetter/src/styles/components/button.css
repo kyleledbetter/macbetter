@@ -99,6 +99,86 @@
   width: 100%;
 }
 
+/*
+ * Icon buttons. A button whose label is hidden, or a pull-down with only an icon, is as wide as
+ * it is tall: a square on the Mac, a circle on touch, where shape auto is a capsule.
+ */
+.mb-button[data-icon-only] {
+  width: var(--mb-button-height);
+  padding: 0;
+}
+
+/* A hidden label still names the button; only its box goes. */
+.mb-button[data-label-visibility="never"] > .mb-button-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.mb-button[data-label-visibility="never"]:not(:has(> .mb-menu-trigger-indicator)) {
+  width: var(--mb-button-height);
+  padding: 0;
+}
+
+/*
+ * auto: hidden in compact width, the same line the size classes use (744px): inside a compact
+ * SizeClassBoundary, or anywhere in a window narrower than that.
+ */
+@container mb-size-class (width < 744px) {
+  .mb-button[data-label-visibility="auto"] > .mb-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .mb-button[data-label-visibility="auto"]:not(:has(> .mb-menu-trigger-indicator)) {
+    width: var(--mb-button-height);
+    padding: 0;
+  }
+}
+
+@media (width < 744px) {
+  .mb-button[data-label-visibility="auto"] > .mb-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .mb-button[data-label-visibility="auto"]:not(:has(> .mb-menu-trigger-indicator)) {
+    width: var(--mb-button-height);
+    padding: 0;
+  }
+}
+
+@scope ([data-size-class="compact"]) to ([data-size-class="regular"]) {
+  .mb-button[data-label-visibility="auto"] > .mb-button-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .mb-button[data-label-visibility="auto"]:not(:has(> .mb-menu-trigger-indicator)) {
+    width: var(--mb-button-height);
+    padding: 0;
+  }
+}
+
 /* Bezeled: the standard push button. A raised control on macOS, a gray fill on touch. */
 .mb-button[data-variant="bezeled"] {
   /* Like AppKit: a soft hairline and drop shadow in light, a lit top edge in dark. The

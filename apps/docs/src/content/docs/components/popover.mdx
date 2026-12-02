@@ -45,6 +45,10 @@ iPhone has no room for a floating panel. Pass `presentation="auto"` to the root 
 - **iOS.** Popovers are rare on iPhone; use `presentation="auto"` to get a bottom sheet with a grabber there.
 - The arrow blurs the page behind it just as the panel does, so the two read as one surface.
 
+## Compact width
+
+A popover stays inside the window at any width and moves to another side when it runs out of room. On an iPhone, set `presentation="auto"` on `Popover` to show the content as a bottom sheet with a grabber instead, as iOS does; iPad and the Mac keep the popover.
+
 ## Accessibility
 
 - The content has the `dialog` role, named by its title and described by its description.

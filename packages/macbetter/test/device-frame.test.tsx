@@ -39,3 +39,32 @@ test("merges the caller's class and style with the scale", () => {
   expect(frame.style.getPropertyValue("--mb-device-scale")).toBe("0.8")
   expect(frame.getAttribute("aria-label")).toBe("Mail on iPhone")
 })
+
+test("tells what's inside the frame its platform and makes the screen a size-class boundary", async () => {
+  const { usePlatform } = await import("../src/lib/use-platform")
+  const { useSizeClassState } = await import("../src/lib/size-class-hooks")
+  function Probe() {
+    const platform = usePlatform()
+    const { sizeClass, resolved } = useSizeClassState()
+    return <output data-platform-read={platform} data-resolved={String(resolved)} data-horizontal={sizeClass.horizontal} />
+  }
+  const { container } = render(
+    <>
+      <DeviceFrame>
+        <Probe />
+      </DeviceFrame>
+      <DeviceFrame device="ipad">
+        <Probe />
+      </DeviceFrame>
+    </>
+  )
+  const [phone, pad] = Array.from(container.querySelectorAll("output"))
+  expect(phone.dataset.platformRead).toBe("ios")
+  expect(pad.dataset.platformRead).toBe("ipados")
+  // jsdom has no layout, so the screen measures 0 × 0: compact, and measured.
+  expect(phone.dataset.resolved).toBe("true")
+  expect(phone.dataset.horizontal).toBe("compact")
+  const screen = container.querySelector(".mb-device-frame-screen") as HTMLElement
+  expect(screen.dataset.sizeClass).toBe("compact")
+  expect(screen.dataset.verticalSizeClass).toBe("compact")
+})

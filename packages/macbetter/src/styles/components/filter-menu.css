@@ -1,0 +1,120 @@
+/* Filter Menu — the filter button of Mail and Reminders, or a row of filter chips. */
+
+:where(:root, [data-platform="macos"]) {
+  --mb-filter-menu-count-size: 14px;
+  --mb-filter-menu-count-font: 600 10px/14px var(--mb-font);
+  --mb-filter-menu-chip-gap: 6px;
+}
+
+:where([data-platform="ios"], [data-platform="ipados"]) {
+  --mb-filter-menu-count-size: 17px;
+  --mb-filter-menu-count-font: 600 12px/17px var(--mb-font);
+  --mb-filter-menu-chip-gap: 8px;
+}
+
+.mb-filter-menu-glyph {
+  flex: none;
+}
+
+/* The count of filters that are on, at the button's trailing top corner. The name says it too. */
+.mb-filter-menu-count {
+  position: absolute;
+  inset-block-start: calc(var(--mb-filter-menu-count-size) / -3);
+  inset-inline-end: calc(var(--mb-filter-menu-count-size) / -3);
+  box-sizing: border-box;
+  min-width: var(--mb-filter-menu-count-size);
+  height: var(--mb-filter-menu-count-size);
+  padding-inline: 4px;
+  border-radius: var(--mb-radius-full);
+  background: var(--mb-accent);
+  color: var(--mb-on-accent);
+  font: var(--mb-filter-menu-count-font);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  pointer-events: none;
+}
+
+/* In a toolbar, a filter that's on takes the accent, like a toggle that's on. */
+.mb-filter-menu-button[data-active]:where(.mb-toolbar-button) {
+  background: color-mix(in oklch, var(--mb-accent) 16%, transparent);
+  color: var(--mb-accent-text);
+}
+
+/* Chips: a row of capsules that scrolls sideways when it runs out of room. */
+.mb-filter-menu-chips {
+  display: flex;
+  align-items: center;
+  gap: var(--mb-filter-menu-chip-gap);
+  min-width: 0;
+  max-width: 100%;
+  /* Room for the focus ring, which the scroller would otherwise clip. */
+  margin: calc(var(--mb-focus-ring-width) * -1 - 1px);
+  padding: calc(var(--mb-focus-ring-width) + 1px);
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
+.mb-filter-menu-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.mb-filter-menu-chip {
+  flex: none;
+}
+
+/* A lone toggle chip that's on reads as chosen. */
+.mb-filter-menu-chip[data-pressed] {
+  font-weight: 600;
+}
+
+/* auto: chips in regular width, the single button in compact width. */
+.mb-filter-menu {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.mb-filter-menu > .mb-filter-menu-button {
+  display: none;
+}
+
+@container mb-size-class (width < 744px) {
+  .mb-filter-menu > .mb-filter-menu-chips {
+    display: none;
+  }
+
+  .mb-filter-menu > .mb-filter-menu-button {
+    display: inline-flex;
+  }
+}
+
+@media (width < 744px) {
+  .mb-filter-menu > .mb-filter-menu-chips {
+    display: none;
+  }
+
+  .mb-filter-menu > .mb-filter-menu-button {
+    display: inline-flex;
+  }
+}
+
+@scope ([data-size-class="compact"]) to ([data-size-class="regular"]) {
+  .mb-filter-menu > .mb-filter-menu-chips {
+    display: none;
+  }
+
+  .mb-filter-menu > .mb-filter-menu-button {
+    display: inline-flex;
+  }
+}
+
+/* The one-line summary under a search field. */
+.mb-filter-menu-summary {
+  margin: 0;
+  overflow: hidden;
+  color: var(--mb-label-secondary);
+  font: var(--mb-text-footnote);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}

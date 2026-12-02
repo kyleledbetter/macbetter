@@ -30,6 +30,7 @@ macbetter doesn't implement keyboard handling, focus management or ARIA. Each co
 - **One stylesheet**, `macbetter/styles.css`, in its own cascade layer: tokens, platform metrics, four built-in themes, base styles, materials and every component's CSS.
 - **Components**, one file each, imported by name: `macbetter/button`, `macbetter/switch`, `macbetter/segmented-control` and the rest listed in the sidebar.
 - **`<MacbetterScript />`**, which sets `data-platform` before first paint so a phone never flashes desktop metrics.
+- **Size classes and platform hooks** in `macbetter/size-class`, `macbetter/size-class-boundary` and `macbetter/platform`: `useSizeClass()`, the breakpoints, `SizeClassBoundary` and `usePlatform()`, for layouts that work from an iPhone to a wide Mac window.
 - **Theme helpers** in `macbetter/theme`: `createTheme()`, `themeVariables()` and `contrastRatio()`.
 - **Text style classes** such as `mb-text-headline` and `mb-text-body`, label colors such as `mb-label-secondary`, and the `mb-material` and `mb-glass` surfaces.
 
@@ -37,4 +38,5 @@ macbetter doesn't implement keyboard handling, focus management or ARIA. Each co
 
 - [Installation](/docs/installation) adds macbetter to a React app.
 - [Platforms](/docs/platforms) and [Theming](/docs/theming) cover the two attributes that shape everything.
+- [Responsive layout](/docs/responsive) covers size classes and which components adapt to a phone's width, and [Recipes](/docs/recipes) shows common iOS patterns with code.
 - [Foundations](/docs/foundations/color) document the tokens: color, type, materials, motion, layout and accessibility.

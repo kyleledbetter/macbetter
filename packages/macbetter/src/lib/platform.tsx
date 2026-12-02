@@ -46,4 +46,5 @@ function MacbetterScript({ platform = "auto", storageKey, nonce }: MacbetterScri
 }
 
 export { resolvePlatform, platformScript, MacbetterScript }
+export { PlatformProvider, usePlatform } from "./use-platform"
 export type { Platform, PlatformChoice, MacbetterScriptProps }

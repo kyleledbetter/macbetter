@@ -54,6 +54,10 @@ Put `CodeBlockCopy` straight inside `CodeBlock` and it sits in the top trailing 
 - **iOS and iPadOS.** 14-point code with more padding, a 44-point title bar and a 44-point hit area around the copy button.
 - Code scrolls sideways inside the block and never widens the page. Corners are continuous where the browser supports `corner-shape`.
 
+## Compact width
+
+Code never wraps or widens the page: lines longer than the block scroll sideways inside it, which is what you want on an iPhone. The title bar truncates the file name before it pushes the copy button out. For logs and prose people need to read on a phone, set `wrap` so lines wrap instead.
+
 ## Accessibility
 
 - The code is a `<pre><code>` that takes focus, so people using a keyboard can scroll it with the arrow keys. Give it an `aria-label` when there's no title bar.

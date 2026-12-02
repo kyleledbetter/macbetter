@@ -35,6 +35,7 @@ import {
   WindowBody,
   WindowSidebar,
   WindowSidebarHeader,
+  WindowSidebarToggle,
   WindowTitle,
   WindowTitlebar,
   WindowTitlebarCenter,
@@ -111,17 +112,13 @@ Dense tools, like a log viewer or a database console, use the 28-point `compact`
 
 To draw a Mac app, put the traffic lights at the top of the sidebar, where macOS puts them. Put a `WindowSidebar` first and it runs the full height of the window, edge to edge, with a hairline against the content. The title bar and body take the column beside it, and a [Toolbar](/docs/components/toolbar) in the title bar becomes the unified toolbar. A [Sidebar](/docs/components/sidebar) inside drops its own material, so one material never sits on another.
 
-When the window gets narrow, the toolbar's search field folds into a magnifying glass before anything else gives way, and below 540 points the sidebar hides, as a Mac window does when you drag it small.
-
-<Callout type="note" title="Narrow windows need their own navigation">
-Once the sidebar hides, nothing replaces it: the window doesn't add a menu button or a drawer. If your app has to work at that width, give it another way to move around. The examples switch to the iOS layout on small screens, with a [navigation stack](/docs/components/navigation-bar) that lists the sidebar's rows and pushes each screen, or a [tab bar](/docs/components/tab-bar). Choose by the width of your own container, for example with `matchMedia("(max-width: 700px)")`, and render that layout in place of the `Window`.
-</Callout>
+When the window gets narrow, the toolbar's search field folds into a magnifying glass before anything else gives way, and below 540 points the sidebar hides, as a Mac window does when you drag it small. A [`WindowSidebarToggle`](#show-and-hide-the-sidebar) then opens it over the content; see [Compact width](#compact-width).
 
 <Demo name="window/finder" platforms={["macos"]} wallpaper height={560} />
 
 ### Sidebar style
 
-The sidebar runs edge to edge by default. macOS 26 drew it as a floating pane of glass, inset from the window with its own shadow; macOS 27 went back to a sidebar that meets the window's edges. Pass `variant="floating"` if you want the earlier look.
+The sidebar runs edge to edge by default. macOS 26 drew it as a floating pane of glass, inset from the window with its own shadow; macOS 27 went back to a sidebar that meets the window's edges. Pass `variant="floating"` if you want the earlier look. A floating sidebar resizes and collapses the same way.
 
 ```tsx
 <WindowSidebar variant="floating">…</WindowSidebar>
@@ -151,11 +148,62 @@ A floating inspector in a design tool needs only a compact title bar with its na
 
 <Demo name="window/utility" platforms={["macos"]} wallpaper height={400} />
 
+## Resize the sidebar and inspector
+
+Set `resizable` on `WindowSidebar` and people can drag its trailing edge to make it wider or narrower, as in Mail, Notes and the Finder. Nothing is drawn on the edge at rest; the pointer turns into a resize cursor over an 8-point strip that straddles the hairline. The title bar, its toolbar and the traffic lights move with the sidebar while you drag, and the content resizes on every frame.
+
+```tsx
+<WindowSidebar resizable defaultWidth={240} minWidth={180} maxWidth={360} autoSaveId="app-sidebar">
+  …
+</WindowSidebar>
+```
+
+- The width stays between `minWidth` and `maxWidth`, 180 and 400 points unless you set them. It starts at `defaultWidth`, 220 points, the same as a sidebar that isn't resizable.
+- Dragging well past the minimum, more than halfway to the window's edge, collapses the sidebar with the same animation as Hide Sidebar. Dragging back out opens it again at its minimum. Set `collapsible={false}` to stop at the minimum instead.
+- A double-click on the edge returns the sidebar to `defaultWidth`.
+- `autoSaveId` keeps the width and whether the sidebar is collapsed in `localStorage` and restores them on the next visit.
+
+An edge [Inspector](/docs/components/inspector) takes the same props and resizes from its leading edge. With both open, the content between them keeps at least 240 points, or the `min-width` you give `WindowBody`, and a drag stops there. A [split view](/docs/components/split-view) inside `WindowBody` gives you a resizable list beside its detail, as in this window: drag all three dividers.
+
+<Demo name="window/resizable" platforms={["macos"]} wallpaper height={600} />
+
+To control the sizes, pass `width` and `onWidthChange`, or `collapsed` and `onCollapsedChange`. `onWidthChange` runs on every frame of a drag. A drag doesn't render your components: the window writes the new width to a CSS variable and React renders once, when the drag ends.
+
+```tsx
+const [collapsed, setCollapsed] = useState(false)
+
+<WindowSidebar resizable collapsed={collapsed} onCollapsedChange={setCollapsed}>…</WindowSidebar>
+```
+
+<Callout type="note" title="Saved sizes on the first paint">
+A server can't read `localStorage`, so a server-rendered page draws the default width and the saved one arrives when the page hydrates. To draw the saved width on the first paint, keep it in a cookie your server reads and pass it as `defaultWidth` and `defaultCollapsed`.
+</Callout>
+
+### Show and hide the sidebar
+
+`WindowSidebarToggle` is the Show Sidebar and Hide Sidebar button. Put it at the start of the title bar, before the toolbar. It finds the sidebar of the window it's in, names itself for what it will do, and keeps `aria-expanded` and `aria-controls` up to date whether the sidebar was hidden by the button, by a drag, by the keyboard or by your own `collapsed` state.
+
+While focus is anywhere in the window, Control-Command-S shows and hides the sidebar, as on macOS. Pass `shortcut={false}` to turn it off, or another combination such as `shortcut="Alt+Meta+S"`. A hidden sidebar leaves its traffic lights where they were, and the title bar's content moves along to make room for them.
+
+```tsx
+<WindowTitlebar>
+  <WindowSidebarToggle />
+  <Toolbar aria-label="Alerts">…</Toolbar>
+</WindowTitlebar>
+```
+
+To build a control of your own, call `useWindowSidebar()` inside the window. It returns `expanded`, `compact`, `sidebarId` and `toggle()`.
+
 ## Platform behavior
 
 A window is a macOS idiom, and it draws the same whatever platform the page is on. Its title bar is 52 points tall when it holds a toolbar and 28 points when it's `compact`, and the traffic lights keep Apple's red, yellow and green in every theme, because they're system chrome rather than brand color.
 
-In a right-to-left language the window mirrors, as macOS does: the traffic lights, the sidebar and the leading side of the title bar move to the right edge, with Close nearest the corner.
+- **macOS.** A `resizable` sidebar or inspector can be dragged, as `NSSplitView` sidebars are. Show and Hide Sidebar slide the column with the smooth spring while the sidebar's content fades.
+- **iPadOS.** The sidebar and inspector keep their widths: there's no divider to drag, as in an iPad app's split view. Show Sidebar, Hide Sidebar and `collapsed` still work.
+- **iOS.** At iPhone width the window is narrower than 540 points, so the sidebar is hidden and Show Sidebar opens it over the content. For a real iPhone layout, render a [navigation stack](/docs/components/navigation-bar) instead of a window; see [Compact width](#compact-width).
+- **Reduce Motion.** The column moves at once and the sidebar's content takes a short fade instead.
+
+In a right-to-left language the window mirrors, as macOS does: the traffic lights, the sidebar and the leading side of the title bar move to the right edge, with Close nearest the corner. The sidebar's divider is on its left edge, and dragging it left makes the sidebar wider.
 
 ## Accessibility
 
@@ -164,6 +212,18 @@ In a right-to-left language the window mirrors, as macOS does: the traffic light
 - The icon in `WindowAppName` is hidden from assistive technology, so the name is read once.
 - A menu in the corner needs a name that says what it changes, not only what it shows: `aria-label="Workspace: Northwind"` or `aria-label="Account: Maya Okafor"`. An avatar-only trigger has no visible text, so its label is the only name it has.
 - A centered title is plain text. If it names the page, also name the window or the page's main heading with it.
+- A resizable sidebar's divider follows the WAI-ARIA window splitter pattern, from ui-sdk's Resizable. It's a focusable `separator` named "Resize sidebar" (change it with `dividerLabel`), with `aria-orientation`, `aria-valuenow`, `aria-valuemin` and `aria-valuemax`, and `aria-valuetext` that reads the width in pixels or "Collapsed". `aria-controls` points at the sidebar.
+- With the divider focused, Left and Right Arrow resize the sidebar by 10 points and Shift with an arrow by 50. Home collapses it (or goes to `minWidth` when it can't collapse), End goes to its widest, and Enter collapses it and restores it.
+- `WindowSidebarToggle` is named "Hide Sidebar" or "Show Sidebar", with `aria-expanded`, `aria-controls` and `aria-keyshortcuts`. A collapsed sidebar's content is hidden from assistive technology and leaves the tab order; the traffic lights stay.
+- When Show Sidebar is pressed from the keyboard in a narrow window, focus moves into the sidebar. Escape closes it and returns focus to the button.
+
+## Compact width
+
+Below 540 points the window hides its sidebar, as a Mac window does when you drag it small, and the divider goes with it. The sidebar's own `collapsed` state doesn't change, so it comes back as it was when the window widens. In the meantime `WindowSidebarToggle` shows the sidebar over the content, sliding in from the leading edge, and a press outside it or Escape closes it. `useWindowSidebar()` reports `compact: true` and whether the sidebar is shown, so a control of your own can follow.
+
+The line is 540 points of the window's own width, not the screen's, and it's fixed. It sits below the 744-point compact size class because a Mac window that narrow still has room for its content beside a toolbar.
+
+Known gaps: the overlay doesn't trap focus, and nothing closes it when someone picks a row; close it yourself with `toggle()` if your rows navigate. At iPhone width a window is the wrong container: switch to the iOS layout, as the examples do, with a [navigation stack](/docs/components/navigation-bar) that lists the sidebar's rows, or a [tab bar](/docs/components/tab-bar). Choose by the width of your own container, for example with `useSizeClass()` from `macbetter/size-class`, and render that layout in place of the `Window`.
 
 ## API
 
@@ -223,7 +283,11 @@ Put it in a `WindowSidebarHeader` or `WindowTitlebarLeading`, or inside a `MenuT
   ]}
 />
 
-`WindowBody` takes the props of a `div`. `WindowSidebar` does too, plus `variant`:
+`WindowBody` takes the props of a `div`. Its `min-width` is the narrowest a drag leaves it between a sidebar and an inspector, 240 points when it has none.
+
+### WindowSidebar
+
+Takes the props of a `div`, plus:
 
 <PropsTable
   rows={[
@@ -234,19 +298,51 @@ Put it in a `WindowSidebarHeader` or `WindowTitlebarLeading`, or inside a `MenuT
       description:
         "`edge` runs the sidebar edge to edge at full height, as current macOS draws it. `floating` insets it as a pane of glass with its own shadow, as macOS 26 did.",
     },
+    { name: "resizable", type: "boolean", default: "false", description: "Adds a divider on the trailing edge that people can drag or move with the keyboard. macOS only." },
+    { name: "defaultWidth", type: "number", default: "220", description: "The width at first, in points, and where a double-click on the divider returns it." },
+    { name: "minWidth", type: "number", default: "180", description: "The narrowest it gets while open." },
+    { name: "maxWidth", type: "number", default: "400", description: "The widest it gets." },
+    { name: "collapsible", type: "boolean", default: "true", description: "Lets it collapse: from the toggle, from Enter or Home on the divider, or from a drag well past `minWidth`." },
+    { name: "width", type: "number", description: "The width, to control it." },
+    { name: "onWidthChange", type: "(width: number) => void", description: "Runs on every frame of a drag and on every key, with the width in points." },
+    { name: "collapsed", type: "boolean", description: "Whether it's collapsed, to control it. The toggle, the divider and the shortcut ask through `onCollapsedChange`." },
+    { name: "defaultCollapsed", type: "boolean", default: "false", description: "Starts collapsed." },
+    { name: "onCollapsedChange", type: "(collapsed: boolean) => void", description: "Runs when it collapses or opens, whatever caused it." },
+    { name: "autoSaveId", type: "string", description: "Saves the width and collapsed state in localStorage under this key and restores them." },
+    { name: "dividerLabel", type: "string", default: '"Resize sidebar"', description: "The divider's accessible name." },
   ]}
 />
+
+### WindowSidebarToggle
+
+A plain [Button](/docs/components/button) sized like a toolbar button, with the sidebar glyph. Takes the Button's props, plus:
+
+<PropsTable
+  rows={[
+    { name: "shortcut", type: "string | false", default: '"Control+Meta+S"', description: "Toggles the sidebar while focus is in the window, in aria-keyshortcuts form. false turns it off." },
+    { name: "children", type: "ReactNode", description: "Replaces the glyph. The button keeps its Show Sidebar and Hide Sidebar name." },
+  ]}
+/>
+
+### useWindowSidebar
+
+`useWindowSidebar()` returns `{ expanded, compact, sidebarId, toggle }` for the window it's called in: whether the sidebar is shown, whether the window is narrower than 540 points, the sidebar's `id`, and a function that shows or hides it.
 
 ### Data attributes and CSS variables
 
 | Name | On | Description |
 | --- | --- | --- |
 | `data-inactive` | `.mb-window` | The window is behind the key window. |
+| `data-collapsed` | `.mb-window-sidebar` | The sidebar is collapsed. Not set at a compact width, where the sidebar is hidden anyway. |
+| `data-overlay` | `.mb-window-sidebar` | The sidebar is open over the content in a narrow window. |
+| `data-animating` | `.mb-window-sidebar` | Show or Hide Sidebar is running. |
+| `data-pane` | `.mb-window-resizer`, `.mb-window-pane-toggle` | `sidebar` or `inspector`. |
+| `data-dragging`, `data-hovering` | `.mb-window-resizer-handle` | The divider is being dragged, or the pointer is over it. From ui-sdk. |
 | `data-variant` | `.mb-window-titlebar` | `unified` or `compact`. |
 | `data-align` | `.mb-window-title` | `leading` or `center`. |
 | `data-light` | `.mb-window-traffic-light` | `close`, `minimize` or `zoom`. |
 | `--mb-window-radius` | `.mb-window` | Corner radius. 16 points. |
-| `--mb-window-sidebar-width` | `.mb-window` | Width of the sidebar. 220 points. |
+| `--mb-window-sidebar-width` | `.mb-window`, `.mb-window-sidebar` | Width of the sidebar. 220 points. A resizable sidebar, or one given a width, sets it on itself. |
 | `--mb-window-sidebar-inset` | `.mb-window` | Space around a floating sidebar. 0 for the edge-to-edge sidebar, 6 points when floating. |
 | `data-variant` | `.mb-window-sidebar` | `edge` or `floating`. |
 | `--mb-window-titlebar-height` | `.mb-window` | Height of the unified title bar. The sidebar header follows it. |

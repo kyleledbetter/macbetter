@@ -1,10 +1,13 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import * as React from "react"
 import { expect, test, vi } from "vitest"
 import {
+  LargeTitle,
   NavigationBar,
   NavigationBarBackButton,
   NavigationBarTrailing,
+  NavigationScreen,
   NavigationStack,
 } from "../src/components/navigation-bar"
 
@@ -109,4 +112,112 @@ test("with scroll-driven animations, the stack leaves the work to CSS", () => {
   } finally {
     vi.unstubAllGlobals()
   }
+})
+
+function Settings({ path, onPathChange }: { path: string[]; onPathChange: (path: string[]) => void }) {
+  return (
+    <NavigationStack path={path} onPathChange={onPathChange} data-testid="stack">
+      <NavigationScreen title="Settings">
+        <NavigationBar largeTitle />
+        <button type="button" onClick={() => onPathChange(["general"])}>
+          General
+        </button>
+      </NavigationScreen>
+      <NavigationScreen value="general" title="General">
+        <NavigationBar>
+          <NavigationBarBackButton />
+        </NavigationBar>
+      </NavigationScreen>
+      <NavigationScreen value="about" title="About" swipeBack={false}>
+        <NavigationBar>
+          <NavigationBarBackButton />
+        </NavigationBar>
+      </NavigationScreen>
+    </NavigationStack>
+  )
+}
+
+test("a stack with a path shows the screens on it, with the top one in front", () => {
+  const { rerender } = render(<Settings path={[]} onPathChange={() => {}} />)
+  const stack = screen.getByTestId("stack")
+  expect(stack.hasAttribute("data-path")).toBe(true)
+  expect(document.querySelectorAll(".mb-navigation-screen")).toHaveLength(1)
+  expect(screen.getByRole("region", { name: "Settings" }).dataset.position).toBe("top")
+
+  rerender(<Settings path={["general", "about"]} onPathChange={() => {}} />)
+  const [root, general, about] = document.querySelectorAll<HTMLElement>(".mb-navigation-screen")
+  expect([root.dataset.position, general.dataset.position, about.dataset.position]).toEqual(["hidden", "below", "top"])
+  expect(root.hasAttribute("inert") && general.hasAttribute("inert")).toBe(true)
+  expect(about.hasAttribute("inert")).toBe(false)
+  expect(root.dataset.swipeBack).toBeUndefined()
+  expect(general.dataset.swipeBack).toBe("auto")
+  expect(about.dataset.swipeBack).toBe("off")
+})
+
+test("the back button is named by the screen it returns to, and pops the stack", async () => {
+  const user = userEvent.setup()
+  const onPathChange = vi.fn()
+  render(<Settings path={["general"]} onPathChange={onPathChange} />)
+
+  const back = screen.getByRole("button", { name: "Settings" })
+  expect(screen.getByRole("heading", { name: "General" })).toBeTruthy()
+  await user.click(back)
+  await waitFor(() => expect(onPathChange).toHaveBeenCalledWith([]), { timeout: 3000 })
+})
+
+test("⌘[ goes back from the keyboard", async () => {
+  const user = userEvent.setup()
+  function Controlled() {
+    const [path, setPath] = React.useState<string[]>(["general"])
+    return <Settings path={path} onPathChange={setPath} />
+  }
+  render(<Controlled />)
+
+  screen.getByRole("button", { name: "Settings" }).focus()
+  await user.keyboard("{Meta>}[[{/Meta}")
+  await waitFor(() => expect(document.querySelectorAll(".mb-navigation-screen")).toHaveLength(1), { timeout: 3000 })
+  expect(screen.getByRole("region", { name: "Settings" }).dataset.position).toBe("top")
+  // Focus lands on the revealed screen, not on the body.
+  await waitFor(() => expect(screen.getByRole("region", { name: "Settings" }).contains(document.activeElement)).toBe(true))
+})
+
+test("a push from the app shows the new screen and moves focus to its title", async () => {
+  const user = userEvent.setup()
+  function Controlled() {
+    const [path, setPath] = React.useState<string[]>([])
+    return <Settings path={path} onPathChange={setPath} />
+  }
+  render(<Controlled />)
+
+  await user.click(screen.getByRole("button", { name: "General" }))
+  expect(screen.getByRole("region", { name: "General" }).dataset.position).toBe("top")
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("heading", { name: "General" })), { timeout: 3000 })
+  expect(screen.getByTestId("stack").hasAttribute("data-transition")).toBe(false)
+})
+
+test("a subtitle sits under the inline title, or under a large title in the content", () => {
+  const { rerender } = render(<NavigationBar title="Inbox" subtitle="12 unread" />)
+  expect(screen.getByRole("heading", { name: "Inbox" }).className).toBe("mb-navigation-bar-title-text")
+  expect(document.querySelector(".mb-navigation-bar-subtitle")?.textContent).toBe("12 unread")
+
+  rerender(<NavigationBar title="Inbox" subtitle="12 unread" largeTitle />)
+  expect(document.querySelector(".mb-navigation-bar-large-subtitle")?.textContent).toBe("12 unread")
+  expect(document.querySelector(".mb-navigation-bar-subtitle")).toBeNull()
+})
+
+test("a large title in any scroll view, and a bar that takes over from it", () => {
+  render(
+    <div data-large-title-scope style={{ overflowY: "auto" }}>
+      <NavigationBar title="Workouts" data-large-title-target />
+      <LargeTitle subtitle="6 of 7 days">Workouts</LargeTitle>
+    </div>
+  )
+  const heading = screen.getByRole("heading", { name: "Workouts" })
+  expect(heading.className).toBe("mb-large-title-text")
+  expect(heading.parentElement?.className).toBe("mb-large-title")
+  expect(document.querySelector(".mb-large-title-subtitle")?.textContent).toBe("6 of 7 days")
+  // The bar's copy is hidden from assistive technology so the title is read once.
+  expect(screen.getAllByRole("heading")).toHaveLength(1)
+  expect(document.querySelector(".mb-navigation-bar-title")?.getAttribute("aria-hidden")).toBe("true")
+  expect(document.querySelector<HTMLElement>("[data-large-title-scope]")?.style.getPropertyValue("--mb-large-title-progress")).toBe("0.000")
 })

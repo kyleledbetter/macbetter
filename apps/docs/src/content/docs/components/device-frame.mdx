@@ -64,6 +64,11 @@ The screen also sets `--mb-safe-area-top` and `--mb-safe-area-bottom` to the sam
 - **iPhone**: the screen nests `data-platform="ios"`. The top inset is 59 points (the status bar and Dynamic Island), the bottom 34 (the home indicator).
 - **iPad**: the screen nests `data-platform="ipados"`. The top inset is 24 points and the bottom 20.
 - The frame draws the same on every page platform, so an iPhone preview can sit inside a Mac page with the right type sizes, touch targets and controls.
+- Inside the frame, `usePlatform()` returns the frame's platform without a ref, and the screen is a size-class boundary in both directions, so `useSizeClass()` follows the device (an iPhone is compact wide and regular tall, an iPad in landscape regular both ways), not the browser window.
+
+## Compact width
+
+A device frame is drawn at its real size in points and doesn't shrink to fit: an iPhone is about 415 points wide with its bezel, an iPad about 1200. Set `scale` to fit it into a column (`0.78` fits an iPhone into a 390-point column), and pick the value from the width you have.
 
 ## Accessibility
 

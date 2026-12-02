@@ -115,6 +115,10 @@ Set `--mb-corner-shape: round` in a theme, or on any element, to switch continuo
 
 The shape is the same on macOS, iPadOS and iOS, as it is on Apple's platforms. What changes is where it's used: macOS rounds buttons, fields and segmented controls as small rounded rectangles, whose corners are too small for the difference to show, so they keep plain corners. iOS draws those controls as capsules, which stay round.
 
+## Compact width
+
+A squircle is a shape and takes whatever size you give it, so it has no width-dependent behavior. Its corners stay continuous at any size.
+
 ## Accessibility
 
 - `Squircle` adds no role or name. Give it the semantics of what it is through `render` (an `<img>`, a `<button>`, a link) or its children, and name it.

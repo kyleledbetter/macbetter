@@ -73,6 +73,10 @@ Move the pointer along the dock: icons grow with their distance from the pointer
 - The shelf keeps a little more room at its ends than at its top, so the first and last icons don't crowd its curved corners.
 - The shelf and the icon tiles have Apple's continuous corners where the browser supports `corner-shape`, and plain rounded corners elsewhere. See [Squircle](/docs/components/squircle).
 
+## Compact width
+
+The dock is a macOS shelf. When it's wider than the room it has, it draws its icons smaller until it fits, as the macOS Dock does when it fills the screen, down to 24 points; it looks the same whenever it fits at its set size. It measures the narrowest box around it, up to the first one that scrolls, and writes the size to `--mb-dock-fit-size`. It doesn't wrap or scroll, so with many apps in a very narrow window the smallest icons can still run past the edges. There's no phone presentation: on an iPhone, use a [Tab Bar](/docs/components/tab-bar) or a floating [Toolbar](/docs/components/toolbar) instead.
+
 ## Accessibility
 
 - The dock is a ui-sdk Toolbar: one tab stop, then Left and Right move between items and Home and End go to the ends. Name it with `aria-label`.
@@ -119,6 +123,7 @@ The line between apps and documents. Takes no props of its own.
 | `data-running` | `.mb-dock-item` | The app is open |
 | `data-bouncing` | `.mb-dock-item` | The app is launching |
 | `--mb-dock-icon-size` | `.mb-dock` | Resting icon size, 48px |
+| `--mb-dock-fit-size` | `.mb-dock` | The smaller size the dock fits itself to when it's wider than its container, written by the dock; unset when it fits |
 | `--mb-dock-padding` | `.mb-dock` | Space above the icons, 6px |
 | `--mb-dock-padding-inline` | `.mb-dock` | Space before the first icon and after the last, 10px |
 | `--mb-dock-tint` | `.mb-dock` | The color of every icon in the tinted appearance, the accent color by default |

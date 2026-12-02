@@ -51,6 +51,14 @@ Put an icon before the label, hidden from screen readers with `aria-hidden`. A b
 
 <Demo name="button/icons" />
 
+### Icon-only in compact width
+
+Set `labelVisibility` on a button with an icon and a text label. `never` shows only the icon; `auto` shows the label in regular width and only the icon in compact width. Either way, the hidden label still names the button, so you don't need an `aria-label`, and it shows as a tooltip on hover and keyboard focus. A button with a label and no icon always shows its label. Switch the width to see `auto`.
+
+<Demo name="button/label-visibility" />
+
+Text that isn't plain, like a label with a `kbd` in it, goes in `ButtonLabel` so the button knows which part to hide.
+
 ### Pending
 
 Return a Promise from `onClick` and the button stays pending until it settles: it ignores further presses, keeps focus and tells assistive technology it's busy. Put a `ButtonSpinner` inside to show it, and mark an icon `data-show="idle"` to hide it while the spinner turns. Keep the label the same so the button's name doesn't change while it's focused.
@@ -81,8 +89,13 @@ Pass a link as `render` and the button becomes that link, keeping its look and i
 - **iPadOS and iOS.** Buttons are capsules. A bezeled button becomes a gray fill with accent-colored text, as in UIKit's gray configuration. There's no hover; a press dims plain buttons and gives every button a small, springy scale.
 - **Every platform.** A button smaller than the platform's minimum touch target (24 points on macOS, 44 on touch) still answers presses across the full target, so `sm` buttons stay easy to hit.
 
+## Compact width
+
+At iPhone width a button keeps its size and shape; the platform metrics already make it a 44 point capsule. To save room in a crowded row, set `labelVisibility="auto"` on buttons with icons: their labels hide in compact width, which is any of these: inside a compact `SizeClassBoundary` below 744 points (see [Responsive layout](/docs/responsive)), under an element with `data-size-class="compact"`, or in a window narrower than 744 points. In a [Toolbar](/docs/components/toolbar), `auto` follows the toolbar's own room instead. Known gap: without a boundary, a narrow pane in a wide window counts as regular.
+
 ## Accessibility
 
+- A label hidden by `labelVisibility` stays in the button as visually hidden text, so it remains the button's name, and a tooltip with the same text appears while it's hidden.
 - Renders a native `button`, so Enter and Space press it and it joins the tab order. As a link, Enter follows it.
 - Name icon-only buttons with `aria-label`. Hide decorative icons with `aria-hidden="true"`.
 - While pending, the button sets `aria-busy` and `aria-disabled`, and after a second announces `pendingAnnouncement` ("Loading" by default) in a polite live region.
@@ -102,6 +115,7 @@ Pass a link as `render` and the button becomes that link, keeping its look and i
     { name: "size", type: '"sm" | "md" | "lg"', default: '"md"', description: "Height, padding and type size, from the platform's metrics." },
     { name: "shape", type: '"auto" | "capsule" | "circle"', default: '"auto"', description: "Rounded rectangle on macOS and capsule on touch, or a fixed shape." },
     { name: "block", type: "boolean", default: "false", description: "Stretches the button to the container's width." },
+    { name: "labelVisibility", type: '"always" | "auto" | "never"', description: "Whether a button with an icon shows its text label. auto hides it in compact width. Leave it out and the button renders as before." },
     { name: "onClick", type: "(event, details) => unknown", description: "Runs the action. Return a Promise to keep the button pending until it settles." },
     { name: "pendingAnnouncement", type: "string", default: '"Loading"', description: "What screen readers hear once the button has been pending for a second." },
     { name: "disabled", type: "boolean", default: "false", description: "Stops presses and leaves the tab order." },
@@ -109,6 +123,10 @@ Pass a link as `render` and the button becomes that link, keeping its look and i
     { name: "render", type: "ReactElement | (props, state) => ReactElement", description: "Renders another element, like a link, in the button's place." },
   ]}
 />
+
+### ButtonLabel
+
+Marks the label when it isn't plain text. Takes `children`.
 
 ### ButtonSpinner
 
@@ -126,6 +144,8 @@ A spinning ring that shows only while the button is pending. It takes the props 
 | `data-pending` | Button | Present while the action runs |
 | `data-disabled` | Button | Present when disabled |
 | `data-show` | Content | `idle` or `pending`: shows the element only in that state |
+| `data-label-visibility` | Button | `auto` or `never`, on a button with an icon and a label |
+| `.mb-button-label` | Content | The label, in its own span while `labelVisibility` is set |
 
 ### CSS variables
 

@@ -36,6 +36,10 @@ Rows go in a `SensorGroup`. Pass `meter` for a level with a range, like a batter
 - **macOS.** 40-point rows with 13-point text.
 - **Every platform.** `warning` is orange and `alert` red, and both make the value bold. An alert also fills the icon's circle with red.
 
+## Compact width
+
+Rows fill the width they're given; the name and location wrap beside the icon, and the value stays on one line at the trailing end. In the tile layout, tiles share the row and truncate their labels at iPhone width.
+
 ## Accessibility
 
 - A readout is text; screen readers read the label, detail and value in order.

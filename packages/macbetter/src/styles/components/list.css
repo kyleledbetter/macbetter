@@ -33,6 +33,9 @@
   --mb-list-separator-start: var(--mb-list-row-padding-inline);
   --mb-list-separator-start-icon: var(--mb-list-row-padding-inline);
   --mb-list-separator-end: var(--mb-list-row-padding-inline);
+  --mb-list-swipe-action-width: 64px;
+  --mb-list-swipe-font: 500 11px/14px var(--mb-font);
+  --mb-list-swipe-icon: 16px;
 }
 
 :where([data-platform="ios"], [data-platform="ipados"]) {
@@ -70,6 +73,9 @@
     var(--mb-list-row-padding-inline) + var(--mb-list-icon-size) + var(--mb-list-icon-gap)
   );
   --mb-list-separator-end: 0px;
+  --mb-list-swipe-action-width: 74px;
+  --mb-list-swipe-font: 500 15px/20px var(--mb-font);
+  --mb-list-swipe-icon: 22px;
 }
 
 .mb-list {
@@ -191,6 +197,44 @@
   min-height: var(--mb-list-row-height-icon);
 }
 
+/*
+ * A row with swipe actions. ui-sdk's swipe sets --swipe-x on the item, with
+ * data-swipe (the side showing), data-swiping (a finger is on it) and data-full.
+ * The row is painted opaque so the actions behind it stay hidden; the list's
+ * background with the group's fill on top is what was showing through it anyway.
+ */
+.mb-list-item[data-swipeable] {
+  --mb-list-row-swipe-bg: linear-gradient(var(--mb-list-group-bg) 0 0), var(--mb-list-bg);
+
+  position: relative;
+  overflow: clip;
+  touch-action: pan-y;
+  -webkit-touch-callout: none;
+  transition: --mb-swipe-full var(--mb-spring-snappy-duration) var(--mb-spring-snappy);
+}
+
+.mb-list-item[data-swipeable] > .mb-list-row {
+  z-index: 1;
+  translate: var(--swipe-x, 0px) 0;
+  background: var(--mb-list-row-swipe-bg);
+  transition:
+    translate var(--mb-swipe-settle-duration, var(--mb-spring-snappy-duration))
+      var(--mb-swipe-settle, var(--mb-spring-snappy)),
+    background-color var(--mb-duration-base) var(--mb-ease-out),
+    /* The corners come back once the row has settled, so they never open a gap onto the actions. */
+    border-radius 0s linear var(--mb-swipe-settle-duration, var(--mb-spring-snappy-duration));
+}
+
+.mb-list-item[data-swipe] > .mb-list-row {
+  border-radius: 0;
+  transition-delay: 0s;
+}
+
+.mb-list-item[data-swiping] > .mb-list-row,
+.mb-list-item[data-swiping] > .mb-list-swipe-actions > .mb-list-swipe-action {
+  transition: none;
+}
+
 .mb-list-item:first-child > .mb-list-row {
   border-start-start-radius: var(--mb-list-row-radius, 0);
   border-start-end-radius: var(--mb-list-row-radius, 0);
@@ -247,6 +291,15 @@
 .mb-list-item:has(> .mb-list-row[data-interactive]:active) + .mb-list-item > .mb-list-row::before,
 .mb-list-item:has(> .mb-list-row[data-interactive]:active) + .mb-list-item > .mb-list-row > .mb-list-row-title::before {
   opacity: 0;
+}
+
+.mb-list-item[data-swipeable] > .mb-list-row[data-interactive]:active {
+  background: linear-gradient(var(--mb-list-pressed) 0 0), var(--mb-list-row-swipe-bg);
+}
+
+/* A finger moving the row, or the press that closes it, doesn't light it up. */
+.mb-list-item[data-swipeable]:is([data-swiping], [data-swipe]) > .mb-list-row[data-interactive]:active {
+  background: var(--mb-list-row-swipe-bg);
 }
 
 .mb-list-row:focus-visible {
@@ -416,4 +469,220 @@
 
 .mb-list-item[data-disabled] > .mb-list-row {
   pointer-events: none;
+}
+
+/* ── Swipe actions ─────────────────────────────────────────────────────────── */
+
+@property --mb-swipe-full {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0;
+}
+
+/*
+ * Each side's actions sit at the item's edge, laid out at their natural,
+ * equal widths so ui-sdk can measure how far the row opens. The buttons then
+ * spread with the swipe: each one's inner edge keeps the same share of the
+ * revealed width (--mb-swipe-w) that it has at rest, so they stretch together
+ * as the row goes past open, and each paints a tail toward the outer edge.
+ */
+.mb-list-swipe-actions {
+  --mb-swipe-s: -1;
+  --mb-swipe-w: max(0px, var(--swipe-x, 0px) * var(--mb-swipe-s));
+
+  position: absolute;
+  inset-block: 0;
+  z-index: 0;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+}
+
+/*
+ * Closed actions paint nothing. At rest they sit just past the row's edge and its clip, but under a
+ * scale (a device frame) a fractional pixel of their tint can show at each separator; they hide once
+ * the row has settled closed and show the moment a swipe starts.
+ */
+.mb-list-item:not([data-swipe], [data-swiping], [data-removing]) > .mb-list-swipe-actions {
+  visibility: hidden;
+  transition: visibility 0s linear var(--mb-swipe-settle-duration, var(--mb-spring-snappy-duration));
+}
+
+.mb-list-swipe-actions[data-side="end"] {
+  inset-inline-end: 0;
+}
+
+.mb-list-swipe-actions[data-side="start"] {
+  --mb-swipe-s: 1;
+  inset-inline-start: 0;
+}
+
+:where([dir="rtl"]) .mb-list-swipe-actions[data-side="end"] {
+  --mb-swipe-s: 1;
+}
+
+:where([dir="rtl"]) .mb-list-swipe-actions[data-side="start"] {
+  --mb-swipe-s: -1;
+}
+
+.mb-list-swipe-action {
+  --mb-list-swipe-tint: light-dark(var(--mb-tint), oklch(from var(--mb-tint) calc(l - 0.14) calc(c * 0.8) h));
+  --mb-swipe-f: 0;
+
+  position: relative;
+  z-index: calc(var(--mb-swipe-n) - var(--mb-swipe-i));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--mb-list-swipe-action-width);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: var(--mb-list-swipe-tint);
+  color: #ffffff;
+  font: var(--mb-list-swipe-font);
+  letter-spacing: var(--mb-tracking-caption);
+  cursor: default;
+  -webkit-tap-highlight-color: transparent;
+  translate: calc(
+      var(--mb-swipe-s) *
+        (
+          (var(--mb-swipe-i) + 1) * (var(--mb-swipe-w) / var(--mb-swipe-n) - 100%) + var(--mb-swipe-f) *
+            (var(--mb-swipe-w) - var(--mb-swipe-w) / var(--mb-swipe-n))
+        )
+    )
+    0;
+  transition: translate var(--mb-swipe-settle-duration, var(--mb-spring-snappy-duration))
+    var(--mb-swipe-settle, var(--mb-spring-snappy));
+}
+
+/* The tail: the same color run out past the outer edge, under the actions outside this one. */
+.mb-list-swipe-action::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  width: 100vw;
+  background: inherit;
+}
+
+/* The tail tucks a pixel under its button so no seam shows at fractional offsets. */
+.mb-list-swipe-actions[data-side="end"] > .mb-list-swipe-action::before {
+  inset-inline-start: calc(100% - 1px);
+}
+
+.mb-list-swipe-actions[data-side="start"] > .mb-list-swipe-action::before {
+  inset-inline-end: calc(100% - 1px);
+}
+
+/* Past the full-swipe point the first action takes the whole row, with UIKit's snap. */
+.mb-list-item[data-full][data-swipe="end"]:has(> .mb-list-swipe-actions[data-side="end"][data-full-swipe]),
+.mb-list-item[data-full][data-swipe="start"]:has(> .mb-list-swipe-actions[data-side="start"][data-full-swipe]) {
+  --mb-swipe-full: 1;
+}
+
+.mb-list-swipe-action[data-first] {
+  --mb-swipe-f: var(--mb-swipe-full);
+}
+
+.mb-list-swipe-action:active {
+  background-image: linear-gradient(rgb(0 0 0 / 0.2) 0 0);
+}
+
+.mb-list-swipe-action:focus-visible {
+  outline: var(--mb-focus-ring-width) solid #ffffff;
+  outline-offset: calc(var(--mb-focus-ring-width) * -2);
+}
+
+.mb-list-swipe-action-content {
+  position: relative;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  padding-inline: 10px;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.mb-list-swipe-action-icon {
+  display: inline-flex;
+}
+
+.mb-list-swipe-action-icon :where(svg) {
+  width: var(--mb-list-swipe-icon);
+  height: var(--mb-list-swipe-icon);
+}
+
+/* As in UIKit, a single-line row shows an action's glyph alone; the label still names the button. */
+.mb-list-item:not(:has(> .mb-list-row > :is(.mb-list-row-subtitle, .mb-list-row-content)))
+  .mb-list-swipe-action-icon
+  + .mb-list-swipe-action-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+:is(.mb-list-swipe-action[data-tint="red"], .mb-list-item[data-removing-tint="red"]) { --mb-list-swipe-tint: var(--mb-red); }
+:is(.mb-list-swipe-action[data-tint="orange"], .mb-list-item[data-removing-tint="orange"]) { --mb-list-swipe-tint: var(--mb-orange); }
+:is(.mb-list-swipe-action[data-tint="yellow"], .mb-list-item[data-removing-tint="yellow"]) { --mb-list-swipe-tint: var(--mb-yellow); }
+:is(.mb-list-swipe-action[data-tint="green"], .mb-list-item[data-removing-tint="green"]) { --mb-list-swipe-tint: var(--mb-green); }
+:is(.mb-list-swipe-action[data-tint="mint"], .mb-list-item[data-removing-tint="mint"]) { --mb-list-swipe-tint: var(--mb-mint); }
+:is(.mb-list-swipe-action[data-tint="teal"], .mb-list-item[data-removing-tint="teal"]) { --mb-list-swipe-tint: var(--mb-teal); }
+:is(.mb-list-swipe-action[data-tint="cyan"], .mb-list-item[data-removing-tint="cyan"]) { --mb-list-swipe-tint: var(--mb-cyan); }
+:is(.mb-list-swipe-action[data-tint="blue"], .mb-list-item[data-removing-tint="blue"]) { --mb-list-swipe-tint: var(--mb-blue); }
+:is(.mb-list-swipe-action[data-tint="indigo"], .mb-list-item[data-removing-tint="indigo"]) { --mb-list-swipe-tint: var(--mb-indigo); }
+:is(.mb-list-swipe-action[data-tint="purple"], .mb-list-item[data-removing-tint="purple"]) { --mb-list-swipe-tint: var(--mb-purple); }
+:is(.mb-list-swipe-action[data-tint="pink"], .mb-list-item[data-removing-tint="pink"]) { --mb-list-swipe-tint: var(--mb-pink); }
+:is(.mb-list-swipe-action[data-tint="brown"], .mb-list-item[data-removing-tint="brown"]) { --mb-list-swipe-tint: var(--mb-brown); }
+.mb-list-item[data-removing-tint="gray"] {
+  --mb-list-swipe-tint: light-dark(var(--mb-tint), oklch(from var(--mb-tint) calc(l - 0.14) calc(c * 0.8) h));
+}
+:is(.mb-list-swipe-action[data-tint="accent"], .mb-list-item[data-removing-tint="accent"]) {
+  --mb-list-swipe-tint: var(--mb-accent);
+}
+.mb-list-swipe-action[data-tint="accent"] {
+  color: var(--mb-on-accent);
+}
+
+/* A row that's leaving: it slides the rest of the way out over its action's color, then collapses. */
+.mb-list-item[data-removing] {
+  --mb-swipe-away: 0%;
+
+  background: var(--mb-list-swipe-tint);
+  pointer-events: none;
+}
+
+.mb-list-item[data-removing="end"] { --mb-swipe-away: -100%; }
+.mb-list-item[data-removing="start"] { --mb-swipe-away: 100%; }
+:where([dir="rtl"]) .mb-list-item[data-removing="end"] { --mb-swipe-away: 100%; }
+:where([dir="rtl"]) .mb-list-item[data-removing="start"] { --mb-swipe-away: -100%; }
+
+.mb-list-item[data-removing="collapse"] {
+  background: none;
+}
+
+.mb-list-item[data-swipeable][data-removing] > .mb-list-row {
+  translate: var(--mb-swipe-away) 0;
+}
+
+/* Finder rings what you right-clicked while its menu is open; on touch the row stays pressed under the menu. */
+@scope (:root:not([data-platform]), [data-platform="macos"]) to (:scope [data-platform]) {
+  .mb-list-row[data-actions]:not([data-closed]) {
+    outline: 2px solid var(--mb-accent);
+    outline-offset: -2px;
+  }
+}
+
+@scope ([data-platform="ios"], [data-platform="ipados"]) to (:scope [data-platform]) {
+  .mb-list-item[data-swipeable] > .mb-list-row[data-actions]:not([data-closed]) {
+    background: linear-gradient(var(--mb-list-pressed) 0 0), var(--mb-list-row-swipe-bg);
+  }
 }

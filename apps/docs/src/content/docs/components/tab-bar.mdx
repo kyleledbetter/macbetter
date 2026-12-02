@@ -16,7 +16,7 @@ Use a tab bar for an app's two to five top-level sections, like Home, Library an
 - Use tabs to navigate, never to run an action. A button that composes or adds belongs in a navigation bar or toolbar.
 - Label every tab with a short noun, and pair it with a symbol people know.
 - Keep the tab bar visible on every screen of the hierarchy below it. Hide it only for a modal task.
-- On macOS, use a [sidebar](/docs/components/sidebar) or [tabs](/docs/components/tabs) instead.
+- On macOS, use a [sidebar](/docs/components/sidebar) or [tabs](/docs/components/tabs) instead. For an app that runs at both widths, a [tab view](/docs/components/tab-view) shows its sections as a sidebar in regular width and a tab bar in compact width.
 
 ## Usage
 
@@ -36,6 +36,58 @@ The default is the floating glass capsule of iOS 26. The selected tab takes the 
 
 <Demo name="tab-bar/classic" platforms={["ios"]} wallpaper height={720} />
 
+### Badges
+
+Pass `badge` to an item to show what's waiting there: a count in red over the icon's top trailing corner, as iOS draws it. Counts above 99 read "99+". Pass `true` for a dot that says only that something is new, or a short string. The badge joins the item's name, so a screen reader says "Inbox, 3 new items".
+
+<Demo name="tab-bar/badges" platforms={["ios"]} wallpaper />
+
+The spoken words come from `badgeLabel`. Without it a count is read as "3 new items" and a dot as "new". Set it to say what the count means, and to localize it:
+
+```tsx
+<TabBarItem value="inbox" icon={<InboxIcon />} badge={unread} badgeLabel={t("unreadMessages", { count: unread })}>
+  {t("inbox")}
+</TabBarItem>
+```
+
+### Without panels
+
+A `TabBarList` on its own, outside a `TabBar`, is a bar for an app that renders its own content, like a router's page. It's a `nav` landmark holding a list of buttons or links rather than a tab list, since there are no panels for it to control. The current item gets `aria-current="page"`.
+
+Control it with `value` and `onValueChange`, or render each item as your router's link with `href` or `render`, and mark the current one with the bar's `value` or the item's `current`:
+
+```tsx
+"use client"
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { TabBarItem, TabBarList } from "macbetter/tab-bar"
+
+export function AppTabBar() {
+  const pathname = usePathname()
+  return (
+    <TabBarList aria-label="Mail" value={pathname.split("/")[1]}>
+      <TabBarItem value="inbox" render={<Link href="/inbox" />} icon={<InboxIcon />} badge={12}>
+        Inbox
+      </TabBarItem>
+      <TabBarItem value="calendar" render={<Link href="/calendar" />} icon={<CalendarIcon />}>
+        Calendar
+      </TabBarItem>
+    </TabBarList>
+  )
+}
+```
+
+The bar sits at the bottom of its parent, which it makes a containing block, so put it next to the scrolling content, not inside it. `position="fixed"` pins it to the bottom of the viewport instead.
+
+<Demo name="tab-bar/standalone" platforms={["ios"]} wallpaper height={720} />
+
+### Content insets
+
+The bar sets `--mb-content-inset-bottom` to the space content should leave for it. A [navigation stack](/docs/components/navigation-bar) pads its end by it, so its last row scrolls clear of the bar; pad your own scrolling content with `padding-bottom: var(--mb-content-inset-bottom)`.
+
+A standalone bar sets the variable on its parent by default, in CSS, so it's right on the server's first paint. `insetTarget` sets it somewhere else: `"root"` for `<html>`, a selector, an element or a ref, or `"none"`. Targets other than the parent are set from script after the bar mounts.
+
 ### iPad
 
 On iPadOS, the floating tab bar moves to the top of the screen as a compact capsule of labels, centered in the navigation bar's row. The capsule takes the bar's center, so give those screens a large title: an inline title steps out of sight under a top tab bar (it stays the heading for screen readers).
@@ -50,13 +102,23 @@ On iPadOS, the floating tab bar moves to the top of the screen as a compact caps
 - **macOS.** Mac apps don't use tab bars. Use a sidebar for an app's sections.
 - The tab bar has no hover state on touch. With a pointer, unselected tabs dim slightly on hover.
 
+## Compact width
+
+The tab bar is the compact-width control: it's what iPhone apps use for their top-level sections, at every iPhone width, in portrait and landscape.
+
+- `TabBar` and a standalone `TabBarList` don't change with the size class. To switch between a sidebar in regular width and a tab bar in compact width from one list of sections, use [Tab View](/docs/components/tab-view).
+- The bar holds about five items. Labels truncate rather than wrap at the narrowest widths. Tab View moves the rest under a More tab; a bare `TabBar` doesn't.
+- The floating bar pads itself clear of the home indicator through `--mb-safe-bottom`; the classic bar adds it to its height.
+- Known gaps: the bar doesn't hide on scroll or minimize into a single button, as iOS 26 can, and there's no search tab that expands into a field.
+
 ## Accessibility
 
 `TabBar` is built on ui-sdk Tabs, so it follows the WAI-ARIA tabs pattern:
 
 - The list is a `tablist`, each item a `tab` that controls its panel, and each panel is labelled by its tab.
 - Tab moves focus into the bar at the selected item. Left and Right Arrow move between items and select them; Home and End go to the first and last.
-- Icons sit in `TabsTabIcon`, out of the tab's name, so the label is what's announced.
+- Icons sit in `TabsTabIcon`, out of the tab's name, so the label is what's announced. A badge is hidden as drawn and joins the name as words: "Inbox, 3 new items".
+- A standalone `TabBarList` is a `navigation` landmark with a list of links or buttons. Tab moves between items, and Enter or Space chooses one; there are no arrow keys, as there are no panels. The current item has `aria-current="page"`.
 - Under `prefers-reduced-transparency` the glass turns opaque, and under `prefers-reduced-motion` the pill moves without bouncing.
 - In right-to-left layouts the items run right to left, so the first tab sits at the right edge, as on iOS.
 
@@ -71,6 +133,12 @@ ui-sdk `Tabs`: `value`, `defaultValue`, `onValueChange`, `activation` and the re
 <PropsTable
   rows={[
     { name: "variant", type: '"floating" | "classic"', default: '"floating"', description: "The iOS 26 glass capsule, or the full-width translucent bar." },
+    { name: "aria-label", type: "string", description: "Names the tab list, or the navigation when standalone." },
+    { name: "value", type: "string", description: "Standalone only. The current item's value." },
+    { name: "defaultValue", type: "string", description: "Standalone only. The item current at first, when uncontrolled." },
+    { name: "onValueChange", type: "(value: string) => void", description: "Standalone only. Runs when someone chooses an item; links also navigate." },
+    { name: "position", type: '"absolute" | "fixed"', default: '"absolute"', description: "Standalone only. The bottom of the parent, or of the viewport." },
+    { name: "insetTarget", type: '"parent" | "root" | "none" | string | HTMLElement | RefObject', default: '"parent"', description: "Standalone only. Where to set --mb-content-inset-bottom: the parent (in CSS), <html>, a selector, an element or a ref." },
   ]}
 />
 
@@ -80,7 +148,12 @@ ui-sdk `Tabs`: `value`, `defaultValue`, `onValueChange`, `activation` and the re
   rows={[
     { name: "value", type: "string", description: "Pairs the item with its panel." },
     { name: "icon", type: "ReactNode", description: "The symbol above the label. Decorative." },
+    { name: "badge", type: "number | string | boolean", description: "A red count, short string or dot (true) over the icon. 0 and false show nothing; counts above 99 read 99+." },
+    { name: "badgeLabel", type: "string", description: "What a screen reader says for the badge after the name. Defaults to \"3 new items\" or \"new\"." },
     { name: "disabled", type: "boolean", default: "false", description: "Keeps the item focusable but unselectable." },
+    { name: "render", type: "ReactElement", description: "Renders the item as a link, like your router's. Create the element in a client component." },
+    { name: "href", type: "string", description: "Standalone only. Renders the item as a link." },
+    { name: "current", type: "boolean", description: "Standalone only. Marks the item current, whatever the bar's value." },
   ]}
 />
 
@@ -93,9 +166,13 @@ ui-sdk `TabsPanel`: `value` and `keepMounted`.
 | Attribute or variable | On | Meaning |
 | --- | --- | --- |
 | `data-variant` | `.mb-tab-bar-list` | `floating` or `classic`. |
+| `data-standalone` | `.mb-tab-bar-list` | A bar used on its own, without panels. |
+| `data-position`, `data-inset-target` | `.mb-tab-bar-list` | A standalone bar's `position` and `insetTarget` (`element` for a selector, element or ref). |
+| `data-current` | `.mb-tab-bar-item` | A standalone bar's current item, alongside `data-selected`. |
 | `data-selected` | `.mb-tab-bar-item`, `.mb-tab-bar-panel` | The selected tab and its panel. |
+| `.mb-tab-bar-item-badge` | `.mb-tab-bar-item` | The badge: a `NotificationBadge`, placed over the icon. |
 | `--mb-tab-bar-height` | `.mb-tab-bar` | The bar's height, without the safe area. |
 | `--mb-tab-bar-margin` | `.mb-tab-bar` | The floating bar's distance from the bottom edge. |
-| `--mb-content-inset-bottom` | `.mb-tab-bar` | The space content leaves for the bar. A `NavigationStack` inside a panel pads its end by it. |
+| `--mb-content-inset-bottom` | `.mb-tab-bar`, or a standalone bar's target | The space content leaves for the bar. A `NavigationStack` pads its end by it. |
 | `--mb-safe-top`, `--mb-safe-bottom` | inherited | The device's safe area, from `env()` or a device frame. |
 | `--active-tab-left`, `--active-tab-width` | `.mb-tab-bar-indicator` | The selected tab's box, from ui-sdk. |

@@ -1,6 +1,7 @@
 import { Button as ButtonPrimitive } from "@ui-sdk/react/button"
 import { Collapsible, CollapsiblePanel, CollapsibleTrigger } from "@ui-sdk/react/collapsible"
 import type * as React from "react"
+import { badgeName } from "../lib/badge-spoken"
 import { join } from "../lib/cx"
 
 type SidebarProps = React.ComponentProps<"nav"> & {
@@ -76,6 +77,11 @@ type SidebarItemProps = Omit<React.ComponentProps<"a">, "ref" | "onClick"> & {
   icon?: React.ReactNode
   /** A trailing count or status, like unread messages. */
   badge?: React.ReactNode
+  /**
+   * What a screen reader says for the badge, after the row's name: "12 unread messages". Without it,
+   * the badge's own text is read.
+   */
+  badgeLabel?: string
   /** Marks the row as the place on screen now. Sets `aria-current="page"`. */
   current?: boolean
   /** Tints this row's icon, like a colored tag or a folder. */
@@ -87,6 +93,7 @@ type SidebarItemProps = Omit<React.ComponentProps<"a">, "ref" | "onClick"> & {
 function SidebarItem({
   icon,
   badge,
+  badgeLabel,
   current,
   tint,
   href,
@@ -97,6 +104,7 @@ function SidebarItem({
   style,
   ...props
 }: SidebarItemProps) {
+  const name = badgeName(children, badge != null ? badgeLabel : undefined)
   const content = (
     <>
       {icon ? (
@@ -105,10 +113,16 @@ function SidebarItem({
         </span>
       ) : null}
       <span className="mb-sidebar-item-label">{children}</span>
-      {badge != null ? <span className="mb-sidebar-item-badge">{badge}</span> : null}
+      {badge != null ? (
+        <span aria-hidden={badgeLabel ? true : undefined} className="mb-sidebar-item-badge">
+          {badge}
+        </span>
+      ) : null}
+      {name.hidden ? <span className="mb-visually-hidden">{name.hidden}</span> : null}
     </>
   )
   const shared = {
+    ...(name.ariaLabel && !props["aria-label"] ? { "aria-label": name.ariaLabel } : {}),
     "aria-current": current ? ("page" as const) : undefined,
     "data-current": current ? "" : undefined,
     className: join("mb-sidebar-item", className),

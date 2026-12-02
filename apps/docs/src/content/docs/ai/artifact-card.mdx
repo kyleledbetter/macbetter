@@ -46,6 +46,10 @@ The card is one control. When it has no actions, pass `render={<a href="…" />}
 - **iOS and iPadOS.** A 44-point tile, 15-point title and 13-point meta line, full width.
 - Corners are continuous where the browser supports `corner-shape`.
 
+## Compact width
+
+On iOS and iPadOS the card fills the column; on macOS it's at most 420 points wide and shrinks below that. The title and meta line truncate before the actions, which keep their size. Nothing else changes with width.
+
 ## Accessibility
 
 - The link or button is named by the title. The meta line is ordinary text after it.

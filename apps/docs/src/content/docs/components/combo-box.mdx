@@ -54,6 +54,10 @@ Set `presentation="auto"` on the root to show the list as a bottom sheet on smal
 - **macOS**: a text field with an accent cap holding a chevron, like a pop-up button's. The list is a Mac menu, at least as wide as the field.
 - **iOS and iPadOS**: a filled, rounded field with a quiet chevron, and the roomy iOS menu. `presentation="auto"` on the root shows the list as a sheet on small screens.
 
+## Compact width
+
+The field fills the width it's given. Its list is a popover at least as wide as the field; set `presentation="auto"` on `ComboBox` to show it as a bottom sheet on small touch screens, where a popover would cover the keyboard's space. Without it the list stays a popover at every width.
+
 ## Accessibility
 
 The input has the combobox role and keeps focus while the arrow keys move the highlight through the list. Enter chooses, Escape closes the list and restores the previous value, and results are announced when typing pauses. The field shows its focus ring whenever it's editing, as text fields do on the Mac.

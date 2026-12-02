@@ -1,0 +1,44 @@
+/* Safe Area — padding that keeps content clear of the notch, the Dynamic Island, the home
+   indicator and rounded corners. It reads the --mb-safe-* tokens: env(safe-area-inset-*) on a
+   device, the frame's own insets inside a DeviceFrame. */
+
+.mb-safe-area {
+  --mb-safe-area-min: 0px;
+  box-sizing: border-box;
+}
+
+.mb-safe-area[data-edges~="top"] {
+  padding-top: max(var(--mb-safe-area-min), var(--mb-safe-top));
+}
+
+.mb-safe-area[data-edges~="bottom"] {
+  padding-bottom: max(var(--mb-safe-area-min), var(--mb-safe-bottom));
+}
+
+.mb-safe-area[data-edges~="left"] {
+  padding-left: max(var(--mb-safe-area-min), var(--mb-safe-left));
+}
+
+.mb-safe-area[data-edges~="right"] {
+  padding-right: max(var(--mb-safe-area-min), var(--mb-safe-right));
+}
+
+/* An inset this element has padded is used up: content inside sees zero, as in SwiftUI.
+   Zero specificity, so an element that sets its own insets (a device screen) still wins. */
+:where(.mb-safe-area[data-edges~="top"] > *) {
+  --mb-safe-top: 0px;
+  --mb-safe-area-top: 0px;
+}
+
+:where(.mb-safe-area[data-edges~="bottom"] > *) {
+  --mb-safe-bottom: 0px;
+  --mb-safe-area-bottom: 0px;
+}
+
+:where(.mb-safe-area[data-edges~="left"] > *) {
+  --mb-safe-left: 0px;
+}
+
+:where(.mb-safe-area[data-edges~="right"] > *) {
+  --mb-safe-right: 0px;
+}

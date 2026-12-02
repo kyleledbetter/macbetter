@@ -47,6 +47,10 @@ Pass `value` and `onValueChange`, which runs on every step of a drag. Use `onVal
 - **iPadOS and iOS.** UIColorWell's circle of color inside a spectrum ring. The editor has larger thumbs and touch targets. On an iPhone it opens as a bottom sheet; on iPad it's a popover.
 - **Every platform.** Transparent colors show over a checkerboard, and thumbs stay inside their tracks at both ends.
 
+## Compact width
+
+The well itself is a fixed size. Its editor is a popover on macOS and iPadOS and a bottom sheet on an iPhone, chosen by the platform. Nothing changes with the width of the window.
+
 ## Accessibility
 
 - The well is a button that opens the editor, and focus moves into it. Escape closes it and returns focus to the well.

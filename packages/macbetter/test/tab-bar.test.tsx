@@ -55,3 +55,90 @@ test("arrow keys move between tabs and show their panels", async () => {
   expect(library.getAttribute("aria-selected")).toBe("true")
   expect(screen.getByRole("tabpanel", { name: "Library" }).textContent).toBe("Your albums")
 })
+
+function Standalone({ onValueChange }: { onValueChange?: (value: string) => void }) {
+  return (
+    <div data-testid="screen">
+      <TabBarList aria-label="Mail" defaultValue="inbox" onValueChange={onValueChange}>
+        <TabBarItem value="inbox" icon={<svg />} badge={3}>
+          Inbox
+        </TabBarItem>
+        <TabBarItem value="drafts" icon={<svg />} badge={140} badgeLabel="140 drafts">
+          Drafts
+        </TabBarItem>
+        <TabBarItem value="sent" icon={<svg />} badge>
+          Sent
+        </TabBarItem>
+        <TabBarItem value="search" href="#search" icon={<svg />}>
+          Search
+        </TabBarItem>
+      </TabBarList>
+    </div>
+  )
+}
+
+test("on its own, the bar is a navigation landmark with the current item marked", async () => {
+  const user = userEvent.setup()
+  const changes: string[] = []
+  render(<Standalone onValueChange={(value) => changes.push(value)} />)
+
+  const nav = screen.getByRole("navigation", { name: "Mail" })
+  expect(nav.className).toBe("mb-tab-bar-list mb-glass")
+  expect(nav.dataset.standalone).toBe("")
+  expect(nav.dataset.insetTarget).toBe("parent")
+  expect(nav.dataset.position).toBe("absolute")
+  expect(screen.queryByRole("tablist")).toBeNull()
+  expect(screen.getAllByRole("listitem")).toHaveLength(4)
+
+  const inbox = screen.getByRole("button", { name: "Inbox, 3 new items" })
+  expect(inbox.getAttribute("aria-current")).toBe("page")
+  expect(screen.getByRole("link", { name: "Search" }).getAttribute("href")).toBe("#search")
+
+  await user.tab()
+  expect(document.activeElement).toBe(inbox)
+  await user.tab()
+  await user.keyboard("{Enter}")
+  const drafts = screen.getByRole("button", { name: "Drafts, 140 drafts" })
+  expect(drafts.getAttribute("aria-current")).toBe("page")
+  expect(inbox.getAttribute("aria-current")).toBeNull()
+  expect(changes).toEqual(["drafts"])
+})
+
+test("badges cap at 99+, a dot has no digits, and names include them", () => {
+  render(<Standalone />)
+
+  const drafts = screen.getByRole("button", { name: /^Drafts/ })
+  const badge = drafts.querySelector(".mb-tab-bar-item-badge")
+  expect(badge?.getAttribute("aria-hidden")).toBe("true")
+  expect(badge?.textContent).toContain("99+")
+  const sent = screen.getByRole("button", { name: "Sent, new" })
+  expect(sent.querySelector(".mb-tab-bar-item-badge")?.hasAttribute("data-dot")).toBe(true)
+})
+
+test("badges inside a TabBar join the tab's name", () => {
+  render(
+    <TabBar defaultValue="home">
+      <TabBarPanel value="home">Home</TabBarPanel>
+      <TabBarList aria-label="Music">
+        <TabBarItem value="home" icon={<svg />} badge={2}>
+          Home
+        </TabBarItem>
+      </TabBarList>
+    </TabBar>
+  )
+  expect(screen.getByRole("tab", { name: "Home, 2 new items" })).toBeTruthy()
+})
+
+test("an inset target other than the parent gets the inset from script", () => {
+  const target = document.createElement("main")
+  document.body.append(target)
+  const { unmount } = render(
+    <TabBarList aria-label="Mail" insetTarget={target} variant="classic">
+      <TabBarItem value="inbox">Inbox</TabBarItem>
+    </TabBarList>
+  )
+  expect(screen.getByRole("navigation").dataset.insetTarget).toBe("element")
+  unmount()
+  expect(target.style.getPropertyValue("--mb-content-inset-bottom")).toBe("")
+  target.remove()
+})

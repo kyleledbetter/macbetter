@@ -2,7 +2,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "macbetter/avatar"
 
 export default function Example() {
   return (
-    <div style={{ display: "flex", alignItems: "center", gap: 20 }}>
+    <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: 20 }}>
       <Avatar shape="app" size="xl">
         <AvatarImage src="/app-icon-square.svg" alt="macbetter" />
         <AvatarFallback>D</AvatarFallback>

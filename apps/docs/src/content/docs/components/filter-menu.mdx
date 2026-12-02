@@ -1,0 +1,150 @@
+export const metadata = {
+  title: "Filter Menu",
+  description: "Narrow a list with a filter button, or a row of filter chips.",
+}
+
+# Filter Menu
+
+<Lead>Narrow a list with a filter button, or a row of filter chips.</Lead>
+
+<Demo name="filter-menu/basic" />
+
+## When to use it
+
+Use a filter menu when people narrow a long list by a few fixed properties, like Mail's Unread and From filters, Reminders' lists and due dates, or Finder's kinds and tags. For free text, use a [Search Field](/docs/components/search-field) beside it.
+
+- Keep it to two or three groups with a handful of options each. A group is either one choice, like Show, or any number, like From.
+- Give each single-choice group an unfiltered option, like All Mail, and make it the group's `defaultValue`. Clear Filters goes back to it.
+- Say what's filtered. The button takes the accent color and a count while any filter is on, and `FilterMenuSummary` puts it into words under the search field.
+
+## Usage
+
+```tsx
+import { FilterMenu, FilterMenuSummary } from "macbetter/filter-menu"
+```
+
+### Groups as data
+
+Pass `groups`: each has a `name` (its key in the value), a `title`, its `options` and a `defaultValue`. Single-choice groups become radio groups and `selection: "multiple"` groups become checkboxes. Control the value with `value` and `onValueChange`, or start it with `defaultValue`.
+
+The value is a record of group name to selection: a string (or `null`) for a single-choice group, a list for a multiple-choice one, like `{ type: "unread", from: ["jonah"] }`.
+
+### Summary
+
+`FilterMenuSummary` takes the same `groups` and `value` and renders one line, "Filtered by: Unread, From Jonah", or nothing while no filter is on. Give an option a `summary` when it should read differently there, like "From Jonah" for the option "Jonah Park". `summarizeFilters(groups, value)` returns the same string, and `countActiveFilters(groups, value)` the count.
+
+### Chips
+
+`presentation="chips"` lays the groups out as a row of capsule pull-downs that show what each is set to, with Clear Filters at the end. A group with a single checkbox, like Unread, becomes a toggle chip. The row scrolls sideways when it runs out of room. `presentation="auto"` shows the chips in regular width and the filter button in compact width.
+
+<Demo name="filter-menu/chips" />
+
+### Composing the groups
+
+Instead of `groups`, write the groups as `FilterMenuGroup` and `FilterMenuOption` children, with the same props. `FilterMenuClear` renames the Clear Filters item. FilterMenu reads them directly, so put them straight inside it, not inside components of your own.
+
+<Demo name="filter-menu/composed" />
+
+### In a toolbar
+
+Inside a [Toolbar](/docs/components/toolbar), the button joins the toolbar's arrow keys and takes `overflow` and `priority` like any toolbar item. In the toolbar's More menu it becomes a Filter submenu with the same groups.
+
+```tsx
+<Toolbar aria-label="Mailbox">
+  <FilterMenu groups={groups} value={filters} onValueChange={setFilters} overflow="auto" />
+</Toolbar>
+```
+
+## Platform behavior
+
+- **macOS**: a 28 point button with the three-line filter symbol, square like other icon buttons. The menu is the compact Mac menu with checkmarks and gray group titles.
+- **iOS and iPadOS**: a 44 point round button, and the menu opens as the touch menu with full-width rows and thick separators between groups.
+- **While filtering**: the button takes a tinted accent fill and a count badge; chips that are set turn tinted.
+
+## Compact width
+
+At iPhone width, use the default `presentation="menu"`, or `presentation="auto"` to show chips only when there's room. `auto` switches at the 744 point line the size classes use: inside a compact `SizeClassBoundary` (see [Responsive layout](/docs/responsive)), under an element with `data-size-class="compact"`, or in a window narrower than that. The chip row scrolls sideways rather than wrapping. A button near the trailing edge opens its menu from its trailing edge, so the menu stays on a phone's screen, inside a device frame too; set `align` to choose yourself. Known gap: `auto` doesn't measure the chips themselves, so a regular-width pane with many groups scrolls rather than falling back to the button.
+
+## Accessibility
+
+- The button is named by `label`, "Filter" by default, and says how many filters are on: "Filter, 2 active". Change that wording with `activeLabel`. The count badge is hidden from screen readers since the name carries it.
+- The menu is ui-sdk's Menu: arrow keys move between options, Space or Enter checks one and keeps the menu open, Escape closes it and returns focus to the button. Group titles are read as each group's label.
+- The chip row is one tab stop, with the arrow keys moving between chips, and each chip opens its own menu. A set chip is named for its value, like "List: Work".
+
+## API
+
+### FilterMenu
+
+<PropsTable
+  rows={[
+    { name: "groups", type: "FilterMenuGroupData[]", description: "The filters as data. Without it, FilterMenu reads FilterMenuGroup children." },
+    { name: "value", type: "FilterMenuValue", description: "Each group's selection, controlled." },
+    { name: "defaultValue", type: "FilterMenuValue", description: "The selection to start with, uncontrolled. Groups you leave out start at their own defaultValue." },
+    { name: "onValueChange", type: "(value, { group }) => void", description: "Runs with the whole new value and the group that changed, or null after Clear Filters." },
+    { name: "label", type: "string", default: '"Filter"', description: "Names the button." },
+    { name: "activeLabel", type: "(count: number) => string", default: '`${label}, ${count} active`', description: "Names the button while filters are on." },
+    { name: "clearLabel", type: "string", default: '"Clear Filters"', description: "The item that resets every group." },
+    { name: "presentation", type: '"menu" | "chips" | "auto"', default: '"menu"', description: "A filter button, a row of chips, or chips in regular width and the button in compact width." },
+    { name: "variant", type: "ButtonVariant", default: '"plain"', description: "The button's look while no filter is on." },
+    { name: "size", type: '"sm" | "md" | "lg"', default: '"md"', description: "The button's size." },
+    { name: "overflow", type: '"never" | "auto" | "always"', description: "In a Toolbar: where the button goes when the toolbar runs out of room." },
+    { name: "priority", type: "number", default: "0", description: "In a Toolbar: higher stays in the bar longer." },
+    { name: "side", type: "MenuContent side", default: '"bottom"', description: "Which side of the button the menu opens on. It flips when there isn't room." },
+    { name: "align", type: '"start" | "center" | "end"', description: "How the menu lines up with its button. By default it opens toward the middle of the screen it's on (a device frame's screen or the viewport): from the button's leading edge in the leading half, its trailing edge in the trailing half." },
+    { name: "sideOffset", type: "number", default: "4", description: "Gap between the button and the menu, in pixels." },
+    { name: "alignOffset", type: "number", description: "Shift along the button, in pixels." },
+    { name: "collisionPadding", type: "number", description: "Space the menu keeps from the viewport's edges, in pixels." },
+  ]}
+/>
+
+### FilterMenuGroupData and FilterMenuGroup
+
+<PropsTable
+  rows={[
+    { name: "name", type: "string", description: "The group's key in the value." },
+    { name: "title", type: "string", description: "Shown above its options, and on its chip." },
+    { name: "selection", type: '"single" | "multiple"', default: '"single"', description: "A radio group or checkboxes." },
+    { name: "options", type: "FilterMenuOptionData[]", description: "Data form only. FilterMenuGroup takes FilterMenuOption children instead." },
+    { name: "defaultValue", type: "string | string[] | null", description: "The unfiltered choice, which Clear Filters goes back to. Anything else counts as a filter." },
+  ]}
+/>
+
+### FilterMenuOptionData and FilterMenuOption
+
+<PropsTable
+  rows={[
+    { name: "value", type: "string", description: "The option's value." },
+    { name: "label", type: "string", description: "Data form. FilterMenuOption takes it as its children." },
+    { name: "icon", type: "ReactNode", description: "A symbol beside the label." },
+    { name: "summary", type: "string", description: "How the option reads in the summary, like \"From Jonah\"." },
+  ]}
+/>
+
+### FilterMenuClear
+
+Its children replace "Clear Filters". The item appears only while a filter is on.
+
+### FilterMenuSummary
+
+<PropsTable
+  rows={[
+    { name: "groups", type: "FilterMenuGroupData[]", description: "The same groups as the menu." },
+    { name: "value", type: "FilterMenuValue", description: "The same value as the menu." },
+    { name: "prefix", type: "string", default: '"Filtered by:"', description: "Leads the line." },
+    { name: "separator", type: "string", default: '", "', description: "Joins the filters." },
+  ]}
+/>
+
+It renders a `p` and takes its props. `summarizeFilters(groups, value, { prefix, separator })` and `countActiveFilters(groups, value)` are exported too.
+
+### Data attributes and CSS variables
+
+| Name | On | Description |
+| --- | --- | --- |
+| `data-active` | `.mb-filter-menu-button` | Present while any filter is on. |
+| `data-presentation` | `.mb-filter-menu` | `auto`, on the wrapper around the chips and the button. |
+| `.mb-filter-menu-count` | inside the button | The count badge. |
+| `.mb-filter-menu-chips`, `.mb-filter-menu-chip` | chips | The chip row and each chip. |
+| `.mb-filter-menu-summary` | summary | The one-line summary. |
+| `--mb-filter-menu-count-size` | inherited | The badge's height: 14 points on macOS, 17 on touch. |
+| `--mb-filter-menu-chip-gap` | inherited | Space between chips. |

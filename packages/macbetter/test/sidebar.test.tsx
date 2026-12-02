@@ -93,3 +93,19 @@ test("renders a row as a router's link", async () => {
   await user.click(inbox)
   expect(onClick).toHaveBeenCalledTimes(1)
 })
+
+test("badgeLabel replaces the badge's text in the row's name", () => {
+  render(
+    <Sidebar aria-label="Mailboxes">
+      <SidebarSection title="Favorites">
+        <SidebarItem badge={12} badgeLabel="12 unread messages">
+          Inbox
+        </SidebarItem>
+        <SidebarItem badge={2}>Drafts</SidebarItem>
+      </SidebarSection>
+    </Sidebar>
+  )
+  const inbox = screen.getByRole("button", { name: "Inbox, 12 unread messages" })
+  expect(inbox.querySelector(".mb-sidebar-item-badge")?.getAttribute("aria-hidden")).toBe("true")
+  expect(screen.getByRole("button", { name: "Drafts 2" })).toBeTruthy()
+})

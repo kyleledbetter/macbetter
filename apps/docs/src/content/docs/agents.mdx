@@ -108,6 +108,10 @@ When you write UI:
 - Size things with platform tokens (--mb-control-height, --mb-row-height,
   --mb-hit-target, --mb-text-*) so the layout adapts to macOS, iPadOS and iOS.
 - Wrap hover styles in @media (hover: hover) and (pointer: fine).
+- For an app shell that works on a phone, use TabView (sections) or
+  NavigationSplitView (list and detail); they turn into a tab bar or a push
+  stack in compact width. Branch on width with useSizeClass() from
+  macbetter/size-class, not a hand-written width hook.
 - Check the result in a browser in light and dark, with data-platform set to
   macos and to ios.
 ```

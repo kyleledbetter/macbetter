@@ -48,15 +48,24 @@ Without `selectionMode`, the table is a native `<table>` with no keyboard behavi
 
 `alternating` shades every other row, as Finder's list view does. To scroll a long table under a sticky header, put it in a [Scroll View](/docs/components/scroll-view); `variant="bordered"` gives the view the hairline frame of a macOS table.
 
+### Compact width
+
+In a container narrower than 560 points, like an iPhone screen or a slim pane on a Mac, each row stacks into a block: the primary column becomes the row's title, `secondary` columns become lines under it, and the rest become lines with the column's name at the start and its value at the end. The headers are hidden, so a **Sort by** menu above the rows takes their place for sortable columns. Selection, sorting and the arrow keys work as they do in the full table. Switch platforms or narrow your window to see it.
+
+<Demo name="table/compact" platforms={["ios", "ipados", "macos"]} />
+
+The table measures its own container with a container query, not the window, so it stacks inside a narrow split view pane too. Set `priority` on a `TableColumn` to choose how it shows when stacked; each cell gets its column's header text as its label (`data-label`), so you don't repeat it. `compact="stack"` stacks at every width, and `compact="scroll"` keeps the columns and the plain `<table>` with no wrapper; put that in a horizontal [Scroll View](/docs/components/scroll-view) to scroll it sideways.
+
 ## Platform behavior
 
 - **macOS.** Rows are 24 points tall with 13-point text, the header is 28 points with 11-point labels and hairline dividers between columns, and the selection is a rounded fill inset from the table's edges. Adjacent selected rows join into one block.
-- **iOS and iPadOS.** The table reads like a plain list: 44-point rows with 17-point text, hairline separators between rows, and no column dividers. On iPhone, keep it to two or three short columns, or use a List.
+- **iOS and iPadOS.** The table reads like a plain list: 44-point rows with 17-point text, hairline separators between rows, and no column dividers. On iPhone the rows stack (see Compact width).
 - In right-to-left layouts the columns run from the right, the first column's inset and the sort chevron mirror, and a Scroll View puts its scroll bar on the left.
 
 ## Accessibility
 
-- A table without selection keeps native table semantics. With selection it becomes a grid: each row is in one tab stop, and the row with focus takes the arrows.
+- A table without selection is a table; with selection it becomes a grid: each row is in one tab stop, and the row with focus takes the arrows. Rows, cells and headers carry explicit roles, so the table stays a table to assistive technology when compact width stacks its rows.
+- When rows stack, each value is read with its column's name, and the Sort by menu is a pull-down button with the sortable columns and the two directions as radio items.
 - **Up and Down Arrow** move between rows and select, as in a macOS table. **Shift** with an arrow extends the selection. **Command** or **Control** with an arrow moves focus without selecting, and the focused row shows a ring. **Space** toggles the focused row, **Command-A** or **Control-A** selects every row (pressing it again keeps them selected), and **Enter** runs `onAction`.
 - The focus ring follows the row's rounded selection shape. Inside a block of selected rows it's drawn in the selection's text color so it stays visible on the accent.
 - Click selects a row; Shift-click extends from the last row chosen; Command-click or Control-click toggles one.
@@ -76,6 +85,9 @@ Without `selectionMode`, the table is a native `<table>` with no keyboard behavi
     { name: "onSortChange", type: "(sort, details) => void", description: "Runs when a sortable header is pressed." },
     { name: "onAction", type: "(value) => void", description: "Runs on a double-click or Enter on a row." },
     { name: "alternating", type: "boolean", default: "false", description: "Shades every other row." },
+    { name: "compact", type: '"auto" | "stack" | "scroll"', default: '"auto"', description: "auto stacks rows below 560 points of container width, stack always does, scroll keeps the columns." },
+    { name: "sortLabel", type: "string", default: '"Sort by"', description: "The label of the sort menu shown while rows are stacked." },
+    { name: "sortDirectionLabels", type: "{ ascending: string; descending: string }", default: '{ ascending: "Ascending", descending: "Descending" }', description: "The direction names in that menu." },
   ]}
 />
 
@@ -85,6 +97,8 @@ Without `selectionMode`, the table is a native `<table>` with no keyboard behavi
   rows={[
     { name: "value", type: "string", description: "Identifies the column in `sort`. Set it to make the column sortable." },
     { name: "align", type: '"start" | "center" | "end"', default: '"start"', description: "Aligns the header, and should match its cells." },
+    { name: "priority", type: '"primary" | "secondary" | "detail" | "hidden"', default: '"primary" for the first column, "detail" otherwise', description: "How the column shows when rows stack: the title, a line under it, a name and value line, or left out." },
+    { name: "label", type: "string", description: "The name its cells show when rows stack. Defaults to the header's text." },
   ]}
 />
 
@@ -98,7 +112,7 @@ Without `selectionMode`, the table is a native `<table>` with no keyboard behavi
   ]}
 />
 
-`TableHeader` renders a `thead` with its row, and `TableBody` a `tbody`.
+`TableHeader` renders a `thead` with its row, and `TableBody` a `tbody`. Unless `compact` is `"scroll"`, the table sits in a `div.mb-table-container`, the container its query measures, with the Sort by menu in `.mb-table-compact-bar`; your `className` and other props still go on the `<table>`.
 
 ### Data attributes and CSS variables
 
@@ -109,5 +123,9 @@ Without `selectionMode`, the table is a native `<table>` with no keyboard behavi
 | `data-selected` | `.mb-table-row` | The row is selected. |
 | `data-sorted` | `.mb-table-column` | `ascending` or `descending` on the sorted column. |
 | `data-align` | `.mb-table-column`, `.mb-table-cell` | The cell's alignment. |
+| `data-compact` | `.mb-table-container`, `.mb-table` | `auto`, `stack` or `scroll`. |
+| `data-label` | `.mb-table-cell` | The column's name, shown beside the value when rows stack. Set for you. |
+| `data-priority` | `.mb-table-cell` | `primary`, `secondary`, `detail` or `hidden`. Set for you. |
+| `--mb-table-stack-padding-block` | platform | Vertical padding of a stacked row. |
 | `--mb-table-row-height`, `--mb-table-header-height` | platform | Row and header heights. |
 | `--mb-table-inset`, `--mb-table-row-radius` | platform | How far the selection sits from the edges, and its corners. |

@@ -43,6 +43,7 @@
 }
 
 .mb-carousel-viewport {
+  container: mb-carousel / inline-size;
   grid-area: stage;
   min-width: 0;
   scroll-padding-inline: var(--mb-carousel-inset);
@@ -69,6 +70,13 @@
   flex: 0 0 var(--mb-carousel-item-size);
   min-width: 0;
   transition: opacity var(--mb-duration-base) var(--mb-ease-out);
+}
+
+/* Too narrow for two cards side by side (a narrow Mac window, iPad Split View): one wide card and a peek, as on iPhone. */
+@container mb-carousel (width < 500px) {
+  .mb-carousel-item {
+    flex-basis: max(var(--mb-carousel-item-size), 86%);
+  }
 }
 
 .mb-carousel-button {

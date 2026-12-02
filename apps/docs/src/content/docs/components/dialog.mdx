@@ -49,6 +49,10 @@ Write the dialog once. `DialogHeader` holds the title, `DialogBody` the content 
 - **iOS.** An opaque page sheet that rises from the bottom edge and stops just below the status bar, with the same navigation bar. On a phone it can be swiped down.
 - The page behind dims with the scrim; the Mac uses a lighter veil, since macOS doesn’t dim a window behind a panel. Reduced motion fades instead of sliding or scaling.
 
+## Compact width
+
+On iOS a dialog is a page sheet that rises from the bottom and fills the width of the screen, up to 440 points; on iPadOS it's a 540-point form sheet that shrinks to the screen with a 16-point margin; on macOS a centered panel that does the same. The choice follows the platform, so a narrow Mac window gets the Mac panel at a narrower width. Long titles in the sheet's bar truncate between Cancel and Done.
+
 ## Accessibility
 
 - The content has the `dialog` role and `aria-modal`, is named by `DialogTitle` and described by `DialogDescription`.

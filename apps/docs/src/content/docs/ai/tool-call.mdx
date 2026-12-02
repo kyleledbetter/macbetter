@@ -53,6 +53,10 @@ Set `status` on each step. `running` shimmers the title and shows a small spinne
 - Chevrons point to the trailing side and turn down when open, mirrored in right-to-left layouts.
 - Rows use plain fills, never a material, since a long list of blurred rows is slow and hard to read.
 
+## Compact width
+
+Rows fill the column and truncate their summary before the status, and the details inside an open row wrap. Nothing changes with width.
+
 ## Accessibility
 
 - The steps are a list named "Steps". Pass `aria-label` to `ToolActivityContent` to change it.

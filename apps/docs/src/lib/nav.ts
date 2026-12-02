@@ -14,6 +14,8 @@ const nav: NavSection[] = [
       doc("introduction", "Introduction"),
       doc("installation", "Installation"),
       doc("platforms", "Platforms"),
+      doc("responsive", "Responsive layout"),
+      doc("recipes", "Recipes"),
       doc("theming", "Theming"),
       doc("agents", "Built for agents"),
     ],
@@ -72,6 +74,7 @@ const nav: NavSection[] = [
       doc("components/select", "Pop-Up Button"),
       doc("components/combo-box", "Combo Box"),
       doc("components/command-palette", "Command Palette"),
+      doc("components/filter-menu", "Filter Menu"),
     ],
   },
   {
@@ -98,8 +101,17 @@ const nav: NavSection[] = [
       doc("components/tab-bar", "Tab Bar"),
       doc("components/tabs", "Tabs"),
       doc("components/split-view", "Split View"),
+      doc("components/navigation-split-view", "Navigation Split View"),
+      doc("components/tab-view", "Tab View"),
       doc("components/dock", "Dock"),
       doc("components/page-control", "Page Control"),
+    ],
+  },
+  {
+    title: "Layout",
+    items: [
+      doc("components/safe-area", "Safe Area"),
+      doc("components/view-that-fits", "View That Fits"),
     ],
   },
   {

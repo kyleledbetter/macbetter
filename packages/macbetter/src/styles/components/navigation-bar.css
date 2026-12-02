@@ -1,4 +1,5 @@
-/* Navigation Bar — iOS's bar of back button, title and actions, with a large title that collapses on scroll. */
+/* Navigation Bar — iOS's bar of back button, title and actions, with a large title that collapses on scroll,
+   the stack of screens it belongs to, and a large title for any scroll view. */
 
 :where(:root, [data-platform="macos"]) {
   --mb-navigation-bar-row: var(--mb-bar-height);
@@ -13,7 +14,16 @@
   --mb-navigation-large-title-height: 52px;
 }
 
-.mb-navigation-stack {
+:where(:root) {
+  /* The screen underneath sits this far back and this dim while the top one covers it. */
+  --mb-navigation-parallax: -30%;
+  --mb-navigation-dim: light-dark(rgb(0 0 0 / 0.1), rgb(0 0 0 / 0.36));
+  --mb-navigation-edge-shadow: light-dark(rgb(0 0 0 / 0.12), rgb(0 0 0 / 0.5));
+}
+
+/* The scroll view: a stack without a path, or each screen of a stack with one. */
+.mb-navigation-stack,
+.mb-navigation-screen {
   position: relative;
   display: block;
   height: 100%;
@@ -28,12 +38,103 @@
 }
 
 /* Sticky content (a plain list's section headers) pins below the bar, not under it. */
-.mb-navigation-stack:has(> .mb-navigation-bar) {
+.mb-navigation-stack:has(> .mb-navigation-bar),
+.mb-navigation-screen:has(> .mb-navigation-bar) {
   --mb-content-inset-top: calc(var(--mb-safe-top, 0px) + var(--mb-navigation-bar-row));
 }
 
-.mb-navigation-stack::-webkit-scrollbar {
+.mb-navigation-stack::-webkit-scrollbar,
+.mb-navigation-screen::-webkit-scrollbar {
   display: none;
+}
+
+/* A stack with a path: the screens are layered in it, and only the top one and, during a transition, the one under it show. */
+.mb-navigation-stack[data-path] {
+  --mb-navigation-progress: 0;
+  --mb-navigation-direction: 1;
+  isolation: isolate;
+  overflow: hidden;
+  padding-bottom: 0;
+  scroll-timeline: none;
+}
+
+:where([dir="rtl"]) .mb-navigation-stack[data-path] {
+  --mb-navigation-direction: -1;
+}
+
+.mb-navigation-stack[data-transition] {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mb-navigation-screen {
+  --mb-navigation-fade: 1;
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  height: auto;
+  visibility: hidden;
+  outline: none;
+}
+
+.mb-navigation-screen[data-position="top"] {
+  z-index: 2;
+  visibility: visible;
+  translate: calc(var(--mb-navigation-progress) * 100% * var(--mb-navigation-direction)) 0;
+}
+
+.mb-navigation-stack[data-transition] > .mb-navigation-screen[data-position="top"] {
+  --mb-navigation-fade: max(0, 1 - var(--mb-navigation-progress) * 2.2);
+  box-shadow: calc(-6px * var(--mb-navigation-direction)) 0 18px -6px var(--mb-navigation-edge-shadow);
+}
+
+.mb-navigation-stack[data-transition] > .mb-navigation-screen[data-position="below"] {
+  --mb-navigation-fade: clamp(0, (var(--mb-navigation-progress) - 0.3) * 1.6, 1);
+  visibility: visible;
+  translate: calc((1 - var(--mb-navigation-progress)) * var(--mb-navigation-parallax) * var(--mb-navigation-direction)) 0;
+}
+
+/* The dimming between the two screens, lifting as the top one leaves. */
+.mb-navigation-stack[data-path]::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 0;
+  visibility: hidden;
+  background: var(--mb-navigation-dim);
+  opacity: calc(1 - var(--mb-navigation-progress));
+  pointer-events: none;
+}
+
+.mb-navigation-stack[data-transition]::after {
+  visibility: visible;
+}
+
+/* A swipe back owns horizontal drags on a pushed screen; vertical scrolling and zoom stay the browser's. */
+.mb-navigation-screen[data-position="top"][data-swipe-back="on"] {
+  touch-action: pan-y pinch-zoom;
+}
+
+@scope ([data-platform="ios"], [data-platform="ipados"]) to (:scope [data-platform]) {
+  .mb-navigation-screen[data-position="top"][data-swipe-back="auto"] {
+    touch-action: pan-y pinch-zoom;
+  }
+}
+
+/* The bar's buttons and titles cross-fade between the two screens as they move. */
+:where(.mb-navigation-screen) :is(.mb-navigation-bar-leading, .mb-navigation-bar-trailing),
+:where(.mb-navigation-screen .mb-navigation-bar) > .mb-navigation-bar-back,
+:where(.mb-navigation-screen) :is(.mb-navigation-bar-large-title, .mb-navigation-bar-large-subtitle, .mb-large-title) {
+  opacity: var(--mb-navigation-fade);
+}
+
+.mb-navigation-stack[data-transition] .mb-navigation-bar-title {
+  filter: opacity(var(--mb-navigation-fade, 1));
+}
+
+/* Focus moves to a screen's title when it appears; that's for assistive technology, not a ring. */
+.mb-navigation-screen :is(h1, h2, h3, h4, h5, h6)[tabindex="-1"]:focus {
+  outline: none;
 }
 
 /* The bar */
@@ -55,7 +156,7 @@
   -webkit-user-select: none;
 }
 
-/* The chrome only appears once content scrolls under it, as on iOS. */
+/* Outside a navigation stack there's no scroll to follow, so the chrome shows from the start. */
 .mb-navigation-bar::before {
   content: "";
   position: absolute;
@@ -65,13 +166,18 @@
   -webkit-backdrop-filter: var(--mb-material-filter);
   backdrop-filter: var(--mb-material-filter);
   box-shadow: inset 0 calc(-1 * var(--mb-hairline)) 0 var(--mb-separator);
+  transition: opacity var(--mb-duration-base) var(--mb-ease-out);
+}
+
+/* In a stack, the chrome only appears once content scrolls under it, as on iOS. */
+:where(.mb-navigation-stack, .mb-navigation-screen) .mb-navigation-bar::before {
   opacity: 0;
   animation: mb-navigation-reveal linear both;
   animation-timeline: --mb-navigation;
   animation-range: 0px 10px;
 }
 
-.mb-navigation-bar[data-large-title]::before {
+:where(.mb-navigation-stack, .mb-navigation-screen) .mb-navigation-bar[data-large-title]::before {
   animation-range: calc(var(--mb-navigation-large-title-height) - 16px) var(--mb-navigation-large-title-height);
 }
 
@@ -95,6 +201,30 @@
   animation: mb-navigation-reveal linear both;
   animation-timeline: --mb-navigation;
   animation-range: calc(var(--mb-navigation-large-title-height) - 22px) calc(var(--mb-navigation-large-title-height) - 4px);
+}
+
+/* A title with a subtitle: two lines, both truncating, as UIKit's navigation subtitle. */
+.mb-navigation-bar-title[data-subtitle] {
+  display: grid;
+  justify-items: center;
+}
+
+.mb-navigation-bar-title-text {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+
+.mb-navigation-bar-subtitle {
+  max-width: 100%;
+  margin: 0;
+  overflow: hidden;
+  color: var(--mb-label-secondary);
+  font: var(--mb-text-caption);
+  letter-spacing: var(--mb-tracking-caption);
+  text-overflow: ellipsis;
 }
 
 .mb-navigation-bar-leading,
@@ -135,6 +265,14 @@
   animation-range: 0px var(--mb-navigation-large-title-height);
 }
 
+/* The subtitle stays in the content under the large title, where it has room to wrap. */
+.mb-navigation-bar-large-subtitle {
+  margin: -6px 0 0;
+  padding: 0 var(--mb-content-padding) 8px;
+  color: var(--mb-label-secondary);
+  font: var(--mb-text-subheadline);
+}
+
 /* Back button */
 .mb-navigation-bar-back {
   position: relative;
@@ -144,8 +282,10 @@
   min-width: 0;
   max-width: 100%;
   height: var(--mb-navigation-bar-row);
+  /* Nudged optically with an offset, not a negative margin: a leading group sizes itself
+     without the margin and would squeeze the label into an ellipsis by those 2px. */
+  inset-inline-start: -2px;
   margin: 0;
-  margin-inline-start: -2px;
   padding: 0 var(--mb-space-2) 0 0;
   border: 0;
   border-radius: var(--mb-radius-sm);
@@ -199,6 +339,61 @@
   outline-offset: 0;
 }
 
+/* A large title for any scroll view: a window's body, a ScrollView or a plain scrolling div. */
+.mb-large-title {
+  padding: 6px var(--mb-content-padding) 10px;
+  color: var(--mb-label);
+}
+
+/* A long title wraps to a second line, as UIKit's large title does, and truncates after that. */
+.mb-large-title-text {
+  display: -webkit-box;
+  margin: 0;
+  overflow: hidden;
+  font: var(--mb-text-large-title);
+  letter-spacing: var(--mb-tracking-large-title);
+  text-wrap: balance;
+  overflow-wrap: break-word;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  animation: mb-navigation-collapse linear both;
+  animation-timeline: view(block var(--mb-large-title-inset, var(--mb-content-inset-top, 0px)) 0px);
+  animation-range: exit-crossing 0% exit-crossing 100%;
+}
+
+.mb-large-title-subtitle {
+  margin: 2px 0 0;
+  color: var(--mb-label-secondary);
+  font: var(--mb-text-subheadline);
+  text-wrap: pretty;
+}
+
+/* Two attributes put a large title's collapse into any bar: the scope holds both, the target fades in. */
+[data-large-title-target] {
+  transition: opacity var(--mb-duration-base) var(--mb-ease-out);
+}
+
+/* A target inside a truncating title carries the ellipsis itself, so none is left behind while it's hidden. */
+:is(.mb-navigation-bar-title, .mb-navigation-bar-title-text, .mb-window-title-text, .mb-navigation-split-view-bar-title-text):has(> [data-large-title-target]) {
+  text-overflow: clip;
+}
+
+:is(.mb-navigation-bar-title, .mb-navigation-bar-title-text, .mb-window-title-text, .mb-navigation-split-view-bar-title-text) > [data-large-title-target] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@scope ([data-large-title-scope]:not([data-title-collapsed])) to (:scope [data-large-title-scope]) {
+  [data-large-title-target]:not(.mb-navigation-bar),
+  .mb-navigation-bar[data-large-title-target] > .mb-navigation-bar-title,
+  .mb-navigation-bar[data-large-title-target]::before {
+    opacity: 0;
+  }
+}
+
 @scope ([data-platform="macos"]) to (:scope [data-platform]) {
   .mb-navigation-bar-back-chevron {
     width: 9px;
@@ -208,6 +403,10 @@
 
   .mb-navigation-bar-large-title {
     padding-top: 6px;
+  }
+
+  .mb-large-title {
+    padding-block: 16px 12px;
   }
 }
 
@@ -229,10 +428,11 @@
   }
 }
 
-/* Without scroll-driven animations, NavigationStack sets [data-scrolled] from a scroll listener. */
+/* Without scroll-driven animations, the stack or screen sets [data-scrolled] from a scroll listener,
+   and a LargeTitle publishes --mb-large-title-progress on its scroll view. */
 @supports not (animation-timeline: scroll()) {
-  .mb-navigation-stack[data-scrolled] {
-    --mb-navigation-progress: 1;
+  :is(.mb-navigation-stack, .mb-navigation-screen)[data-scrolled] {
+    --mb-navigation-progress-scrolled: 1;
   }
 
   .mb-navigation-bar-large-title {
@@ -240,10 +440,34 @@
     clip-path: inset(min(var(--mb-navigation-offset, 0px), 100%) 0 0 0);
   }
 
-  .mb-navigation-bar::before,
+  .mb-large-title-text {
+    animation: none;
+    clip-path: inset(calc(var(--mb-large-title-progress, 0) * 100%) 0 0 0);
+  }
+
+  :where(.mb-navigation-stack, .mb-navigation-screen) .mb-navigation-bar::before,
   .mb-navigation-bar-title[data-large-title] {
     animation: none;
-    opacity: var(--mb-navigation-progress, 0);
+    opacity: var(--mb-navigation-progress-scrolled, 0);
     transition: opacity var(--mb-duration-base) var(--mb-ease-out);
+  }
+}
+
+/* Reduced motion: the screens cross-fade in place instead of sliding. */
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="full"])) {
+    .mb-navigation-screen[data-position="top"],
+    .mb-navigation-stack[data-transition] > .mb-navigation-screen[data-position="below"] {
+      translate: none;
+    }
+
+    .mb-navigation-stack[data-transition] > .mb-navigation-screen[data-position="top"] {
+      box-shadow: none;
+      opacity: calc(1 - var(--mb-navigation-progress));
+    }
+
+    .mb-navigation-stack[data-transition]::after {
+      visibility: hidden;
+    }
   }
 }

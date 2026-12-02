@@ -20,6 +20,8 @@ Pick a platform in the preview's toolbar. The same markup gets taller rows, larg
 
 Without the attribute at all, macbetter falls back to macOS metrics.
 
+The platform is about the device, not the window. A Mac window dragged narrow stays `macos`; its layout should still turn compact. That's the size class's job: see [Responsive layout](/docs/responsive).
+
 ## What changes
 
 Each platform sets the same tokens to different values. These are the values in `platforms.css`:
@@ -88,6 +90,21 @@ To let people choose, store their choice in `localStorage` and give the script i
 ```
 
 When the choice changes at runtime, write the new value to `localStorage` and set `document.documentElement.dataset.platform` yourself. The script only runs on load.
+
+## Read the platform in JavaScript
+
+The helpers are exported from `macbetter/platform` (and from `macbetter`):
+
+```tsx
+import { MacbetterScript, platformScript, resolvePlatform, usePlatform } from "macbetter/platform"
+```
+
+- `usePlatform(ref?)` returns `"macos"`, `"ipados"` or `"ios"` and updates when `data-platform` changes. With a ref it reads the nearest `data-platform` above that element, so a component inside an iPhone preview on a Mac page gets `ios`. Without one it reads the nearest `PlatformProvider`, then `<html>`. On the server it returns `macos`, or the provider's platform.
+- `PlatformProvider` tells `usePlatform()` the platform of a subtree without a ref. Wrap the children of an element you've given `data-platform` in it.
+- `resolvePlatform(window?)` returns what `auto` means on this device.
+- `platformScript(options)` returns the script as a string, for a page React doesn't render on the server: put it in a `<script>` in `index.html` before your bundle.
+
+Use CSS and the platform tokens for anything visual. Use the hook where behavior differs, such as a share sheet on iOS and a menu on macOS.
 
 ## Nest a platform
 

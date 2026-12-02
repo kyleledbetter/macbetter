@@ -8,6 +8,7 @@ import {
 } from "@ui-sdk/react/tabs"
 import type * as React from "react"
 import { cx } from "../lib/cx"
+import { wrapText } from "../lib/text-label"
 
 type TabsProps = React.ComponentProps<typeof TabsPrimitive> & {
   /** `bordered` is the macOS tab view: a segmented strip on the edge of a framed panel. `plain` has no frame. */
@@ -31,8 +32,12 @@ function TabsList({ className, children, ...props }: TabsListProps) {
   )
 }
 
-function TabsTab({ className, ...props }: React.ComponentProps<typeof TabsTabPrimitive>) {
-  return <TabsTabPrimitive className={cx("mb-tabs-tab", className)} {...props} />
+function TabsTab({ className, children, ...props }: React.ComponentProps<typeof TabsTabPrimitive>) {
+  return (
+    <TabsTabPrimitive className={cx("mb-tabs-tab", className)} {...props}>
+      {wrapText(children, "mb-tabs-tab-label")}
+    </TabsTabPrimitive>
+  )
 }
 
 function TabsTabIcon({ className, ...props }: React.ComponentProps<typeof TabsTabIconPrimitive>) {

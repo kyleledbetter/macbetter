@@ -28,12 +28,34 @@ import {
   InspectorSection,
   InspectorSectionTitle,
   InspectorTitle,
+  InspectorToggle,
 } from "macbetter/inspector"
 ```
 
 Put `Inspector` inside a [Window](/docs/components/window), after `WindowBody`. It takes the trailing column below the title bar, and the title bar runs across it, as a unified toolbar does. It works beside a window sidebar too. `InspectorClose` is a small close button for the header; you hide the inspector in its `onClick`.
 
 `InspectorSectionTitle` takes an `action` for the trailing end of its row. Rows of [Attachments](/docs/components/attachment) and plain buttons in a section line their text up with the section title.
+
+### Resize, show and hide
+
+Inside a window, an edge inspector takes the same sizing props as a [window sidebar](/docs/components/window#resize-the-sidebar-and-inspector). Set `resizable` and people can drag its leading edge between `minWidth` and `maxWidth` (220 and 400 points unless you set them), drag it well past the minimum to collapse it, and double-click the edge to return it to `defaultWidth` (264 points, its fixed width otherwise). `autoSaveId` remembers the width and whether it's shown.
+
+`InspectorToggle` is the Show Inspector and Hide Inspector button for the trailing end of the title bar. It finds the window's inspector and stays in step with it, however it was collapsed. There's no single standard shortcut for an inspector, so `InspectorToggle` has none until you pass one, like `shortcut="Alt+Meta+I"` for Option-Command-I.
+
+```tsx
+<WindowTitlebar>
+  …
+  <WindowTitlebarTrailing>
+    <InspectorToggle shortcut="Alt+Meta+I" />
+  </WindowTitlebarTrailing>
+</WindowTitlebar>
+<WindowBody>…</WindowBody>
+<Inspector resizable defaultCollapsed autoSaveId="alerts-inspector">…</Inspector>
+```
+
+Use `collapsed` rather than leaving the inspector out when it's hidden: the column then animates closed with the smooth spring, and the toggle knows where it is. Click Show Inspector here, then drag its edge.
+
+<Demo name="window/resizable" platforms={["macos"]} wallpaper height={600} />
 
 ### Floating
 
@@ -47,19 +69,31 @@ On iPhone, present the inspector's content in a [Sheet](/docs/components/sheet),
 
 <Demo name="inspector/sheet" platforms={["ios", "ipados"]} height={560} />
 
+### Beside a split view's detail
+
+An app built on a [Navigation Split View](/docs/components/navigation-split-view#an-inspector-beside-the-detail) passes the inspector as its detail's `inspector`, with an `InspectorToggle` in the detail's `toolbar`. It's then a pane beside the detail in regular width, with the same resizing, collapsing and saving as in a window, and a sheet in compact width, opened by the same toggle.
+
 ## Platform behavior
 
-- **macOS.** A 264-point column with a hairline on its leading edge, 13-point section titles and 16 points of padding.
-- **iPadOS.** A 320-point column in a regular-width window, or a sheet's content.
+- **macOS.** A 264-point column with a hairline on its leading edge, 13-point section titles and 16 points of padding. A `resizable` inspector can be dragged from that edge.
+- **iPadOS.** A 320-point column in a regular-width window, or a sheet's content. It keeps its width: there's no divider to drag.
 - **iOS.** The inspector takes the sheet's width and drops its own fill, so the sheet's shows. Section titles are 20 points, as in a grouped list.
 - The floating variant uses the regular material, which turns opaque under Reduce Transparency and Increase Contrast.
-- In right-to-left layouts the inspector moves to the left and its hairline to its right.
+- In right-to-left layouts the inspector moves to the left and its hairline and divider to its right.
+- Only the edge variant inside a `Window` resizes and collapses. A floating inspector, or one in a sheet, ignores those props.
+- Under Reduce Motion, showing and hiding the inspector is a short fade instead of a slide.
 
 ## Accessibility
 
 - The inspector is an `aside`, a complementary landmark, named by its `InspectorTitle`. Pass `aria-label` when it has no title.
 - The title is an `h2` and section titles are `h3`, so people can move between sections by heading.
-- `InspectorClose` is named "Close Inspector". Give the toolbar button that shows the inspector `aria-pressed`, as the first demo does, so its state is announced.
+- `InspectorClose` is named "Close Inspector". Give the toolbar button that shows the inspector `aria-pressed`, as the first demo does, so its state is announced. `InspectorToggle` does this for you with `aria-expanded` and `aria-controls`, and names itself "Show Inspector" or "Hide Inspector".
+- A resizable inspector's divider is a focusable `separator` named "Resize inspector", following the WAI-ARIA window splitter pattern. Its value is the content's share of the space beside it, as the pattern counts from the leading side, so `aria-valuetext` also reads the inspector's width in pixels. Left Arrow widens the inspector by 10 points and Right Arrow narrows it, Shift moves 50, Home and End go as far as the content and the inspector allow, and Enter collapses and restores it.
+- A collapsed inspector is hidden from assistive technology and leaves the tab order.
+
+## Compact width
+
+In a Window, the inspector doesn't change at a compact width by itself: in a window narrower than its content allows, collapse it, or present its content in a [Sheet](/docs/components/sheet) as SwiftUI does on iPhone (see [On iPhone and iPad](#on-iphone-and-ipad)). As a split view detail's `inspector` it becomes a sheet in compact width on its own (see [Beside a split view's detail](#beside-a-split-views-detail)). A drag never leaves the content between a sidebar and the inspector narrower than 240 points, or the `min-width` of `WindowBody`. Known gap: the inspector doesn't collapse on its own when the window gets narrow.
 
 ## API
 
@@ -68,7 +102,30 @@ On iPhone, present the inspector's content in a [Sheet](/docs/components/sheet),
 <PropsTable
   rows={[
     { name: "variant", type: '"edge" | "floating"', default: '"edge"', description: "A column with a hairline, or a pane of material over the content." },
+    { name: "resizable", type: "boolean", default: "false", description: "Adds a divider on the leading edge. Edge variant in a Window, macOS only." },
+    { name: "defaultWidth", type: "number", default: "264", description: "The width at first, in points, and where a double-click on the divider returns it." },
+    { name: "minWidth", type: "number", default: "220", description: "The narrowest it gets while open." },
+    { name: "maxWidth", type: "number", default: "400", description: "The widest it gets." },
+    { name: "collapsible", type: "boolean", default: "true", description: "Lets it collapse from the toggle, the divider, or a drag past `minWidth`." },
+    { name: "width", type: "number", description: "The width, to control it." },
+    { name: "onWidthChange", type: "(width: number) => void", description: "Runs on every frame of a drag and on every key." },
+    { name: "collapsed", type: "boolean", description: "Whether it's hidden, to control it." },
+    { name: "defaultCollapsed", type: "boolean", default: "false", description: "Starts hidden." },
+    { name: "onCollapsedChange", type: "(collapsed: boolean) => void", description: "Runs when it's hidden or shown, whatever caused it." },
+    { name: "autoSaveId", type: "string", description: "Saves the width and hidden state in localStorage under this key and restores them." },
+    { name: "dividerLabel", type: "string", default: '"Resize inspector"', description: "The divider's accessible name." },
     { name: "...props", type: 'ComponentProps<"aside">', description: "Passed to the aside." },
+  ]}
+/>
+
+### InspectorToggle
+
+A plain [Button](/docs/components/button) sized like a toolbar button, with the inspector glyph. Takes the Button's props, plus:
+
+<PropsTable
+  rows={[
+    { name: "shortcut", type: "string", description: "Toggles the inspector while focus is in the window, in aria-keyshortcuts form, like \"Alt+Meta+I\". None by default." },
+    { name: "children", type: "ReactNode", description: "Replaces the glyph. The button keeps its Show Inspector and Hide Inspector name." },
   ]}
 />
 
@@ -98,12 +155,14 @@ On iPhone, present the inspector's content in a [Sheet](/docs/components/sheet),
 | Attribute | Values |
 | --- | --- |
 | `data-variant` | `edge`, `floating` |
+| `data-collapsed` | Present while a window's inspector is hidden |
+| `data-animating` | Present while it's being shown or hidden |
 
 ### CSS variables
 
 | Variable | macOS | iOS | What it sets |
 | --- | --- | --- | --- |
-| `--mb-inspector-width` | `264px` | `100%` (iPadOS `320px`) | The panel's width |
+| `--mb-inspector-width` | `264px` | `100%` (iPadOS `320px`) | The panel's width. A resizable inspector, or one given a width, sets it on itself |
 | `--mb-inspector-padding` | `16px` | `20px` | Inline padding of the header and sections |
 | `--mb-inspector-header-height` | `44px` | `56px` | The header |
 | `--mb-inspector-title-font`, `--mb-inspector-section-title-font` | headline | title 3 | Title fonts |

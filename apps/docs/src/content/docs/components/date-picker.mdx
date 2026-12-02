@@ -42,6 +42,10 @@ The value is an ISO date string like `"2026-11-14"`, or `null`. Typing a whole d
 - **Every platform.** The calendar shows six weeks so the popover never changes height as you page through months.
 - **Right to left.** The parts keep the direction of the locale that formats them, so a US date reads 11/14/2026 even on a right-to-left page, and Arrow Right moves to the next part on screen. The calendar mirrors with the page.
 
+## Compact width
+
+The field fills the width it's given and keeps its parts on one line. On a small touch screen the calendar arrives in a bottom sheet with a grabber and full-size days rather than a popover; on iPadOS and macOS it's a popover at any window width.
+
 ## Accessibility
 
 - Each part is its own small input, named by its unit; the Field label names the group. Arrow Up and Down step a part, and typing fills it and moves on.

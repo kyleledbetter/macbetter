@@ -31,3 +31,19 @@ test("arrow keys move the choice", async () => {
   await user.keyboard("{ArrowRight}")
   expect(screen.getByRole("radio", { name: "Month" }).getAttribute("aria-checked")).toBe("true")
 })
+
+test("wraps text in a label part that can truncate, and keeps it as the name", () => {
+  render(
+    <SegmentedControl aria-label="Map style" defaultValue="explore">
+      <SegmentedControlItem value="explore">Explore</SegmentedControlItem>
+      <SegmentedControlItem value="satellite" aria-label="Satellite">
+        <svg aria-hidden="true" />
+      </SegmentedControlItem>
+    </SegmentedControl>
+  )
+  const explore = screen.getByRole("radio", { name: "Explore" })
+  expect(explore.querySelector(".mb-segmented-control-label")?.textContent).toBe("Explore")
+  const satellite = screen.getByRole("radio", { name: "Satellite" })
+  expect(satellite.querySelector(".mb-segmented-control-label")).toBeNull()
+  expect(satellite.querySelector("svg")).not.toBeNull()
+})

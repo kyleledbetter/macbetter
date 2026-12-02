@@ -53,6 +53,22 @@ Pass `value` and `onValueChange` to keep the choice in your state. The value is 
 - **Every platform.** The pill slides to the new choice on a snappy spring. The chosen label turns semibold, so the selection reads without color.
 - **Increase Contrast.** The track and the pill get 3:1 edges, as they do in macOS and iOS with Increase Contrast on.
 
+## Compact width
+
+A segmented control doesn't change with the size class. It's as wide as its segments unless you set `block`, and it's never wider than its container: when the segments don't fit, they shrink in proportion to their labels and each label truncates with an ellipsis, as UIKit's does. Icons keep their size, the sliding pill follows the shrunken segment, and the full label stays the segment's accessible name. A truncated label is still hard to read, so keep a phone's segments to short words.
+
+- **Default.** The control is as wide as its labels and centers in its row. Three or four one-word segments, like Day, Week, Month and Year, fit an iPhone in portrait with room to spare (about 240 points at `md`).
+- **`block`.** The segments share the full width equally, as UIKit's segmented control does in a navigation bar or above a list. On an iPhone, use `block` for any control that spans the screen; on iPad and the Mac, leave it off unless the control fills a narrow column. Each segment gives up its side padding before the row runs short, then truncates its label inside its share.
+- **Icons.** Icon-only segments are 18 points on iOS and iPadOS, so even six or seven fit a phone. Give each one an `aria-label`.
+- **Size.** `sm` saves 4 points of height and a little width; the type stays 13 points on touch. It's not a way to fit more segments.
+
+Checked on an iPhone (390 points) and an iPad in portrait (820 points): the controls on this page fit both. Lengthening each label by a word ("Day Overview") overflows both kinds on the iPhone:
+
+- Known gap: a default control wider than its container runs past the screen's edge instead of shrinking, and the segments that don't fit are clipped.
+- Known gap: in a `block` control, labels longer than their equal share overflow into the next segment instead of truncating.
+
+Until those are fixed, keep a phone's segments to about five, with one short word each. When there are more choices or longer names, use a [Select](/docs/components/select) (a pop-up button) or a [Menu](/docs/components/menu) on iPhone, as iOS apps do. For choices that don't fit and should stay visible, put the control in a sideways [Scroll View](/docs/components/scroll-view). To switch between the two by width, use [ViewThatFits](/docs/components/view-that-fits), which shows the segmented control when it fits and the pop-up button when it doesn't.
+
 ## Accessibility
 
 - A segmented control is a radio group: one tab stop, and the arrow keys move and check. Space checks the focused item; Enter submits its form.
@@ -94,6 +110,8 @@ Pass `value` and `onValueChange` to keep the choice in your state. The value is 
 | `data-orientation` | SegmentedControl, indicator | `horizontal`, `vertical` |
 | `data-checked` / `data-unchecked` | SegmentedControlItem | The item's state |
 | `data-disabled` | Both | Present when disabled |
+
+Text you pass to `SegmentedControlItem` is wrapped in `<span class="mb-segmented-control-label">`, the part that truncates. Elements such as icons pass through unchanged.
 
 ### CSS variables
 

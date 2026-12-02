@@ -107,8 +107,15 @@
   translate: -50% -50%;
 }
 
+.mb-tabs-tab-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .mb-tabs-tab-icon {
   display: inline-flex;
+  flex: none;
 }
 
 .mb-tabs-tab-icon :where(svg) {
@@ -229,6 +236,29 @@
 
   .mb-tabs-list[data-orientation="horizontal"] .mb-tabs-tab {
     flex: 1 1 0;
+  }
+
+  /* Plain tabs are a row of chips: past the width of the screen they keep their labels whole
+     and the row scrolls sideways, like the scope bars in iOS apps. The row bleeds out to the
+     hit target's height so the scroller doesn't clip the tabs' hit areas. */
+  .mb-tabs[data-variant="plain"] > .mb-tabs-list[data-orientation="horizontal"] {
+    --mb-tabs-bleed: max(0px, (var(--mb-hit-target) - var(--mb-tabs-height)) / 2);
+
+    height: calc(var(--mb-tabs-height) + var(--mb-tabs-bleed) * 2);
+    margin-block: calc(var(--mb-tabs-bleed) * -1);
+    padding-block: calc(var(--mb-tabs-inset) + var(--mb-tabs-bleed));
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+
+  .mb-tabs[data-variant="plain"] > .mb-tabs-list[data-orientation="horizontal"]::-webkit-scrollbar {
+    display: none;
+  }
+
+  .mb-tabs[data-variant="plain"] > .mb-tabs-list[data-orientation="horizontal"] .mb-tabs-tab {
+    flex: none;
   }
 
   .mb-tabs[data-variant="bordered"] > .mb-tabs-list {

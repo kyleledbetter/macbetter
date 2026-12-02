@@ -54,6 +54,10 @@ A fan is a level control with `steps`, for its discrete speeds, and a segmented 
 - **macOS.** 88 × 224 points, or 56 × 160 at `size="md"`, sized for a popover. There's no hover state: the whole track is the target.
 - **Every platform.** There's no knob. Press anywhere on the track to jump to that level, or drag the fill's edge; the fill follows the pointer one to one. The empty track is dark in both color schemes so a white fill holds 3:1 against it.
 
+## Compact width
+
+The control is a fixed size, 124 by 300 points on iOS and iPadOS, and fits any iPhone. The horizontal variant fills the width it's given. Nothing changes with width.
+
 ## Accessibility
 
 - It's ui-sdk's Slider. The thumb is a native range input, invisible and stretched across the fill's edge, so screen readers on phones adjust it with their own gestures.

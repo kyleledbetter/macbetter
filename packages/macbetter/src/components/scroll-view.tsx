@@ -1,3 +1,5 @@
+"use client"
+
 import {
   ScrollArea,
   ScrollAreaContent,
@@ -8,6 +10,7 @@ import {
 } from "@ui-sdk/react/scroll-area"
 import type * as React from "react"
 import { cx } from "../lib/cx"
+import { PullToRefresh } from "./pull-to-refresh"
 
 type ScrollViewOrientation = "vertical" | "horizontal" | "both"
 
@@ -21,6 +24,12 @@ type ScrollViewProps = Omit<React.ComponentProps<typeof ScrollArea>, "children">
   variant?: "plain" | "bordered"
   /** Props for the element that scrolls, like `tabIndex` or `onScroll`. */
   viewportProps?: React.ComponentProps<typeof ScrollAreaViewport>
+  /** Pull down from the top to refresh, on iOS and iPadOS. Return a promise; the spinner turns until it settles. */
+  onRefresh?: () => unknown
+  /** The shortcut that refreshes while focus is in the view. `null` turns it off. */
+  refreshShortcut?: string | null
+  /** What screen readers hear when a refresh starts. */
+  refreshLabel?: string
 }
 
 /**
@@ -35,6 +44,9 @@ function ScrollView({
   className,
   children,
   viewportProps,
+  onRefresh,
+  refreshShortcut,
+  refreshLabel,
   "aria-label": ariaLabel,
   "aria-labelledby": ariaLabelledby,
   ...props
@@ -57,7 +69,15 @@ function ScrollView({
         className={cx("mb-scroll-view-viewport", viewportClassName)}
         {...viewportRest}
       >
-        <ScrollAreaContent className="mb-scroll-view-content">{children}</ScrollAreaContent>
+        <ScrollAreaContent className="mb-scroll-view-content">
+          {onRefresh ? (
+            <PullToRefresh onRefresh={onRefresh} refreshShortcut={refreshShortcut} refreshLabel={refreshLabel}>
+              {children}
+            </PullToRefresh>
+          ) : (
+            children
+          )}
+        </ScrollAreaContent>
       </ScrollAreaViewport>
       {orientation !== "horizontal" ? (
         <ScrollAreaScrollbar orientation="vertical" className="mb-scroll-view-scrollbar">

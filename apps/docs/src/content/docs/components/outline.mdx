@@ -50,6 +50,10 @@ Selection is single by default, and it follows the arrow keys as in Finder; pass
 - In right-to-left layouts the rows, indent and triangle mirror: a closed triangle points left and turns down when open.
 - The triangle turns with the system's snappy spring, and a branch's rows slide open as its height animates. Reduced motion skips the slide.
 
+## Compact width
+
+Rows fill the width they're given and names truncate before sizes and counts, so an outline fits an iPhone. Each level indents 20 points on iOS, so deep trees lose room quickly on a phone. There's no compact presentation that pushes each folder as its own screen; on an iPhone, prefer a [List](/docs/components/list) in a [Navigation Stack](/docs/components/navigation-bar) for anything more than two levels deep.
+
 ## Accessibility
 
 The outline is a WAI-ARIA tree, from ui-sdk. It has one tab stop.

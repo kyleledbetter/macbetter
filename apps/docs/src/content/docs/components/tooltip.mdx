@@ -38,6 +38,10 @@ For a button whose only job is the hint, `toggleable` opens and closes the toolt
 - **macOS.** A small rectangle of thick material with 6pt corners and 11pt text, below the control, with no arrow. It fades in quickly and out faster.
 - **iOS and iPadOS.** No hover, so a plain tooltip never opens. A `toggleable` one opens on tap with 13pt text.
 
+## Compact width
+
+There's no hover on an iPhone, so a plain tooltip never opens there. Use `toggleable` for help people should reach by tapping, or put the text in the interface. A tooltip that opens stays inside the window at any width.
+
 ## Accessibility
 
 - The tooltip names a trigger that has no name of its own, like an icon button, and describes any other. Set `type` to choose.

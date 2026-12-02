@@ -59,6 +59,10 @@ Glass that is itself a control, like a floating location button, takes `interact
 
 The materials are the same on every platform. Interactive glass flexes on iOS and iPadOS: it swells slightly under a finger, the way Liquid Glass responds to touch. On macOS it brightens on hover and glows a little more on press instead, and never scales.
 
+## Compact width
+
+Glass is a material, not a layout, so it has no width-dependent behavior: a glass surface is as wide as its content or its container. Keep floating glass controls clear of the screen's edges with [SafeArea](/docs/components/safe-area) on a phone.
+
 ## Accessibility
 
 - **Reduce Transparency** turns every material and glass surface opaque: the blur and the highlights go, and the edge stays so the shape still reads.

@@ -73,3 +73,46 @@ test("the spinner is hidden from assistive tech and keeps turning under Reduce M
   expect(spinner.dataset.show).toBe("pending")
   expect(spinner.dataset.motion).toBe("essential")
 })
+
+test("labelVisibility puts the label in a span that still names the button, and shows it as a tooltip", async () => {
+  const user = userEvent.setup()
+  render(
+    <>
+      <Button labelVisibility="never">
+        <svg aria-hidden="true" />
+        Share
+      </Button>
+      <Button labelVisibility="auto">
+        <svg aria-hidden="true" />
+        Download
+      </Button>
+      <Button>
+        <svg aria-hidden="true" />
+        Print
+      </Button>
+    </>
+  )
+
+  const share = screen.getByRole("button", { name: "Share" })
+  expect(share.dataset.labelVisibility).toBe("never")
+  expect(share.querySelector(":scope > .mb-button-label")?.textContent).toBe("Share")
+  expect(screen.getByRole("button", { name: "Download" }).dataset.labelVisibility).toBe("auto")
+  // Without the prop, nothing changes: no span, no attribute.
+  const print = screen.getByRole("button", { name: "Print" })
+  expect(print.querySelector(".mb-button-label")).toBeNull()
+  expect(print.hasAttribute("data-label-visibility")).toBe(false)
+
+  await user.tab()
+  expect(document.activeElement).toBe(share)
+  expect(await screen.findByRole("tooltip")).toHaveProperty("textContent", "Share")
+})
+
+test("a label with no icon never collapses, and says so in development", () => {
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
+  render(<Button labelVisibility="never">Save</Button>)
+  const save = screen.getByRole("button", { name: "Save" })
+  expect(save.hasAttribute("data-label-visibility")).toBe(false)
+  expect(save.querySelector(".mb-button-label")).toBeNull()
+  expect(warn).toHaveBeenCalled()
+  warn.mockRestore()
+})

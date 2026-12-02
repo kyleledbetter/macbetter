@@ -28,6 +28,8 @@ import {
   ListRowAccessory,
   ListRowIcon,
   ListRowSubtitle,
+  ListRowSwipeAction,
+  ListRowSwipeActions,
   ListRowTitle,
   ListRowValue,
   ListSection,
@@ -51,6 +53,32 @@ A row with `href` is a link, and with `render` it's your router's link component
 A checkmark marks the chosen row in a short list of options. Mark the chosen row with `aria-pressed` so it's announced, or use a Radio group when the options belong to a form.
 
 <Demo name="list/choices" platforms={["ios", "macos", "ipados"]} fill />
+
+### Swipe actions
+
+Put `ListRowSwipeActions` inside a row to give it actions behind its leading or trailing edge, as in Mail and Reminders. Swipe the row aside to reveal them: past half their width the row stays open, otherwise it springs back, and a flick carries on at the speed you let go. Tapping an action runs it and closes the row. Only one row in a list is open at a time; tapping anywhere else, scrolling or pressing Escape closes it.
+
+Each `ListRowSwipeAction` takes a `tint` from the system colors and an `icon` drawn above its label. The first action in a group sits at the outer edge. With `allowsFullSwipe`, swiping most of the way across stretches the first action over the whole row, and letting go runs it.
+
+<Demo name="list/swipe-inbox" platforms={["ios", "ipados", "macos"]} fill />
+
+`ListRowSwipeActions` can sit directly in the row or in a component of your own inside it, like `<ItemActions item={item} />`: it hands itself to the row, which draws it at the row's edge and lists its actions in the context menu. Put the `ListRowSwipeAction` elements directly inside `ListRowSwipeActions` (fragments are fine), since the context menu reads their props.
+
+Rows shorter than two lines show an action's icon alone, as UIKit does; the label still names the button. Swipe actions work on rows that are links, buttons, or static rows holding a control like a switch, in every list style. In `inset-grouped` lists the actions are clipped to the group's rounded corners.
+
+<Demo name="list/swipe-variants" platforms={["ios", "macos"]} fill />
+
+### Removing a row
+
+`role="destructive"` makes an action red and, by default, removes the row: the row slides out, collapses, and then your `onAction` runs. Remove the item from your data there. If the row is still in the page once `onAction` finishes (or the promise it returns settles), the removal didn't happen, so the row expands again. That lets an action ask for confirmation or fail without leaving a gap. Pass `removesRow={false}` for a destructive action that keeps the row, like Forget This Network, or `removesRow` for a non-destructive one that removes it, like Archive.
+
+<Demo name="list/swipe-delete" platforms={["ios", "ipados", "macos"]} fill />
+
+### Pull to refresh
+
+Give a list `onRefresh` to refresh it by pulling down from the top, like SwiftUI's `.refreshable`. The spinner fills in spoke by spoke as you pull, starts turning once you pass the threshold, and the content stays down until the promise `onRefresh` returns settles. It works on touch screens on iOS and iPadOS. With a keyboard, Command-R (`refreshShortcut`) does the same while focus is in the list.
+
+<Demo name="list/refresh" platforms={["ios", "ipados"]} fill />
 
 ### How a row lays out its parts
 
@@ -79,6 +107,10 @@ An element that isn't one of these parts lands in the first free cell and can st
 - **iOS and iPadOS.** 17-point text, rows at least 48 points tall, and a 30-point icon tile. The list paints the grouped background and the groups sit on it in the secondary grouped color. Separators start under the title, past an icon tile, artwork or avatar, and run to the trailing edge, as UIKit draws them. Section headers are secondary footnote text, not capitals. A pressed row fills edge to edge and the hairlines around it step aside.
 - **macOS.** The System Settings look: 13-point text, rows 36 points tall (40 with an icon), a 20-point icon tile, and groups drawn as a faint box with a hairline edge on the window background. Separators are inset from both edges and don't skip the icon. Section headers are 13-point semibold in the primary label color, as System Settings sets them.
 - Disclosure chevrons, checkmarks and the info glyph are drawn at each platform's size and weight; checkmarks and the info glyph take the accent color.
+- **Swipe actions on iOS and iPadOS.** A finger swipes the row aside. A drag has to be mostly horizontal before the row takes it, so vertical scrolling stays native, and inside a [navigation stack](/docs/components/navigation-bar) a drag that starts within 20 points of the list's leading edge is left to the stack's back swipe. Actions are 74 points wide, with a 22-point icon over 15-point text on rows of two lines or more.
+- **Swipe actions on macOS.** The mouse doesn't drag rows. A two-finger swipe on the trackpad over a row opens its actions and swipes them closed, as in Mail; it never runs a full swipe, so a stroke's momentum can't fire an action, and it leaves rows inside a horizontal scroller alone. Right-click a row for the same actions in a context menu; the row is ringed in the accent color while its menu is open.
+- **Pull to refresh** is touch only. The list holds the touch at the top, so the browser's own pull-to-refresh and bounce don't fight it; a pull that starts mid-scroll is left to the browser. On macOS there's no pull: use `refreshShortcut`.
+- **Reduced motion.** The row still follows your finger, but it settles, opens, closes and collapses at once instead of springing.
 
 ## Accessibility
 
@@ -87,6 +119,14 @@ An element that isn't one of these parts lands in the first free cell and can st
 - Icon tiles and accessory glyphs are `aria-hidden`.
 - A disabled row's button can't be pressed and its contents dim.
 - Keyboard focus draws the accent ring inside the row, so the group's rounded corners don't clip it.
+- **Swipe actions without swiping.** A row with swipe actions opens a context menu with the same actions, leading first, on right-click, on a long press, and from the keyboard with Shift-F10 or the context-menu key while the row (or the control inside it) has focus. Each action is a real menu item named by its label, and destructive ones are marked as such. Static rows with swipe actions get a tab stop so the keyboard can reach the menu.
+- With focus on the row, Left and Right arrows also open its actions and move between them; Escape, or the arrow back toward the row, closes them and returns focus to the row. Closed actions are `inert`, so Tab skips them.
+- Screen readers hear "Actions available" after the row's name, from `aria-description` (set `actionsDescription` in your language). `aria-actions` isn't supported by today's browsers and screen readers, so the context menu is the way in.
+- A refresh sets `aria-busy` on the list while it runs and announces `refreshLabel` ("Refreshing") through a polite live region.
+
+## Compact width
+
+A list fills whatever width it's given, so it needs no changes at iPhone width: rows wrap their titles and the value truncates before the title does. Inset-grouped lists keep their side margins (16 points on iOS). Swipe actions and pull to refresh are made for this width. Closed actions paint nothing, so no tint shows at a row's edge in a scaled device frame. Known gaps: there's no editing mode with reorder handles or a delete button per row; use swipe actions or the context menu instead.
 
 ## API
 
@@ -95,6 +135,9 @@ An element that isn't one of these parts lands in the first free cell and can st
 <PropsTable
   rows={[
     { name: "variant", type: '"inset-grouped" | "grouped" | "plain"', default: '"inset-grouped"', description: "How the sections are drawn." },
+    { name: "onRefresh", type: "() => unknown", description: "Turns on pull to refresh. Return a promise; the spinner turns until it settles." },
+    { name: "refreshShortcut", type: "string | null", default: '"mod+r"', description: "Refreshes while focus is in the list. mod is Command on Apple platforms. null turns it off." },
+    { name: "refreshLabel", type: "string", default: '"Refreshing"', description: "What screen readers hear when a refresh starts." },
     { name: "...props", type: 'ComponentProps<"div">', description: "Passed to the element." },
   ]}
 />
@@ -115,7 +158,32 @@ An element that isn't one of these parts lands in the first free cell and can st
     { name: "href", type: "string", description: "Makes the row a link." },
     { name: "render", type: "ReactElement | function", description: "Renders the row as another element, like a router link. Makes the row interactive." },
     { name: "onClick", type: "(event) => void", description: "Makes the row a button." },
-    { name: "disabled", type: "boolean", default: "false", description: "Dims the row and stops presses." },
+    { name: "disabled", type: "boolean", default: "false", description: "Dims the row and stops presses, swipes and its context menu." },
+    { name: "actionsDescription", type: "string", default: '"Actions available"', description: "With swipe actions: what screen readers hear after the row's name." },
+  ]}
+/>
+
+### ListRowSwipeActions
+
+<PropsTable
+  rows={[
+    { name: "side", type: '"leading" | "trailing"', default: '"trailing"', description: "The edge the actions sit on. Leading actions show by swiping toward the trailing edge; the sides flip in right-to-left layouts." },
+    { name: "allowsFullSwipe", type: "boolean", default: "false", description: "Swiping most of the way across runs the first action." },
+    { name: "children", type: "ListRowSwipeAction elements", description: "The actions, outermost first. Put them directly inside." },
+  ]}
+/>
+
+### ListRowSwipeAction
+
+<PropsTable
+  rows={[
+    { name: "children", type: "ReactNode", description: "The label. It names the button and its menu item." },
+    { name: "icon", type: "ReactNode", description: "A glyph above the label. Rows shorter than two lines show it alone." },
+    { name: "tint", type: 'SystemColor | "gray" | "accent"', default: '"gray"', description: "The action's color." },
+    { name: "role", type: '"destructive"', description: "Makes the action red and removes the row." },
+    { name: "onAction", type: "() => unknown", description: "Runs the action, from a tap, a full swipe or the context menu. May return a promise." },
+    { name: "removesRow", type: "boolean", default: 'role === "destructive"', description: "The row slides out and collapses before onAction runs, and comes back if it's still in the page afterward." },
+    { name: "disabled", type: "boolean", default: "false", description: "The action can't run, from the button, a full swipe or the menu." },
   ]}
 />
 
@@ -138,6 +206,16 @@ An element that isn't one of these parts lands in the first free cell and can st
 | `data-interactive` | `.mb-list-row` | The row is a link or a button. |
 | `data-disabled` | `.mb-list-item` | The row is disabled. |
 | `data-color` | `.mb-list-row-icon` | The tile's color. |
+| `data-swipeable` | `.mb-list-item` | The row has swipe actions. |
+| `data-swipe` | `.mb-list-item` | `start` or `end`: the side showing, while swiping or open. |
+| `data-swiping` | `.mb-list-item` | A finger is moving the row. |
+| `data-full` | `.mb-list-item` | Letting go now would run a full swipe. |
+| `data-removing` | `.mb-list-item` | `start`, `end` or `collapse`: the row is leaving. |
+| `data-side`, `data-full-swipe`, `inert` | `.mb-list-swipe-actions` | `start` (leading) or `end` (trailing); full swipe allowed; hidden actions are inert. |
+| `data-tint`, `data-role`, `data-first` | `.mb-list-swipe-action` | The color, `destructive`, and the outermost action. |
+| `--swipe-x` | `.mb-list-item` | How far the row has moved, in pixels, positive to the right. Set by ui-sdk. |
+| `--mb-list-swipe-action-width`, `--mb-list-swipe-font`, `--mb-list-swipe-icon` | platform | An action's minimum width, label font and icon size. |
+| `--mb-list-row-swipe-bg` | `.mb-list-item` | The opaque fill a swipeable row is painted with. Override it if you change the list's background. |
 | `data-type` | `.mb-list-row-accessory` | `disclosure`, `checkmark` or `info`. |
 | `--mb-list-row-height`, `--mb-list-row-height-icon` | platform | Minimum row heights. |
 | `--mb-list-row-padding-inline` | platform | Leading and trailing padding, which the headers and footers share. |

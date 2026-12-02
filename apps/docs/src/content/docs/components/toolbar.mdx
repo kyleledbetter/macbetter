@@ -25,6 +25,8 @@ import {
   Toolbar,
   ToolbarButton,
   ToolbarGroup,
+  ToolbarItem,
+  ToolbarMenu,
   ToolbarSearchField,
   ToolbarSeparator,
   ToolbarSpacer,
@@ -48,12 +50,73 @@ Put the toolbar in a [window's](/docs/components/window) title bar. `ToolbarTitl
 
 <Demo name="toolbar/floating" platforms={["ios"]} wallpaper height={720} />
 
+### Overflow
+
+When a window narrows, the toolbar gives up room in a fixed order, as `NSToolbar` does: the search field folds into a magnifying glass, then labels hide beside their icons, then items move into a More menu at the trailing end, and last the title truncates. Widen it and everything comes back in reverse. Drag the slider to see it.
+
+<Demo name="toolbar/overflow" platforms={["macos", "ipados"]} wallpaper />
+
+Mark each item with `overflow`:
+
+- `never` (the default) keeps the item in the bar. Nothing changes unless you set something else.
+- `auto` moves it into More when the bar runs out of room.
+- `always` keeps it in More, for commands people need now and then, like Print.
+
+Items with `auto` move lowest `priority` first, and among equal priorities, the one nearest the trailing end first. `priority` is a number, 0 by default; give an item a higher one to keep it longer.
+
+In More, each item becomes a real menu row with the same name, icon, disabled state and action. A button becomes a menu item, a toggle a checkbox, a toggle group a radio group (checkboxes with `multiple`), a group of buttons a run of rows under the group's name, and a `ToolbarMenu` a submenu with the same items. For anything else, wrap it in `ToolbarItem` and give it `overflowItem`, the row to show in its place:
+
+```tsx
+<ToolbarItem
+  overflow="auto"
+  overflowItem={
+    <MenuRadioGroup value={zoom} onValueChange={setZoom}>
+      <MenuGroupLabel>Zoom</MenuGroupLabel>
+      <MenuRadioItem value="fit">Fit</MenuRadioItem>
+      <MenuRadioItem value="100">100%</MenuRadioItem>
+    </MenuRadioGroup>
+  }
+>
+  <SegmentedControl …/>
+</ToolbarItem>
+```
+
+Every overflow item takes `overflowItem`, to replace the row it would get. The search field never moves into More: it folds into its magnifying glass, which opens back into a field when you focus it.
+
+The bar measures its own width, not the window's, so it works in a narrow pane. Give it room to fill: put it straight in `WindowTitlebar` or another container with a width, not in a box that's only as wide as its content.
+
+### Labels beside icons
+
+Give a button an icon and a text label, and set `labelVisibility`: `always` shows the label, `never` shows only the icon, and `auto` shows the label until the bar runs short, then hides every `auto` label at once before anything moves into More. A hidden label still names the button for screen readers and appears as a tooltip on hover and focus. Set `labelVisibility` on the `Toolbar` to change the default for all its items.
+
+```tsx
+<ToolbarButton overflow="auto" labelVisibility="auto">
+  <ShareIcon aria-hidden="true" />
+  Share
+</ToolbarButton>
+```
+
+### Menus in the toolbar
+
+`ToolbarMenu` is a pull-down in the bar: give it a `label`, an optional `icon`, and the menu's items as children. Handle choices with `onAction` or each item's `onSelect`. In More it becomes a submenu, and its actions still reach `onAction`. Its items render in both places, so keep checkbox and radio state in your own hands with `checked` and `value`.
+
+### On iPhone
+
+A floating toolbar overflows the same way, into a More button with an ellipsis that opens its menu above the bar.
+
+<Demo name="toolbar/floating-overflow" platforms={["ios"]} wallpaper />
+
 ## Platform behavior
 
 - **macOS**: 28 point buttons with a soft fill under the pointer and a darker one when pressed. Symbols are secondary gray and darken on hover. Clusters sit in a recessed capsule, and a chosen toggle in a cluster is raised.
-- **Narrow windows**: the search field gives up its width first. Below about 100 points it folds into a magnifying glass, which opens back into a field when focused. Only after that does a long title truncate.
+- **Narrow windows**: the search field gives up its width first. Below about 100 points it folds into a magnifying glass, which opens back into a field when focused. Then `auto` labels hide, then `auto` items move into More, and only after that does a long title truncate. The title never takes more than 40% of the bar.
+- **More**: a double chevron (») at the trailing end on macOS, as in a Mac toolbar's overflow, and an ellipsis on iOS and iPadOS. It appears only while something is in it, and its menu is the platform's menu: compact rows on the Mac, full-width rows on touch.
 - **Right to left**: the toolbar mirrors. Mark directional symbols, like Back and Forward chevrons, with `data-mirror` and they point the other way.
 - **iOS and iPadOS**: 44 point targets with no hover. Buttons give slightly under the finger. Plain toolbar buttons take the accent color; floating capsules keep the label color, so the glass carries the emphasis.
+
+## Compact width
+
+At iPhone width, use `variant="floating"` at the bottom of the screen with three to five items, and mark the rest `overflow="auto"` or `"always"` so they collapse into More rather than clip. In a unified toolbar, give secondary items `overflow="auto"` and labeled buttons `labelVisibility="auto"`; the bar works out what fits from its own width, so it adapts in a narrow pane of a wide window too. Known gaps: the server renders every `auto` item, so a page that loads already narrow shows them for a moment before hydration moves them; and a toolbar inside a container that's only as wide as its content never overflows, because it never runs short.
 
 ## Accessibility
 
@@ -61,6 +124,8 @@ Put the toolbar in a [window's](/docs/components/window) title bar. `ToolbarTitl
 - Name the toolbar with `aria-label`, and give every icon-only button its own.
 - Separators and the flexible space are hidden from assistive technology; groups are named with `aria-label`.
 - The search field keeps the arrow keys while its caret moves, and moves on at either end.
+- More is named "More" (set `moreLabel` to translate it) and is one more stop for the arrow keys; Down or Enter opens it. Items in More are out of the arrow-key order and hidden from assistive technology in the bar, and appear as menu rows instead. If the item that has focus moves into More as the window narrows, focus moves to More.
+- A label hidden by `labelVisibility` still names its button, and shows as a tooltip on hover and keyboard focus.
 
 ## API
 
@@ -72,8 +137,40 @@ Put the toolbar in a [window's](/docs/components/window) title bar. `ToolbarTitl
     { name: "orientation", type: '"horizontal" | "vertical"', default: '"horizontal"', description: "Which arrow keys move between items." },
     { name: "loop", type: "boolean", description: "Whether the arrow keys wrap from the last item to the first." },
     { name: "disabled", type: "boolean", description: "Disables every item. They stay focusable." },
+    { name: "labelVisibility", type: '"always" | "auto" | "never"', default: '"always"', description: "The default for items that don't set their own." },
+    { name: "moreLabel", type: "string", default: '"More"', description: "Names the More button." },
   ]}
 />
+
+### Overflow and label props
+
+`ToolbarButton`, `ToolbarLink`, `ToolbarToggle`, `ToolbarGroup`, `ToolbarToggleGroup`, `ToolbarMenu` and `ToolbarItem` take these. Inside a group, only the group's own `overflow` counts.
+
+<PropsTable
+  rows={[
+    { name: "overflow", type: '"never" | "auto" | "always"', default: '"never"', description: "Stays in the bar, moves into More when room runs out, or lives in More." },
+    { name: "priority", type: "number", default: "0", description: "Higher stays in the bar longer. Ties move from the trailing end first." },
+    { name: "overflowItem", type: "ReactNode", description: "The item's row in More, in place of the one derived from it. Required for ToolbarItem." },
+    { name: "labelVisibility", type: '"always" | "auto" | "never"', default: "the toolbar's", description: "Whether a button with an icon shows its text label. Not on groups or ToolbarItem." },
+  ]}
+/>
+
+### ToolbarMenu
+
+<PropsTable
+  rows={[
+    { name: "label", type: "string", description: "Names the menu, on its button and as its row in More. Required." },
+    { name: "icon", type: "ReactNode", description: "A symbol before the label." },
+    { name: "indicator", type: "boolean", default: "true", description: "Shows the pull-down chevron." },
+    { name: "disabled", type: "boolean", description: "Stops the menu from opening." },
+    { name: "onAction", type: "(value, details) => void", description: "Runs for every item chosen, from the bar or from More." },
+    { name: "children", type: "ReactNode", description: "The menu's items." },
+  ]}
+/>
+
+### ToolbarItem
+
+Wraps any control so it can move into More. It renders a `div` and takes its props, plus `overflow`, `priority` and `overflowItem`. Without `overflowItem` it stays in the bar. Don't put toolbar buttons inside it.
 
 ### ToolbarButton, ToolbarLink, ToolbarToggle
 
@@ -107,6 +204,12 @@ It takes the rest of an `input`'s props, like `value` and `onChange`.
 | `data-pressed` | `.mb-toolbar-button` | A toggle that's on. |
 | `data-disabled` | items and groups | Unavailable, still focusable. |
 | `data-mirror` | an `svg` in `.mb-toolbar-button` | Set it yourself on a directional symbol to flip it in right to left. |
+| `data-overflow` | an item | `auto` or `always`, on an item that can move into More. |
+| `data-overflowed` | an item | Present while the item is in More. It stays in the page, hidden, so its own state and action keep working. |
+| `data-label-visibility`, `data-label-hidden` | `.mb-toolbar-button` | The item's setting, and present while its label is hidden. |
+| `data-toolbar-more` | `.mb-toolbar-more` | The More button. |
+| `data-measuring` | `.mb-toolbar` | Set for a moment while the bar measures its items. Never painted. |
+| `--mb-toolbar-item-min-width` | inherited | The narrowest item, and the width More takes. |
 | `--mb-toolbar-item-height` | inherited | 28 points on macOS, 44 on touch. |
 | `--mb-toolbar-icon-size` | inherited | 16 points on macOS, 22 on touch. |
 | `--mb-toolbar-floating-height` | inherited | Height of the floating capsules. |

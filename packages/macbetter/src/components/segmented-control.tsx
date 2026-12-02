@@ -5,6 +5,7 @@ import {
 } from "@ui-sdk/react/segmented-control"
 import type * as React from "react"
 import { cx } from "../lib/cx"
+import { wrapText } from "../lib/text-label"
 
 type SegmentedControlProps = Omit<React.ComponentProps<typeof SegmentedControlPrimitive>, "children"> & {
   children?: React.ReactNode
@@ -29,9 +30,14 @@ function SegmentedControl({ size = "md", block, className, children, ...props }:
 
 function SegmentedControlItem({
   className,
+  children,
   ...props
 }: React.ComponentProps<typeof SegmentedControlItemPrimitive>) {
-  return <SegmentedControlItemPrimitive className={cx("mb-segmented-control-item", className)} {...props} />
+  return (
+    <SegmentedControlItemPrimitive className={cx("mb-segmented-control-item", className)} {...props}>
+      {wrapText(children, "mb-segmented-control-label")}
+    </SegmentedControlItemPrimitive>
+  )
 }
 
 export { SegmentedControl, SegmentedControlItem }

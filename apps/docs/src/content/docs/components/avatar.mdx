@@ -61,6 +61,10 @@ When pressing an avatar opens a profile or an account menu, render it as a butto
 
 Avatars look the same on every platform: the sizes are absolute, because a photo's size follows the layout around it rather than the platform's text size. Pick a larger size on iOS and iPadOS rows, which are taller. A pressed avatar button dims, as image buttons do on every Apple platform.
 
+## Compact width
+
+Avatars are fixed sizes and don't change with width. A row of many avatars doesn't wrap or shrink on its own: wrap it with `flex-wrap`, or use an `AvatarGroup`, which overlaps its avatars and stays narrow on a phone.
+
 ## Accessibility
 
 - The image's alt text and the fallback's hidden text both come from `name`, so the person is named while the image loads and after it fails. The initials themselves are hidden from screen readers.

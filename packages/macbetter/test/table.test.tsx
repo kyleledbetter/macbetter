@@ -38,7 +38,8 @@ test("without selection it is a native table with macbetter's classes", () => {
   render(<Files alternating />)
   const table = screen.getByRole("table", { name: "Files" })
   expect(table.tagName).toBe("TABLE")
-  expect(table.getAttribute("role")).toBeNull()
+  // Explicit, so the table stays a table to assistive technology when compact width stacks its rows.
+  expect(table.getAttribute("role")).toBe("table")
   expect(table.className).toBe("mb-table")
   expect(table.hasAttribute("data-alternating")).toBe(true)
   expect(screen.getAllByRole("row")[1].getAttribute("aria-selected")).toBeNull()
@@ -161,4 +162,58 @@ test("a controlled sort only changes when the caller says so", async () => {
   await user.click(screen.getByRole("button", { name: "Size" }))
   expect(onSortChange).toHaveBeenCalledWith({ column: "size", direction: "ascending" }, expect.anything())
   expect(size.getAttribute("aria-sort")).toBe("descending")
+})
+
+test("cells carry their column's name and priority for stacked rows", () => {
+  const { container } = render(<Files />)
+  const frame = container.firstElementChild as HTMLElement
+  expect(frame.className).toBe("mb-table-container")
+  expect(frame.dataset.compact).toBe("auto")
+  const cells = screen.getAllByRole("cell").slice(0, 3)
+  expect(cells.map((cell) => [cell.dataset.label, cell.dataset.priority])).toEqual([
+    ["Name", "primary"],
+    ["Size", "detail"],
+    ["Kind", "detail"],
+  ])
+  expect(screen.getAllByRole("row")[1].getAttribute("role")).toBe("row")
+})
+
+test("compact scroll keeps the bare table, and a column can be hidden or made secondary", () => {
+  const { container } = render(
+    <Table aria-label="Devices" compact="scroll">
+      <TableHeader>
+        <TableColumn>Device</TableColumn>
+        <TableColumn priority="secondary">Model</TableColumn>
+        <TableColumn priority="hidden" label="Last seen">
+          Seen
+        </TableColumn>
+      </TableHeader>
+      <TableBody>
+        <TableRow value="mac">
+          <TableCell>Studio Mac</TableCell>
+          <TableCell>Desktop</TableCell>
+          <TableCell>Today</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
+  )
+  expect((container.firstElementChild as HTMLElement).tagName).toBe("TABLE")
+  expect(screen.getAllByRole("cell").map((cell) => cell.dataset.priority)).toEqual(["primary", "secondary", "hidden"])
+  expect(screen.getByText("Today").dataset.label).toBe("Last seen")
+})
+
+test("the compact sort menu sorts through the table's own sort", async () => {
+  const user = userEvent.setup()
+  const onSortChange = vi.fn()
+  render(<Files defaultSort={{ column: "name", direction: "ascending" }} onSortChange={onSortChange} />)
+  await user.click(screen.getByRole("button", { name: "Sort by Name" }))
+  await user.click(screen.getByRole("menuitemradio", { name: "Size" }))
+  expect(onSortChange).toHaveBeenLastCalledWith({ column: "size", direction: "ascending" }, expect.anything())
+  expect(screen.getByRole("columnheader", { name: "Size" }).getAttribute("aria-sort")).toBe("ascending")
+  expect(screen.queryByRole("menu")).toBeNull()
+
+  screen.getByRole("button", { name: "Sort by Size" }).focus()
+  await user.keyboard("{Enter}")
+  await user.keyboard("{End}{Enter}")
+  expect(onSortChange).toHaveBeenLastCalledWith({ column: "size", direction: "descending" }, expect.anything())
 })

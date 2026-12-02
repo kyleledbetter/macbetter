@@ -61,6 +61,10 @@ On iOS the composer floats over the bottom of the thread on Liquid Glass. Put a 
 - **iOS.** The column fills the screen with 16-point margins. The scroll button is 40 points, inside a 44-point hit area.
 - **Every platform.** The jump button is a Liquid Glass circle, the only translucent part of the thread: messages use plain fills.
 
+## Compact width
+
+The thread's column is up to 720 points on macOS and 760 on iPadOS and fills the screen on iOS with 16-point margins; narrower windows shrink it. Bubbles are at most 75% of the column, and wide tables and code scroll inside their blocks, so nothing widens the thread on a phone. Use `floating` on the prompt input to float it above the home indicator.
+
 ## Accessibility
 
 - `ChatViewport` is a `log` with polite announcements, named "Conversation" unless you pass `aria-label`. Name it after the conversation when you can.

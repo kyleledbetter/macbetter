@@ -48,11 +48,56 @@
   text-align: start;
 }
 
-.mb-window > .mb-inspector[data-variant="edge"] {
+:is(.mb-window, .mb-navigation-split-view-column-inner) > .mb-inspector[data-variant="edge"] {
   box-shadow: inset var(--mb-hairline) 0 0 var(--mb-separator);
 }
 
-:where([dir="rtl"]) .mb-window > .mb-inspector[data-variant="edge"] {
+/*
+ * Collapsed: the column closes with the smooth spring and the content leaves with its leading edge.
+ * Only Show and Hide animate; a drag or a key moves the column at once.
+ */
+:is(.mb-window, .mb-navigation-split-view-column-inner) > .mb-inspector[data-variant="edge"][data-collapsed] {
+  width: 0;
+  visibility: hidden;
+}
+
+:is(.mb-window, .mb-navigation-split-view-column-inner) > .mb-inspector[data-variant="edge"][data-animating] {
+  transition:
+    width var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    visibility 0s;
+}
+
+:is(.mb-window, .mb-navigation-split-view-column-inner) > .mb-inspector[data-variant="edge"][data-animating][data-collapsed] {
+  transition:
+    width var(--mb-spring-smooth-duration) var(--mb-spring-smooth),
+    visibility 0s linear var(--mb-spring-smooth-duration);
+}
+
+:is(.mb-window, .mb-navigation-split-view-column-inner) > .mb-inspector[data-variant="edge"]:is([data-collapsed], [data-animating]) > * {
+  flex: none;
+  align-self: flex-start;
+  width: var(--mb-inspector-width);
+}
+
+:is(.mb-window, .mb-navigation-split-view-column-inner) > .mb-inspector[data-variant="edge"][data-collapsed] > * {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(:root:not([data-motion="full"])) :is(.mb-window, .mb-navigation-split-view-column-inner) > .mb-inspector[data-variant="edge"][data-animating] {
+    transition:
+      width 0s,
+      visibility 0s;
+  }
+
+  :where(:root:not([data-motion="full"])) :is(.mb-window, .mb-navigation-split-view-column-inner) > .mb-inspector[data-variant="edge"][data-animating][data-collapsed] {
+    transition:
+      width 0s linear 150ms,
+      visibility 0s linear 150ms;
+  }
+}
+
+:where([dir="rtl"]) :is(.mb-window, .mb-navigation-split-view-column-inner) > .mb-inspector[data-variant="edge"] {
   box-shadow: inset calc(-1 * var(--mb-hairline)) 0 0 var(--mb-separator);
 }
 
@@ -119,7 +164,43 @@
   grid-column: -2 / -1;
 }
 
-.mb-window > .mb-inspector[data-variant="floating"] {
+:is(.mb-window, .mb-navigation-split-view-column-inner) > .mb-inspector[data-variant="floating"] {
+  z-index: 2;
+  justify-self: end;
+  margin: var(--mb-inspector-floating-inset);
+  margin-block-start: calc(var(--mb-inspector-floating-inset) / 2);
+}
+
+/*
+ * In a split view's detail column. Edge: a column beside the body, below the detail's bar, which
+ * runs over it as the window's toolbar does. Floating: over the body.
+ */
+.mb-navigation-split-view-column-inner:has(> .mb-inspector) {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.mb-navigation-split-view-column-inner:has(> .mb-inspector) > .mb-navigation-split-view-bar {
+  grid-column: 1 / -1;
+}
+
+.mb-navigation-split-view-column-inner:has(> .mb-inspector) > .mb-navigation-split-view-column-body {
+  grid-row: 2;
+  grid-column: 1;
+}
+
+.mb-navigation-split-view-column-inner:has(> .mb-inspector[data-variant="floating"]) > .mb-navigation-split-view-column-body {
+  grid-column: 1 / -1;
+}
+
+.mb-navigation-split-view-column-inner > .mb-inspector[data-variant] {
+  grid-row: 2;
+  grid-column: -2 / -1;
+}
+
+.mb-navigation-split-view-column-inner > .mb-inspector[data-variant="floating"] {
   z-index: 2;
   justify-self: end;
   margin: var(--mb-inspector-floating-inset);
@@ -229,7 +310,7 @@
     --mb-inspector-padding: 0px;
   }
 
-  .mb-window > .mb-inspector[data-variant="edge"] {
+  :is(.mb-window, .mb-navigation-split-view-column-inner) > .mb-inspector[data-variant="edge"] {
     --mb-inspector-bg: var(--mb-bg);
     --mb-inspector-padding: 20px;
   }

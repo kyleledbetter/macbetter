@@ -35,6 +35,17 @@ import { SearchField } from "macbetter/search-field"
 - **iPadOS and iOS.** A gray capsule, 36 points tall, with a 16-point magnifier and 17-point text, as in a navigation bar's search.
 - **Every platform.** The clear button appears with a small spring once there's text, and the browser's own cancel button is hidden so there's only one.
 
+## Compact width
+
+The field fills the width it's given, on every platform, so it adapts to an iPhone with no props. Checked on an iPhone (390 points) and an iPad in portrait (820 points):
+
+- **Width.** It takes the full width of its container; the magnifier and the clear button keep their size and the text area takes the rest. Long queries scroll inside the field, and the clear button stays put.
+- **Height.** The platform sets it, not the width: 36 points on iOS and iPadOS, like UIKit's search bar, with `lg` at 44 points for a page whose main job is search.
+- **In a toolbar.** `ToolbarSearchField` folds into a magnifying glass button when its [toolbar](/docs/components/toolbar#overflow) runs short, before any item moves into More, and opens back into a field when you focus it. That's how to keep search in a Mac window that someone drags narrow.
+- **On iPhone.** Put the field at the top of the list it searches, under a [navigation bar](/docs/components/navigation-bar), full width, with 16 points of margin on each side. Pair it with a [Filter Menu](/docs/components/filter-menu) in a row, as Mail does: the field shrinks to make room for the button.
+
+Known gaps: iOS shows a Cancel button beside a focused search bar that dismisses the keyboard and clears the query; macbetter doesn't draw one, so add a plain `Button` beside the field if your search takes over the screen. There's no scope bar under the field and no search bar that hides in the navigation bar until you pull down; put a [Segmented Control](/docs/components/segmented-control) under the field for scopes.
+
 ## Accessibility
 
 - The input has the `searchbox` role and asks touch keyboards for a Search key.

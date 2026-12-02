@@ -2,34 +2,117 @@
 
 import * as React from "react"
 import { cx, join } from "../lib/cx"
+import { PaneToggle, type PaneToggleProps } from "../lib/pane-toggle"
+import { useWindowPane, useWindowStore } from "../lib/window-pane"
 import { Button, type ButtonProps } from "./button"
+import type { WindowPaneProps } from "./window"
 
 const InspectorContext = React.createContext<string | undefined>(undefined)
 
-type InspectorProps = React.ComponentProps<"aside"> & {
-  /**
-   * `edge` is a column at the window's trailing edge with a hairline before it. `floating` is a
-   * rounded pane of material that floats over the content.
-   */
-  variant?: "edge" | "floating"
-}
+type InspectorProps = React.ComponentProps<"aside"> &
+  WindowPaneProps & {
+    /**
+     * `edge` is a column at the window's trailing edge with a hairline before it. `floating` is a
+     * rounded pane of material that floats over the content.
+     */
+    variant?: "edge" | "floating"
+  }
 
 /**
  * A trailing panel with details about the selected content, like SwiftUI's inspector. Put it in a
- * Window after WindowBody. It's a complementary landmark named by its InspectorTitle.
+ * Window after WindowBody, or in a NavigationSplitViewDetail's `inspector`. It's a complementary
+ * landmark named by its InspectorTitle.
  */
-function Inspector({ variant = "edge", className, "aria-label": label, ...props }: InspectorProps) {
+function Inspector({
+  variant = "edge",
+  resizable = false,
+  defaultWidth,
+  minWidth = 220,
+  maxWidth = 400,
+  collapsible = true,
+  width,
+  onWidthChange,
+  collapsed,
+  defaultCollapsed = false,
+  onCollapsedChange,
+  autoSaveId,
+  dividerLabel = "Resize inspector",
+  id: idProp,
+  className,
+  ref,
+  "aria-label": label,
+  ...props
+}: InspectorProps) {
   const titleId = React.useId()
+  const id = idProp ?? `mb-inspector${titleId.replace(/:/g, "")}`
+  // Only an edge inspector inside a window takes part in the window's layout.
+  // In a split view's detail column, the column is the window it takes part in.
+  const inWindow = useWindowStore("inspector") !== null && variant === "edge"
+  const pane = useWindowPane({
+    side: "inspector",
+    id,
+    property: "--mb-inspector-width",
+    resizable: resizable && inWindow,
+    defaultWidth: defaultWidth ?? 264,
+    explicitWidth: inWindow && (defaultWidth !== undefined || width !== undefined),
+    minWidth,
+    maxWidth,
+    collapsible: collapsible && inWindow,
+    width,
+    onWidthChange,
+    collapsed,
+    defaultCollapsed,
+    onCollapsedChange,
+    autoSaveId,
+    dividerLabel,
+    overlay: false,
+  })
+  const attach = React.useCallback(
+    (node: HTMLElement | null) => {
+      pane.ref(node)
+      if (typeof ref === "function") ref(node)
+      else if (ref) ref.current = node
+    },
+    [pane.ref, ref]
+  )
   return (
     <InspectorContext.Provider value={titleId}>
       <aside
+        ref={attach}
+        id={id}
         aria-label={label}
         aria-labelledby={label ? undefined : titleId}
         data-variant={variant}
+        data-collapsed={pane.collapsed ? "" : undefined}
+        data-motion={inWindow ? "essential" : undefined}
         className={join("mb-inspector", className)}
         {...props}
+        style={pane.style ? { ...pane.style, ...props.style } : props.style}
       />
+      {pane.resizer}
     </InspectorContext.Provider>
+  )
+}
+
+type InspectorToggleProps = PaneToggleProps & {
+  /** A key combination in `aria-keyshortcuts` form, like `Alt+Meta+I`. None by default: there's no single standard. */
+  shortcut?: string
+}
+
+/**
+ * Shows and hides the window's inspector. Put it at the trailing end of the title bar, or in the
+ * toolbar of a NavigationSplitViewDetail that has an `inspector`, where in compact width it opens the inspector's sheet.
+ */
+function InspectorToggle({ shortcut, ...props }: InspectorToggleProps) {
+  return (
+    <PaneToggle
+      side="inspector"
+      shortcut={shortcut}
+      showLabel="Show Inspector"
+      hideLabel="Hide Inspector"
+      trailing
+      {...props}
+    />
   )
 }
 
@@ -99,5 +182,6 @@ export {
   InspectorSection,
   InspectorSectionTitle,
   InspectorTitle,
+  InspectorToggle,
 }
-export type { InspectorProps, InspectorSectionTitleProps }
+export type { InspectorProps, InspectorSectionTitleProps, InspectorToggleProps }

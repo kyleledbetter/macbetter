@@ -1,0 +1,160 @@
+export const metadata = {
+  title: "Recipes",
+  description: "Common iOS patterns built from macbetter components, with the code: filters, collapsible sections, toolbar overflow, list and detail, tab bars, safe areas, large titles, swipe actions and pull to refresh.",
+}
+
+# Recipes
+
+<Lead>Common iOS patterns built from macbetter components, each with a live preview and the code to copy. Switch a preview to iOS to see the phone layout.</Lead>
+
+Each recipe uses components that adapt on their own, so the same code works on a Mac, an iPad and an iPhone. [Responsive layout](/docs/responsive) explains the size classes behind them.
+
+## One app on a Mac, an iPad and an iPhone
+
+A `TabView` lists the app's sections once. On the Mac and the iPad it draws a sidebar; on the iPhone, a tab bar. Each section is a `NavigationStack` with a large title, so the iPhone gets its own navigation without a second tree.
+
+<Demo name="tab-view/devices" platforms={["macos"]} wallpaper hideCode />
+
+```tsx
+<TabView aria-label="Mailboxes" value={mailbox} onValueChange={setMailbox}>
+  <Tab value="inbox" label="Inbox" icon={<InboxIcon />} badge={12}>
+    <NavigationStack>
+      <NavigationBar title="Inbox" largeTitle />
+      <MessageList mailbox="inbox" />
+    </NavigationStack>
+  </Tab>
+  <Tab value="drafts" label="Drafts" icon={<FileIcon />} badge={2}>
+    …
+  </Tab>
+</TabView>
+```
+
+The preview's code button shows the whole example. When a section is a hierarchy, like mailboxes and then messages, put a `NavigationSplitView` in it instead of a stack. See [list and detail](#list-and-detail-that-push-on-a-phone) below.
+
+## A filter button with a summary line
+
+Put a `FilterMenu` beside the search field and a `FilterMenuSummary` under it, as Mail does. The button tints and shows a count while a filter is on, the menu has a Clear Filters item, and the summary says what's filtered in one line, so people know why the list is short.
+
+<Demo name="filter-menu/basic" />
+
+On wider screens, `presentation="auto"` shows each group as a chip in regular width and the single button in compact width. [Filter Menu](/docs/components/filter-menu#chips) has the chip layout.
+
+## Sections that start closed on a phone
+
+A chart's legend or a block of secondary detail is useful at a glance on an iPad and in the way on an iPhone. `defaultOpen="regular"` opens a `Disclosure` in regular width and closes it in compact width, with no flash of open content on a phone's first paint. Once someone opens or closes it, it stays as they left it.
+
+<Demo name="disclosure/size-class" platforms={["ipados"]} wallpaper />
+
+```tsx
+<Disclosure defaultOpen="regular">
+  <DisclosureButton>Legend</DisclosureButton>
+  <DisclosureContent>…</DisclosureContent>
+</Disclosure>
+```
+
+## Toolbar items that collapse
+
+Mark secondary toolbar items `overflow="auto"` and labeled buttons `labelVisibility="auto"`. As the bar narrows, the search field folds into a button, then labels hide beside their icons, then items move into a More menu, lowest `priority` first. Drag the slider to see it.
+
+<Demo name="toolbar/overflow" platforms={["macos", "ipados"]} wallpaper />
+
+On an iPhone, use a floating toolbar at the bottom with three to five items. It overflows into a More button the same way.
+
+<Demo name="toolbar/floating-overflow" platforms={["ios"]} wallpaper />
+
+A `Button` or `MenuTrigger` outside a toolbar takes the same `labelVisibility="auto"`, following the size class instead of the bar's width. [Button](/docs/components/button#icon-only-in-compact-width) and [Menu](/docs/components/menu#icon-only-triggers) have the details.
+
+## List and detail that push on a phone
+
+`NavigationSplitView` shows a list and its detail side by side when there's room. Below 744 points of its own width it becomes a push stack: choosing a message pushes it, with a back button named after the list, and a swipe from the leading edge goes back. The selection is the only state, so turning an iPad or narrowing a window keeps your place.
+
+<Demo name="navigation-split-view/devices" platforms={["ipados", "ios"]} height={560} />
+
+```tsx
+<NavigationSplitView
+  contentSelection={messageId}
+  onContentSelectionChange={setMessageId}
+  sidebarSelection={mailbox}
+  onSidebarSelectionChange={setMailbox}
+>
+  <NavigationSplitViewSidebar title="Mailboxes"><Mailboxes /></NavigationSplitViewSidebar>
+  <NavigationSplitViewContent title="Inbox"><Inbox /></NavigationSplitViewContent>
+  <NavigationSplitViewDetail title={message?.subject}><Message id={messageId} /></NavigationSplitViewDetail>
+</NavigationSplitView>
+```
+
+[Navigation Split View](/docs/components/navigation-split-view#compact-width) shows how to replace a hand-built list and detail with it.
+
+## A tab bar with badges over your own routes
+
+When your router renders the pages, use a `TabBarList` on its own: no panels, each item a link, with a `badge` like a sidebar row's. It sits at the bottom of its parent and sets `--mb-content-inset-bottom` there, so a navigation stack scrolls its last row clear of the bar.
+
+<Demo name="tab-bar/standalone" platforms={["ios"]} wallpaper height={720} />
+
+```tsx
+"use client"
+
+import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { TabBarItem, TabBarList } from "macbetter/tab-bar"
+
+export function AppTabBar() {
+  const section = usePathname().split("/")[1]
+  return (
+    <TabBarList aria-label="Mail" value={section}>
+      <TabBarItem value="inbox" render={<Link href="/inbox" />} icon={<InboxIcon />} badge={12}>
+        Inbox
+      </TabBarItem>
+      <TabBarItem value="calendar" render={<Link href="/calendar" />} icon={<CalendarIcon />}>
+        Calendar
+      </TabBarItem>
+    </TabBarList>
+  )
+}
+```
+
+If the app should show a sidebar on an iPad and a Mac, use a [Tab View](/docs/components/tab-view#with-a-router) instead: it takes the same badges and draws a tab bar only in compact width, with a More tab for sections that don't fit.
+
+<Demo name="tab-view/more" platforms={["ios"]} wallpaper height={720} />
+
+## Safe areas
+
+Wrap edge-to-edge content in `SafeArea` to keep it clear of the Dynamic Island, the home indicator and the rounded corners. Pad only the sides your content touches, and set `min` for screens where the inset is zero. Navigation bars and tab bars already pad themselves.
+
+<Demo name="safe-area/basic" platforms={["ios"]} wallpaper height={620} />
+
+```tsx
+<SafeArea edges="bottom" min={16}>
+  <Button variant="filled" block>Continue</Button>
+</SafeArea>
+```
+
+Content that scrolls under a tab bar or a floating toolbar should end clear of it too. Those bars set `--mb-content-inset-bottom`; pad your own scrolling content with it:
+
+```css
+.feed {
+  padding-bottom: var(--mb-content-inset-bottom, 0px);
+}
+```
+
+The page needs `viewport-fit=cover` for the browser to report the insets. [SafeArea](/docs/components/safe-area#set-up-the-viewport) shows the tag.
+
+## A large title that collapses into the bar
+
+Put a `LargeTitle` first in the scrolling content. It scrolls away under the navigation bar, and with `data-large-title-scope` on the screen and `data-large-title-target` on the bar, the bar's title and material fade in as it goes. A subtitle wraps under the large title instead of truncating in the bar.
+
+<Demo name="navigation-bar/large-title-scroll" platforms={["ios"]} wallpaper height={720} />
+
+It works in any scroll view, not only a `NavigationStack`: a window's body, a `ScrollView` or a plain scrolling `div`. [Navigation Bar](/docs/components/navigation-bar#large-title-in-any-scroll-view) has a Mac example.
+
+## Swipe actions and pull to refresh
+
+Put `ListRowSwipeActions` in a row for actions behind its edge, as in Mail. `tint` and `icon` style each action, `allowsFullSwipe` runs the first one on a long swipe, and `role="destructive"` removes the row. The same actions are in the row's context menu and reachable from the keyboard, so nothing depends on the gesture.
+
+<Demo name="list/swipe-inbox" platforms={["ios", "ipados", "macos"]} fill />
+
+Give a `List` or a `ScrollView` an `onRefresh` that returns a promise, and pulling down from the top runs it, with the spinner held until it settles. Command-R does the same from a keyboard. For other scrolling content, wrap it in `PullToRefresh` from `macbetter/pull-to-refresh`.
+
+<Demo name="list/refresh" platforms={["ios", "ipados"]} fill />
+
+[List](/docs/components/list#swipe-actions) and [Scroll View](/docs/components/scroll-view#pull-to-refresh) have the full API.

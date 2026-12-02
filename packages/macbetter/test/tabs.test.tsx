@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { expect, test } from "vitest"
-import { Tabs, TabsList, TabsPanel, TabsTab } from "../src/components/tabs"
+import { Tabs, TabsList, TabsPanel, TabsTab, TabsTabIcon } from "../src/components/tabs"
 
 function Example(props: { variant?: "bordered" | "plain" }) {
   return (
@@ -41,4 +41,23 @@ test("arrow keys move the selection and show its panel", async () => {
   const sharing = screen.getByRole("tab", { name: "Sharing" })
   expect(sharing.getAttribute("aria-selected")).toBe("true")
   expect(screen.getByRole("tabpanel").textContent).toBe("Sharing settings")
+})
+
+test("wraps a tab's text in a label part that can truncate, beside its icon", () => {
+  render(
+    <Tabs defaultValue="recents" variant="plain">
+      <TabsList aria-label="Contacts">
+        <TabsTab value="recents">
+          <TabsTabIcon>
+            <svg />
+          </TabsTabIcon>
+          Recents
+        </TabsTab>
+      </TabsList>
+      <TabsPanel value="recents">Recent calls</TabsPanel>
+    </Tabs>
+  )
+  const tab = screen.getByRole("tab", { name: "Recents" })
+  expect(tab.querySelector(".mb-tabs-tab-label")?.textContent).toBe("Recents")
+  expect(tab.querySelector(".mb-tabs-tab-icon .mb-tabs-tab-label")).toBeNull()
 })

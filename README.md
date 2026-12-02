@@ -27,7 +27,7 @@ It is a personal open-source project by [Kyle Ledbetter](https://github.com/kyle
 
 ## What's in it
 
-- **93 components.** Buttons and controls, text fields, menus and pickers, alerts, sheets and popovers, app chrome (window, sidebar, toolbar, navigation bar, tab bar, dock, iPhone and iPad frames), lists and tables, status indicators, glass materials, generated artwork and a squircle primitive.
+- **100 components.** Buttons and controls, text fields, menus and pickers, alerts, sheets and popovers, app chrome (window, sidebar, toolbar, navigation bar, tab bar, dock, iPhone and iPad frames), lists and tables, status indicators, glass materials, generated artwork and a squircle primitive.
 - **Three platforms.** `data-platform="macos" | "ipados" | "ios"` switches text sizes, control heights, hit targets and idioms: hover states and compact menus on the Mac; 44pt targets, capsule controls and bottom sheets on touch. It can be nested, so an iPhone preview can live inside a Mac page.
 - **Themes from a few seeds.** Set an accent, an ink color, backgrounds, a tint gray, a radius scale and fonts. Labels, fills, separators, materials, shadows and every component state derive from them. Four themes are built in: Ember (the default), System, Nebula and Graphite.
 - **Continuous corners.** Cards, windows, sheets, menus, app icons and the Dock use Apple's squircle curve through CSS `corner-shape`, measured against the real shape. Browsers without it get normal rounded corners.
@@ -113,7 +113,7 @@ The [Theme Studio](https://macbetter.dev/themes) does this in the browser, check
 
 ## Examples
 
-Six full apps, each with a Mac and an iPhone version and a code view you can copy from: [Settings](https://macbetter.dev/examples/settings), [Mail](https://macbetter.dev/examples/mail), [Analytics](https://macbetter.dev/examples/analytics), [Music](https://macbetter.dev/examples/music), [Home](https://macbetter.dev/examples/home) and [AI Assistant](https://macbetter.dev/examples/assistant).
+Seven full apps with a code view you can copy from. Six have a Mac and an iPhone version: [Settings](https://macbetter.dev/examples/settings), [Mail](https://macbetter.dev/examples/mail), [Analytics](https://macbetter.dev/examples/analytics), [Music](https://macbetter.dev/examples/music), [Home](https://macbetter.dev/examples/home) and [AI Assistant](https://macbetter.dev/examples/assistant). [Inbox](https://macbetter.dev/examples/inbox) is one component tree that adapts by width, shown on a Mac, an iPad and an iPhone.
 
 <p align="center">
   <img src=".github/assets/examples.png" alt="The Music example: a library of generated album covers" width="100%" />

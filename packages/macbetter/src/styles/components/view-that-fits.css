@@ -1,0 +1,42 @@
+/* View That Fits — shows the first option that fits its width. Its width comes from its parent,
+   never from its content (inline-size containment), so measuring can't feed back into layout. */
+
+.mb-view-that-fits {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  min-width: 0;
+}
+
+.mb-view-that-fits[data-align="center"] {
+  justify-content: center;
+}
+
+.mb-view-that-fits[data-align="end"] {
+  justify-content: flex-end;
+}
+
+.mb-view-that-fits-option {
+  display: flex;
+  flex: none;
+  align-items: center;
+  max-width: none;
+}
+
+/* The last option is the fallback: it shrinks rather than overflow. */
+.mb-view-that-fits-option[data-active]:last-child {
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+/* The others are laid out at their natural width, out of sight, so they can be measured. */
+.mb-view-that-fits-option:not([data-active]) {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  width: max-content;
+  visibility: hidden;
+  pointer-events: none;
+}
